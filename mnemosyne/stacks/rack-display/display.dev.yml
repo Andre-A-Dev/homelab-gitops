@@ -65,10 +65,9 @@ input:
   debounce: 350ms
   # Horizontal travel that separates a swipe from a tap.
   swipe_px: 80
-  # Bind by stable id, never by event index — the powered hub re-enumerates
-  # when the disks spin up and event numbers shift.
-  device: /dev/input/rack-touch
-  reopen_on_loss: true
+  # No device to bind: touch arrives as SDL events, and SDL opens the input
+  # devices itself. device and reopen_on_loss stood here until 2026-11-26;
+  # nothing read them, and /dev/input/rack-touch never existed.
 
 theme:
   # Talos was a bronze automaton. Warm metal on cool graphite; bronze is the
