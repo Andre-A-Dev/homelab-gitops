@@ -232,6 +232,8 @@ Consequences:
 
 Rules for `clusters/daidalos/` live in `.claude/rules/kubernetes.md`.
 Short version: Flux reconciles that directory, so a push there is a deploy.
+The rules load only once a file under that path is read; for cluster work
+without one (`kubectl`/`flux` checks), read them first.
 
 ## Compose profiles
 

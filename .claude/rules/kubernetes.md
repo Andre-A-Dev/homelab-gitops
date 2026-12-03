@@ -1,3 +1,8 @@
+---
+paths:
+  - "clusters/daidalos/**"
+---
+
 # Kubernetes rules — Daidalos cluster
 
 Applies to everything under `clusters/daidalos/`.
