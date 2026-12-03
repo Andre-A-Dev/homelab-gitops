@@ -91,7 +91,8 @@ HEATING_MODES = (1, 2, 3)
 # page, on a climate card, on the pill or banner, on the options
 # page's system figures, on a host row) and closed by the close icon top
 # right, as on the options page (Painter.close_icon); the notification
-# centre, a shade like on a phone, by any tap or a push up instead.
+# centre, a shade like on a phone, by any tap or a push up instead (from
+# below its list once the list scrolls).
 DETAILS = ("week", "rooms", "trends", "notifications", "system", "host")
 # The week's sync button says "Syncing…" at least this long: a fetch takes
 # well under a second, and a flash of text reads as nothing happening.
@@ -733,6 +734,8 @@ class Frame:
     night: tuple[dtime, dtime]   # start, end: the band on the trends overlays
     feed_read_at: float = 0.0    # Unix time: feed entries after it count as new
     feed_new_after: float = 0.0  # the same before the centre was opened: its dots
+    feed_scroll: float = 0.0     # the centre's list, pixels scrolled towards older
+    feed_days: int = 7           # feed.days: its end says how far it reaches
     focus: tuple[float, float] | None = None   # focus timer: seconds left, of total
     wlan: str | None = None      # "WLAN down", "WLAN -66 dBm", see wlan_status
     wlan_arcs: int | None = None   # lit arcs of the centre's WLAN fan, see wlan_arcs
@@ -910,6 +913,8 @@ class Painter:
         self.content_bottom = self.height - 108
         # The notification shade covers everything above that hairline.
         self.shade_bottom = self.height - 92
+        # How far the centre's list scrolls, as last drawn (notifications).
+        self.feed_max_scroll = 0
 
     def text(self, font: str, value: str, colour, pos, anchor: str = "topleft",
              max_width: int | None = None) -> pygame.Rect:
@@ -1816,11 +1821,13 @@ class Painter:
         """Notification centre, opened by the pill (a pull or a tap) or a
         tap on the critical banner: what fires now, critical first, then the
         feed of the last days, newest first, under a header per day. A teal
-        dot marks what is new since the centre was last opened; what does
-        not fit is counted. Top left, in the strip above, the time to the
-        second and the date: a glance at the seconds without a clock that
-        ticks at rest (App.run redraws on each new second); top right
-        Eos' own WLAN (wlan_signal)."""
+        dot marks what is new since the centre was last opened. A list
+        longer than the page scrolls (f.feed_scroll, App.drag_feed): a bar
+        at the right edge shows where, a line at its end how far back it
+        reaches. Top left, in the strip above, the time to the second and
+        the date: a glance at the seconds without a clock that ticks at
+        rest (App.run redraws on each new second); top right Eos' own WLAN
+        (wlan_signal)."""
         t = self.t
         clock = self.text("label", f"{f.wall:%H:%M:%S}", t.text,
                           (64, self.header_y(top)), "midleft")
@@ -1835,24 +1842,41 @@ class Painter:
         rows = [(firing, alert, True) for alert in active]
         rows += [(self.feed_day(item["at"], f.wall), item, False) for item in state.feed]
         if not rows:
+            self.feed_max_scroll = 0
             self.text("event", "All systems ok · nothing new", t.muted,
                       (self.width // 2, (top + self.content_bottom) // 2), "center")
             return
         left, right = 64, self.width - 64
-        y, section, shown = top + 8, None, 0
+        view = pygame.Rect(0, top, self.width, self.content_bottom - top)
+        # Each day header and row at its place in the whole list, from its
+        # top: (y, header title, None) or (y, None, (item, firing)).
+        layout, y, section = [], 8, None
         for title, item, firing in rows:
-            height = self.FEED_ROW_H if firing or item.get("detail") else self.FEED_LINE_H
-            head = self.AGENDA_DAY_H + (8 if section else 0) if title != section else 0
-            # Room for "+N older" below unless this is the last row.
-            reserve = 34 if shown < len(rows) - 1 else 0
-            if y + head + height > self.content_bottom - reserve:
-                break
             if title != section:
-                y += head - self.AGENDA_DAY_H
+                y += 8 if section else 0
+                layout.append((y, title, None))
+                y, section = y + self.AGENDA_DAY_H, title
+            layout.append((y, None, (item, firing)))
+            y += self.FEED_ROW_H if firing or item.get("detail") else self.FEED_LINE_H
+        end, total = None, y
+        if total > view.height:
+            end, total = total + 16, total + 16 + 48
+        self.feed_max_scroll = max(0, total - view.height)
+        offset = round(f.feed_scroll)
+        clip = self.s.get_clip()
+        self.s.set_clip(view)             # rows scroll out under the header strip
+        for at, title, row in layout:
+            y = top + at - offset
+            if y >= view.bottom:
+                break
+            if y + self.FEED_ROW_H <= view.top:
+                continue
+            if row is None:
                 label = self.text("agenda_day", title, t.muted, (left, y))
                 pygame.draw.line(self.s, t.hairline, (label.right + 14, label.centery),
                                  (right, label.centery))
-                y, section = y + self.AGENDA_DAY_H, title
+                continue
+            item, firing = row
             mid = y + 18
             if firing:
                 self.dot(t.status(item.get("severity", "")), (left + 16, mid))
@@ -1880,11 +1904,19 @@ class Painter:
             if detail:
                 self.text("agenda", detail, t.muted, (left + 48, mid + 22),
                           max_width=right - left - 48)
-            y += height
-            shown += 1
-        if shown < len(rows):
-            self.text("label", f"+{len(rows) - shown} older", t.muted,
-                      (left + 48, self.content_bottom - 34))
+        if end is not None:
+            self.text("label", f"The feed keeps the last {f.feed_days} days", t.muted,
+                      (self.width // 2, top + end - offset), "midtop")
+        self.s.set_clip(clip)
+        if self.feed_max_scroll:
+            # Where the page is in the list: a thin bar beside the rows,
+            # held at the ends while the list stretches past them.
+            track = view.inflate(0, -16)
+            length = max(40, track.height * view.height // total)
+            share = min(1.0, max(0.0, f.feed_scroll / self.feed_max_scroll))
+            bar = pygame.Rect(right + 24, track.top + round((track.height - length) * share),
+                              4, length)
+            pygame.draw.rect(self.s, t.hairline, bar, border_radius=2)
 
     def wlan_signal(self, f: Frame, mid: int) -> None:
         """Eos' own WLAN at the right end of the centre's header strip: the
@@ -2674,6 +2706,18 @@ TOUCH_LOST_S = 10.0
 PULL_ZONE_PX = 100
 PULL_SLOP_PX = 16
 FLICK_PX_S = 400.0
+# On the open centre a finger moving up or down by PULL_SLOP_PX, clearly
+# more than sideways, scrolls its list, unless it landed below the list (on
+# the pill and the footer strip): a push up from there closes the centre,
+# as a push anywhere does while the whole list fits. Past either end the
+# list follows a third of the finger's way, at most SCROLL_STRETCH_PX, and
+# springs back over SCROLL_BACK_S. Let go faster than SCROLL_FLICK_PX_S, it
+# glides on as far as the speed times SCROLL_GLIDE_S, easing out from that
+# speed, and stops at the ends.
+SCROLL_FLICK_PX_S = 200.0
+SCROLL_GLIDE_S = 0.35
+SCROLL_STRETCH_PX = 60
+SCROLL_BACK_S = 0.3
 # A finger moving sideways by PAGE_SLOP_PX, clearly more than up or down,
 # drags the page in ACTIVE; let go, it goes on to the neighbour after a
 # flick of FLICK_PX_S that way or past a third of the width, else back.
@@ -3422,6 +3466,15 @@ class App:
         self.shade_new_after = 0.0       # the teal dots on the shade, see start_shade
         self.shade_fresh = False         # shade_buffer must be drawn anew
         self.shade_buffer = self.layer.copy()
+        # The centre's list, scrolled this many pixels towards older entries
+        # (drag_feed): dragged by a finger (scroll and finger y where the
+        # drag began), or gliding on its own (start, from, to, duration).
+        # A finger that stops a glide ends no tap (feed_caught).
+        self.feed_scroll = 0.0
+        self.feed_drag: tuple[float, int] | None = None
+        self.feed_glide: tuple[float, float, float, float] | None = None
+        self.feed_caught = False
+        self.feed_days = int(config.get("feed.days", 7))
         # Footer icons and pager fade under the shade (draw_faded).
         self.fade_layer = self.layer.copy()
         # The pill while a feed entry is unread (update_pill): its pulse and
@@ -3684,6 +3737,7 @@ class App:
         if overlay == "notifications":
             # Opening marks the feed read; the dots keep showing what was new.
             self.feed_new_after, self.feed_read_at = self.feed_read_at, time.time()
+            self.feed_scroll, self.feed_glide = 0.0, None      # on the newest entries
             try:
                 write_atomic(FEED_READ_PATH, f"{self.feed_read_at:.0f}\n")
             except OSError as exc:
@@ -3772,8 +3826,11 @@ class App:
         """The shade starts to move, from closed or from the open centre,
         which gives way to the page beneath. Its teal dots mark what the
         centre would mark: opening, what came since it was last opened
-        (it is marked read only once fully open)."""
+        (it is marked read only once fully open). It opens on the newest
+        entries; closing, it takes the list along as scrolled."""
         self.shade_new_after = self.feed_read_at if opening else self.feed_new_after
+        if opening:
+            self.feed_scroll = 0.0
         self.shade_fresh = True
         self.shade_edge = 0.0 if opening else float(self.painter.shade_bottom)
         self.drag_track = []
@@ -3782,19 +3839,22 @@ class App:
 
     def drag_shade(self, pos: tuple[int, int], now: float) -> None:
         """A finger moving: starts a pull down from the top (STANDBY, or
-        ACTIVE without an overlay) or up on the open centre, and moves the
-        shade's edge with it from there."""
+        ACTIVE without an overlay) or up on the open centre (from below its
+        list, or anywhere while the list fits: else it scrolls, drag_feed),
+        and moves the shade's edge with it from there."""
         (x0, y0), _ = self.touch_start
         dx, dy = pos[0] - x0, pos[1] - y0
         if self.shade_drag is None:
             if (abs(dy) < PULL_SLOP_PX or abs(dy) < 1.5 * abs(dx)
                     or self.shade_settle is not None or self.focus_done
-                    or self.page_drag is not None):
+                    or self.page_drag is not None or self.feed_drag is not None):
                 return
             opening = (dy > 0 and y0 < PULL_ZONE_PX
                        and (self.mode == STANDBY
                             or (self.mode == ACTIVE and self.overlay is None)))
-            closing = dy < 0 and self.mode == ACTIVE and self.overlay == "notifications"
+            closing = (dy < 0 and self.mode == ACTIVE and self.overlay == "notifications"
+                       and (y0 >= self.painter.content_bottom
+                            or not self.painter.feed_max_scroll))
             if not (opening or closing):
                 return
             if self.mode == STANDBY:
@@ -3851,6 +3911,71 @@ class App:
         t = min(1.0, (now - start) / span) if span > 0 else 1.0
         e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
         return source + (target - source) * e
+
+    # -- notification list ----------------------------------------------------
+
+    def drag_feed(self, pos: tuple[int, int], now: float) -> None:
+        """A finger moving up or down on the open centre scrolls its list
+        (not from below it, see drag_shade); past either end the list
+        follows a third of the way, at most SCROLL_STRETCH_PX. The drag
+        starts where the finger is once it counts as one, so the list does
+        not jump by the slop."""
+        (x0, y0), _ = self.touch_start
+        dx, dy = pos[0] - x0, pos[1] - y0
+        bottom = self.painter.feed_max_scroll
+        if self.feed_drag is None:
+            if (abs(dy) < PULL_SLOP_PX or abs(dy) < 1.5 * abs(dx)
+                    or self.mode != ACTIVE or self.overlay != "notifications"
+                    or y0 >= self.painter.content_bottom or not bottom
+                    or self.shade_drag is not None or self.shade_settle is not None):
+                return
+            # Caught while springing back: the finger's way that stretch
+            # stands for, so the list does not jump.
+            start = self.feed_scroll
+            start += 2 * min(0.0, start) + 2 * max(0.0, start - bottom)
+            self.feed_drag = (start, pos[1])
+            self.drag_track = []
+        start, y_start = self.feed_drag
+        raw = start - (pos[1] - y_start)
+        past = min(0.0, raw) + max(0.0, raw - bottom)
+        stretch = math.copysign(min(SCROLL_STRETCH_PX, abs(past) / 3), past)
+        self.feed_scroll = min(float(bottom), max(0.0, raw)) + stretch
+        self.track_drag(pos, now)
+
+    def release_feed(self, pos: tuple[int, int] | None, now: float) -> None:
+        """The finger lifts (pos None: its lift got lost). Only its last
+        0.1 s count: track_drag drops older points on a move only, and a
+        finger resting before it lifts must not flick."""
+        self.feed_drag = None
+        self.drag_track = [p for p in self.drag_track if now - p[0] < 0.1]
+        self.settle_feed(self.drag_speed(pos, now)[1] if self.drag_track else 0.0, now)
+
+    def settle_feed(self, speed: float, now: float) -> None:
+        """Let go at speed (px/s, up negative): past an end the list springs
+        back; a flick glides on as far as speed times SCROLL_GLIDE_S,
+        easing out from the finger's speed, and stops at the ends."""
+        bottom = float(self.painter.feed_max_scroll)
+        here = self.feed_scroll
+        if not 0.0 <= here <= bottom:
+            self.feed_glide = (now, here, min(bottom, max(0.0, here)), SCROLL_BACK_S)
+        elif abs(speed) >= SCROLL_FLICK_PX_S:
+            target = min(bottom, max(0.0, here - speed * SCROLL_GLIDE_S))
+            if target != here:
+                # The ease-out's cubic starts at 3 times the mean speed.
+                self.feed_glide = (now, here, target, 3 * abs(target - here) / abs(speed))
+
+    def update_feed(self, now: float) -> None:
+        """The list glides on; at rest it stays within its ends, also when
+        entries dropped out under it."""
+        if self.feed_glide is not None:
+            start, source, target, span = self.feed_glide
+            t = min(1.0, (now - start) / span)
+            self.feed_scroll = source + (target - source) * (1 - (1 - t) ** 3)
+            if t >= 1.0:
+                self.feed_glide = None
+        elif self.feed_drag is None:
+            self.feed_scroll = min(float(self.painter.feed_max_scroll),
+                                   max(0.0, self.feed_scroll))
 
     def update_pill(self, now: float) -> None:
         """While a feed entry is unread, by day, on STANDBY and on the plain
@@ -4122,6 +4247,12 @@ class App:
                     self.release_shade(None, now)   # the last finger's lift got lost
                 if self.page_drag is not None:
                     self.release_page(None, now)
+                if self.feed_drag is not None:
+                    self.release_feed(None, now)
+                # A finger landing on the gliding list stops it there, as
+                # on a phone; lifted without a drag, it was no tap.
+                self.feed_caught = self.feed_glide is not None
+                self.feed_glide = None
                 self.pointer = pointer
                 self.touch_start = (self._event_pos(event), now)
                 # Feedback where the finger lands, at once; never at night,
@@ -4133,6 +4264,7 @@ class App:
             elif event.type in (pygame.MOUSEMOTION, pygame.FINGERMOTION):
                 if self.touch_start is not None and self._pointer(event) == self.pointer:
                     self.drag_shade(self._event_pos(event), now)
+                    self.drag_feed(self._event_pos(event), now)
                     self.drag_page(self._event_pos(event), now)
                 if self.trail_from is not None and self._pointer(event) == self.pointer:
                     pos = self._event_pos(event)
@@ -4157,6 +4289,10 @@ class App:
                 elif self.page_drag is not None:
                     # A drag ends with the page, never as a tap.
                     self.release_page(self._event_pos(event), now)
+                elif self.feed_drag is not None:
+                    self.release_feed(self._event_pos(event), now)
+                elif self.feed_caught:
+                    self.settle_feed(0.0, now)    # back within the ends, if past one
                 elif abs(dx) >= self.swipe_px:
                     # Swipe left means "forward": the next page comes in from
                     # the right, following the finger.
@@ -4290,6 +4426,8 @@ class App:
             night=(self.night_start, self.night_end),
             feed_read_at=self.feed_read_at,
             feed_new_after=self.feed_new_after,
+            feed_scroll=self.feed_scroll,
+            feed_days=self.feed_days,
             focus=(self.focus[1] - now, self.focus[1] - self.focus[0]) if self.focus else None,
             clock_tap=(self.mode == ACTIVE and not self.overlay and not self.night
                        and not self.focus_done),
@@ -4697,6 +4835,8 @@ class App:
                 # poll a drag picking up again would lag up to 50 ms.
                 or self.shade_drag is not None
                 or self.page_drag is not None
+                or self.feed_drag is not None
+                or self.feed_glide is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
                 or any(now - at < self.touch_s for _, at in self.trail)
                 or self.level != self.level_target())
@@ -4726,6 +4866,7 @@ class App:
                 self.update_focus(now, wall)
                 self.expire_overlay(now)
                 self.update_shade(now)
+                self.update_feed(now)
                 self.update_pill(now)
                 self.metrics.account(self.mode, now)
                 moving = self.animating(now)
@@ -5002,6 +5143,25 @@ def snapshot(app: App, out_dir: Path) -> int:
         pygame.image.save(app.surface, str(path))
         print(path)
     app.shade_drag = None
+    # The centre with a week of entries (the mock's, repeated every 4.5 h
+    # back from day): opened, scrolled a little, and at the end of the list.
+    week = fresh(base, day)
+    week["feed"] = [dict(entry, at=day.timestamp() - 1800 - i * 16200,
+                         **({"start": day.timestamp() - 2880 - i * 16200}
+                            if "start" in entry else {}))
+                    for i, entry in zip(range(36), itertools.cycle(base["feed"]))]
+    app.mode, app.page, app.level, app.overlay = ACTIVE, 0, None, "notifications"
+    app.source.state.data = week
+    app.source.state.fetched_at = now
+    for name, scroll in (("active-notifications-week", 0.0),
+                         ("active-notifications-scrolled", 900.0),
+                         ("active-notifications-end", None)):
+        app.feed_scroll = (app.painter.feed_max_scroll if scroll is None else scroll)
+        app.render(now, day)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    app.feed_scroll, app.overlay = 0.0, None
     # The WLAN gone: on STANDBY with the data 5 min old, in ACTIVE moments
     # after, the data still fresh and nothing firing.
     app.wlan_probe = lambda: "WLAN down"

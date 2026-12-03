@@ -497,8 +497,10 @@ The notification centre is a shade over the page, like on a phone: a
 finger landing in the top 100 px and moving down pulls it, on `STANDBY`
 too (which wakes into `ACTIVE`); let go, it follows a flick, else it opens
 once past a third of the way. On the open centre a push up closes it the
-same way. A tap on the pill at the top or on the critical banner, which
-covers it, slides it in, any tap slides it out. The footer only shows
+same way: from anywhere while its list fits, from below the list (the pill
+and the footer strip) once the list scrolls. A tap on the pill at the top
+or on the critical banner, which covers it, slides it in, any tap slides
+it out, except one that stops the gliding list. The footer only shows
 the status, it opens nothing. The pill is the shade's handle: grey in
 `ACTIVE`, on `STANDBY` only while something is new (then in the accent
 colour, as in `ACTIVE`), at the shade's lower edge while it moves or is
@@ -517,7 +519,15 @@ On top "Active · N": what fires now, critical first, with host, "since 6 h"
 from Alertmanager's `startsAt` (`since` in the state document, Unix seconds)
 and the summary. Below, the feed of the last `feed.days` (7), newest first,
 under a header per day ("Today", "Yesterday", "Monday 23"): an icon per
-kind, title, detail line and time. What does not fit counts as "+N older".
+kind, title, detail line and time. A list longer than the page scrolls
+with the finger, the rows passing under the strip with the time: past
+either end it follows a third of the way (at most 60 px) and springs back
+in 0.3 s; a flick glides on as far as its speed times 0.35 s, easing out
+from that speed, and a finger on the gliding list stops it. A thin bar at
+the right edge shows where the page is in the list, which ends with "The
+feed keeps the last 7 days" (`feed.days`). The centre always opens on the
+newest entries. Snapshots `active-notifications-week`,
+`active-notifications-scrolled` and `active-notifications-end`.
 Top left, in the strip above, the time to the second and the date
 ("16:47:55 Mon 30 Nov"): no screen shows seconds at rest, the centre is
 where to glance at them. Top right Eos' own WLAN: the signal in dBm and a
