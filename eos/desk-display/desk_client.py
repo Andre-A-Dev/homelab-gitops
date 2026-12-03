@@ -717,6 +717,7 @@ class Frame:
     feed_new_after: float = 0.0  # the same before the centre was opened: its dots
     focus: tuple[float, float] | None = None   # focus timer: seconds left, of total
     wlan: str | None = None      # "WLAN down", "WLAN -66 dBm", see wlan_status
+    wlan_arcs: int | None = None   # lit arcs of the centre's WLAN fan, see wlan_arcs
     clock_tap: bool = False      # a tap on the clock opens the focus dialog
     calendar_sync: str | None = None   # the week's sync button: "syncing", "failed"
     gitea_stale_after: float = 3600.0
@@ -1733,12 +1734,14 @@ class Painter:
         dot marks what is new since the centre was last opened; what does
         not fit is counted. Top left, in the strip above, the time to the
         second and the date: a glance at the seconds without a clock that
-        ticks at rest (App.run redraws on each new second)."""
+        ticks at rest (App.run redraws on each new second); top right
+        Eos' own WLAN (wlan_signal)."""
         t = self.t
         clock = self.text("label", f"{f.wall:%H:%M:%S}", t.text,
                           (64, self.header_y(top)), "midleft")
         self.text("label", f"{f.wall:%a} {f.wall.day} {f.wall:%b}", t.muted,
                   (clock.right + 12, clock.centery), "midleft")
+        self.wlan_signal(f, self.header_y(top))
         critical = [a for a in state.alerts if a.get("severity") == "critical"]
         active = critical + [a for a in state.alerts if a not in critical]
         firing = f"Active · {len(active)}"
@@ -1797,6 +1800,25 @@ class Painter:
         if shown < len(rows):
             self.text("label", f"+{len(rows) - shown} older", t.muted,
                       (left + 48, self.content_bottom - 34))
+
+    def wlan_signal(self, f: Frame, mid: int) -> None:
+        """Eos' own WLAN at the right end of the centre's header strip: the
+        fan with its lit arcs (wlan_arcs) and the signal in dBm; struck
+        through while the link is down, muted without a reading. Nothing
+        without a WLAN interface."""
+        t, right = self.t, self.width - 64
+        if f.wlan is None:
+            return
+        if f.wlan == "WLAN down" or f.wlan_arcs is None:
+            image = (self.icon("wlan_off", 36, t.warning) if f.wlan == "WLAN down"
+                     else self.icon("wlan3", 36, t.muted))
+            self.s.blit(image, image.get_rect(midright=(right, mid)))
+            return
+        image = self.icon("wlan3", 36, t.hairline)
+        rect = self.s.blit(image, image.get_rect(midright=(right, mid)))
+        self.s.blit(self.icon(f"wlan{f.wlan_arcs}", 36, t.text), rect)
+        self.text("label", f.wlan.removeprefix("WLAN "), t.muted,
+                  (rect.left - 12, mid), "midright")
 
     @staticmethod
     def feed_day(at: float, wall: datetime) -> str:
@@ -2076,8 +2098,9 @@ class Painter:
     FOOTER_ICONS_W = 316         # moon, gear and power with their tap areas
 
     def icon(self, kind: str, size: int, colour) -> pygame.Surface:
-        """Gear, power, moon, close, wind, the footer's wlan_off and the
-        feed's check, deploy, update, washer and ring, the week's sync, drawn at 4x and
+        """Gear, power, moon, close, wind, the footer's wlan_off, the
+        centre's wlan0 to wlan3 and the feed's check, deploy, update,
+        washer and ring, the week's sync, drawn at 4x and
         scaled down for smooth curves (pygame draws thick arcs without
         anti-aliasing). Cached."""
         key = (kind, size, tuple(colour))
@@ -2171,6 +2194,11 @@ class Painter:
                     stroke(circle(c, base, radius, math.radians(45), math.radians(135)))
                 pygame.draw.circle(big, colour, (c, round(base)), lw)
                 stroke([(c - 1.1 * r, c - 0.95 * r), (c + 1.1 * r, c + 1.05 * r)])
+            elif kind in ("wlan0", "wlan1", "wlan2", "wlan3"):   # the fan's dot, n arcs
+                base = c + 0.75 * r
+                for radius in (0.5 * r, 0.98 * r, 1.46 * r)[:int(kind[-1])]:
+                    stroke(circle(c, base, radius, math.radians(45), math.radians(135)))
+                pygame.draw.circle(big, colour, (c, round(base)), lw)
             else:                                   # close
                 d = int(r * 0.8)
                 pygame.draw.line(big, colour, (c - d, c - d), (c + d, c + d), lw)
@@ -2834,6 +2862,29 @@ def wlan_status() -> str | None:
     return None
 
 
+# The WLAN signal as 0-3 arcs of the fan in the notification centre: one arc
+# more at or above each threshold. Eos sits at -58 to -66 dBm, so its usual
+# range stays on three. A step down needs the signal WLAN_HYSTERESIS_DB below
+# the threshold, so a signal sitting on one does not make the icon flicker.
+WLAN_ARCS_DBM = (-82.0, -75.0, -68.0)
+WLAN_HYSTERESIS_DB = 3.0
+
+
+def wlan_arcs(status: str | None, shown: int | None) -> int | None:
+    """Arcs for a wlan_status reading, given the arcs shown so far; None
+    without a signal (no WLAN, down, or "WLAN up" without a reading)."""
+    match = re.fullmatch(r"WLAN (-?\d+) dBm", status or "")
+    if not match:
+        return None
+    dbm = float(match.group(1))
+    arcs = sum(dbm >= threshold for threshold in WLAN_ARCS_DBM)
+    if shown is not None and arcs < shown:
+        # Down: each threshold counts WLAN_HYSTERESIS_DB lower.
+        return min(shown, sum(dbm >= threshold - WLAN_HYSTERESIS_DB
+                              for threshold in WLAN_ARCS_DBM))
+    return arcs
+
+
 class SystemLoad:
     """CPU, RAM and temperature of this machine for the options page header,
     "CPU 9 % · RAM 18 % · 50 °C": CPU from two /proc/stat samples at least
@@ -3146,6 +3197,7 @@ class App:
             parse_duration(config.get("metrics.interval"), 60.0), self.commit)
         # The footer's WLAN note when data stops coming; replaced in snapshots.
         self.wlan_probe = wlan_status
+        self.wlan_arcs: int | None = None   # as last drawn, for the hysteresis
         # CPU, RAM and temperature on the options page; replaced in snapshots.
         self.load_probe = SystemLoad()
         # Overlays, ACTIVE only: None, "week", "options", "power" (choose),
@@ -4057,6 +4109,8 @@ class App:
         state = self.source.state
         state_age = now - state.fetched_at if state.ever_fetched else 0.0
         sync = state.calendar_sync()
+        wlan = self.wlan_probe()
+        self.wlan_arcs = wlan_arcs(wlan, self.wlan_arcs)
         frame = Frame(
             wall=wall,
             now=now,
@@ -4075,7 +4129,8 @@ class App:
                        and not self.focus_done),
             calendar_sync=("syncing" if sync.get("running") or now - self.sync_at < SYNC_SHOWN_S
                            else "failed" if sync.get("failed") else None),
-            wlan=self.wlan_probe(),
+            wlan=wlan,
+            wlan_arcs=self.wlan_arcs,
             gitea_stale_after=self.gitea_stale_after,
             due_days=self.due_days,
             progress_column=self.progress_column,

@@ -471,7 +471,10 @@ under a header per day ("Today", "Yesterday", "Monday 23"): an icon per
 kind, title, detail line and time. What does not fit counts as "+N older".
 Top left, in the strip above, the time to the second and the date
 ("16:47:55 Mon 30 Nov"): no screen shows seconds at rest, the centre is
-where to glance at them.
+where to glance at them. Top right Eos' own WLAN: the signal in dBm and a
+fan with one to three lit arcs (at or above −82, −75, −68 dBm); a step down
+only 3 dB below its threshold, so a signal sitting on one does not make the
+fan flicker. Struck through in `warning` while the link is down.
 A teal dot marks what is new since the centre was last opened; the pill
 shows that there is some (in the accent colour, also on `STANDBY`, so the
 morning shows what happened at night), and opening the centre marks it
