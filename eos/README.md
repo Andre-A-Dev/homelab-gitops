@@ -206,6 +206,9 @@ unreadable at arm's length. A month view was rejected for the same reason.
 - Backlight sysfs device name and write permission (udev rule), and whether
   level 0 is truly dark.
 - Does one tap arrive twice, as on the rack panel? (`input.debounce`)
+- Standby contrast: is the grey (`muted`) text still readable at 15 %
+  backlight (Next card times, date, footer)? If not, raise
+  `brightness.standby` or use `text` instead of `muted` there.
 - Trust Caddy's internal root CA on Eos, otherwise the client cannot read
   `prometheus.home` and `alertmanager.home`.
 - `DESK_CALENDAR_PRIVATE_URL` / `DESK_CALENDAR_WORK_URL` /
