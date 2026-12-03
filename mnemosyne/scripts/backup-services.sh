@@ -968,7 +968,7 @@ else
   skip "Gitea" "gitea-data.tar.gz"
 fi
 
-# Ghost — girlfriend's blog. Two artefacts, same reasoning as Nextcloud and
+# Ghost — the blog. Two artefacts, same reasoning as Nextcloud and
 # Immich: the database is DUMPED, never tar'd. ghost-db is a live MySQL
 # instance; a raw tar of its datadir while it is running produces a
 # guaranteed-corrupt backup that only reveals itself at restore time.
