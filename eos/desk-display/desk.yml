@@ -19,7 +19,8 @@ display:
   # panel, so 30 or 60. At rest one frame a second, input polled at 20 Hz.
   animation_fps: 60
   # The boot glow drifting behind the ACTIVE swipe pages (not the details,
-  # options, STANDBY or at night), at 30 fps, cards see-through over it; 1 is the
+  # options, STANDBY or at night), at 30 fps as its own GPU layer (README),
+  # cards see-through over it; 1 is the
   # boot screen's strength, 0 switches it off. Worst contrast over it
   # (2026-11-25, rendered glow, 0.4): dark muted 3.8 on bare ground and
   # 4.5 on a card, light ok 3.7 and 4.5; everything at least 3.3, above
@@ -116,9 +117,9 @@ focus:
   # client restart.
   default: 25m
   # The focus screen's background: the boot glow at this strength (0: plain
-  # background, one frame a second), drawn at glow_fps (at most 20, the
-  # input poll). It drifts on 7.5-13 s cycles, 10 fps keeps it smooth at a
-  # third of the 30 fps the ACTIVE glow costs.
+  # background, one frame a second), drawn at glow_fps as its own GPU layer
+  # (at most display.animation_fps). It drifts on 7.5-13 s cycles: 10 fps
+  # keeps it smooth for a third of the glow frames ACTIVE draws.
   glow: 1.0
   glow_fps: 10
 

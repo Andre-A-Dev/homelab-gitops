@@ -109,13 +109,34 @@ Behind the `ACTIVE` swipe pages (also under the power and focus dialogs, not beh
 the details or the options page, never at night) the boot glow drifts on, dimmed
 (`display.active_glow`, 0.4; 0 switches it off), in the light theme in
 light tints of the same hues (`theme_light.boot_glow_1..3`). Cards are
-see-through over it, as the boot skeleton's. It never stops, so `ACTIVE`
-draws at 30 fps instead of one frame a second until it times out, and at
-`animation_fps` while anything else moves. Mid-slide both pages are drawn
-anew over the standing glow: a copy of the outgoing frame carried its glow
-along, and the glow's left and right edges met as a seam (up to 19 RGB
-steps). The glow lowers the contrast of text over it, see the comment at
-`display.active_glow`.
+see-through over it, as the boot skeleton's. It never stops: it drifts at
+30 fps until `ACTIVE` times out, the page itself is drawn once a second
+and at `animation_fps` while anything on it moves. Mid-slide both pages
+are drawn anew over the standing glow: a copy of the outgoing frame
+carried its glow along, and the glow's left and right edges met as a seam
+(up to 19 RGB steps). The glow lowers the contrast of text over it, see
+the comment at `display.active_glow`.
+
+The glow is its own GPU layer (`App.glow_layer`), here and on the focus
+screen: its 320×180 canvas goes up as a small texture the GPU scales to
+the panel, the page is drawn onto a transparent surface and uploaded only
+when it changed, and between page frames the loop only redraws and
+uploads the canvas. Before (until 2026-11-25) every glow frame scaled the
+canvas up on the CPU and uploaded the whole frame: on Eos a frame took
+23.5 ms (glow 11.2, of which the upscale 7.5; pygame's `smoothscale` has
+no SIMD on ARM, backend `GENERIC`), `ACTIVE` used 72–82 % of a core, the
+focus screen at ~9 fps 23 %. Not layered: while an overlay fades
+(`compose_reveal` blends whole frames; the first one is put together on
+the CPU once, `frame_copy`), under the power and focus dialogs and "Focus
+done" (pygame blends the dialog's shade over the layer's half-transparent
+text edges only roughly, up to 34 levels too bright), on the boot and
+power screens, and without a renderer (headless, `--snapshot`): there the
+glow is in the frame as before. Layered and CPU frames of the same scene,
+both read back from SDL's renderer: mean difference under 0.5 of 255,
+99 % of pixels within 6; only text edges on the see-through cards differ
+by up to 20 (the same rough blending, invisible at three times the size).
+A `Texture` made by size has no alpha in pygame (XRGB, blend mode none):
+the page layer's is made from an alpha surface.
 
 CO₂ colours: below 1000 ppm ok, below 1400 warning, above critical plus
 a wind icon (ventilate).
@@ -137,9 +158,8 @@ the next touch was counted into the same animation (render + present
 11–19 ms, gc 0, any data age); the stats now end an animation there. Real
 late frames: ~3 a minute of swiping at 30–35 ms, render ~15 ms plus present
 ~17 ms, each just before a 15 s data fetch. Idle CPU fell from 34 % to ~6 %
-of a core. Since the glow behind the `ACTIVE` pages, that holds for
-`STANDBY` only; `ACTIVE` costs the glow's upscale plus a full page every
-frame (on AstraeusNX ~1 ms and ~0.4 ms, not yet measured on Eos).
+of a core. The glow behind the `ACTIVE` pages then took 72–82 % at
+30 fps; since 2026-11-25 it is its own GPU layer, see above.
 
 Image retention: the panel is an LCD (it has a backlight), so no OLED
 burn-in, but a static high-contrast layout ~16 h a day can leave a faint
@@ -604,11 +624,11 @@ face (no seconds: a ticking number pulls the eye), "min left · ends
 22:03", a bar shrinking with the time left, and the clock small in the
 corner; a critical alert shows as a banner, as on `STANDBY`. Its own
 brightness (`brightness.focus`, 30 %, on the options page): at the standby
-level the glow all but vanishes. The glow is drawn at `focus.glow_fps`
-(10; measured in the loop on AstraeusNX: ~9, the loop draws at its first
-20 Hz poll after each 100 ms), not as an animation, so input is still
-polled at 20 Hz; the `ACTIVE` glow runs at 30. CPU and temperature on Eos
-with the focus screen up for a while are not measured yet. On the `home`
+level the glow all but vanishes. The glow is a GPU layer as behind the
+`ACTIVE` pages and drifts at `focus.glow_fps` (10; 9.2 in the loop on
+AstraeusNX), the page beneath the minutes is drawn once a second; input
+is polled at 20 Hz. On Eos the focus screen took 23 % of a core before
+the layer (2026-11-25, Eos at 55.5 °C in an 18 °C room). On the `home`
 page of `ACTIVE` a teal bar under the clock shrinks with the time left
 and the date line ends in "· 17 min" (without "Focus": the longest date
 ran into the climate column with it).

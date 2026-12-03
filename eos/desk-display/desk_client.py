@@ -687,6 +687,9 @@ class Painter:
         self._canvas: pygame.Surface | None = None
         # True while the glow drifts behind the page: cards let it through.
         self.see_through = False
+        # True while the glow is its own GPU layer (App.glow_layer): the page
+        # goes onto a transparent surface, glow_field only fills _canvas.
+        self.layered = False
         self._card_fills: dict[tuple, pygame.Surface] = {}
         self._skeletons: dict[tuple, pygame.Surface] = {}
         # Where home() put each of BOOT_PARTS, for the boot screen.
@@ -1481,13 +1484,15 @@ class Painter:
     GLOWS = ((80, 130, 120, 11.0, 13.0, 9.0, 0.0),
              (235, 50, 105, 13.0, 7.5, 11.0, 2.1),
              (165, 150, 90, 8.5, 10.0, 12.5, 4.2))
+    GLOW_CANVAS = (320, 180)
 
     def glow_field(self, now: float, strength: float) -> None:
         """Boot background, dimmed also behind the ACTIVE pages: three soft
         glows (boot_glow_1..3 of the current palette) that drift and
         breathe on their own slow cycles. strength 1 is full, 0 plain
         background. Drawn on a quarter-size canvas and scaled up: soft for
-        free, one upscale per frame."""
+        free. Layered (App.glow_layer) the GPU scales the canvas; else one
+        upscale per frame here, 7.5 of 11 ms on Eos (2026-11-25)."""
         colours = (self.t.boot_glow_1, self.t.boot_glow_2, self.t.boot_glow_3)
         sprites = self._glows.get(colours)
         if sprites is None:
@@ -1500,7 +1505,7 @@ class Painter:
                     pygame.draw.circle(sprite, (*colour, alpha), (r, r), i)
                 sprites.append(sprite)
         if self._canvas is None:
-            self._canvas = pygame.Surface((320, 180), 0, 32)
+            self._canvas = pygame.Surface(self.GLOW_CANVAS, 0, 32)
         canvas = self._canvas
         canvas.fill(self.t.bg)
         for (x, y, r, px, py, pr, phase), sprite in zip(self.GLOWS, sprites):
@@ -1510,7 +1515,12 @@ class Painter:
             image = pygame.transform.smoothscale(sprite, (size, size))
             image.set_alpha(round(255 * strength))
             canvas.blit(image, image.get_rect(center=(round(cx), round(cy))))
-        pygame.transform.smoothscale(canvas, (self.width, self.height), self.s)
+        if not self.layered:
+            pygame.transform.smoothscale(canvas, (self.width, self.height), self.s)
+
+    def glow_canvas(self) -> pygame.Surface:
+        """The canvas glow_field drew last, at GLOW_CANVAS size."""
+        return self._canvas
 
     def skeleton(self, part: str, alpha: int) -> None:
         """Placeholder for one of BOOT_PARTS at its real place (self.parts,
@@ -1919,11 +1929,18 @@ class Painter:
         so the shading has a floor instead of fading linearly to black."""
         if level >= 1.0:
             return
-        visible = 0.0 if level <= 0 else 0.3 + 0.7 * level
         cover = pygame.Surface(self.s.get_size())
         cover.fill((0, 0, 0))
-        cover.set_alpha(int(255 * (1 - visible)))
+        cover.set_alpha(int(255 * (1 - self.visible(level))))
         self.s.blit(cover, (0, 0))
+
+    @staticmethod
+    def visible(level: float) -> float:
+        """How much of the frame an emulated backlight at level lets through
+        (shade; layered, App.present modulates the textures by it)."""
+        if level >= 1.0:
+            return 1.0
+        return 0.0 if level <= 0 else 0.3 + 0.7 * level
 
 
 # --------------------------------------------------------------------------
@@ -2206,6 +2223,16 @@ class App:
         # the byte layout of the streaming texture below.
         self.surface = pygame.Surface(size, 0, 32)
         self.window = self.renderer = self.texture = None   # open_display
+        # The glow behind the ACTIVE pages and on the focus screen is its own
+        # GPU layer (glow_layer): its 320x180 canvas goes up as a small
+        # texture the GPU scales, the page onto this transparent surface,
+        # uploaded only when it changed. Upscaling the glow on the CPU and
+        # uploading the whole frame 30 times a second took ~80 % of a core
+        # on Eos (2026-11-25).
+        self.layer = pygame.Surface(size, pygame.SRCALPHA, 32)
+        self.layered = False              # the last frame was drawn layered
+        self.layer_texture = self.glow_texture = None
+        self.layer_visible = 1.0          # emulated backlight, see present
         self.painter = Painter(self.surface, Theme(config),
                                parse_duration(config.get("animation.flip"), 0.6))
         startup_mark("fonts")
@@ -2302,12 +2329,11 @@ class App:
             self.focus_last = default
         self.focus_pick = self.focus_last  # the stepper's value while the dialog is open
         # The focus screen's glow: strength (0 a plain background) and frames
-        # a second, at most the input poll rate (the loop then still polls
-        # at IDLE_POLL_HZ in between).
+        # a second (glow_layer), at most display.animation_fps.
         self.focus_glow = float(config.get("focus.glow", 1.0))
         self.focus_fps = float(config.get("focus.glow_fps", 10))
-        if not 0 < self.focus_fps <= IDLE_POLL_HZ:
-            raise ValueError(f"focus.glow_fps must be above 0 and at most {IDLE_POLL_HZ}")
+        if not 0 < self.focus_fps <= self.fps:
+            raise ValueError(f"focus.glow_fps must be above 0 and at most {self.fps}")
         self.focus: tuple[float, float] | None = None     # monotonic start, end
         # Ended by day: (monotonic end, duration, wall clock at the end) until a tap.
         self.focus_done: tuple[float, float, datetime] | None = None
@@ -2350,6 +2376,8 @@ class App:
         self.slide: tuple[float, int, str] | None = None
         self.page_buffer = self.surface.copy()
         self.outgoing_buffer = self.surface.copy()
+        self.page_layer = self.layer.copy()        # the same, layered
+        self.outgoing_layer = self.layer.copy()
         self.level: float | None = None      # current brightness, ramps to target
         self.level_at = 0.0
 
@@ -2409,6 +2437,12 @@ class App:
                                  fullscreen=backend == "kmsdrm")
             self.renderer = Renderer(self.window, vsync=True)
             self.texture = Texture(self.renderer, size, streaming=True)
+            # The page layer needs alpha: a Texture made by size has none
+            # (XRGB, blend mode none), one made from an alpha surface has
+            # ARGB and blends; update() refills it.
+            self.layer_texture = Texture.from_surface(self.renderer, self.layer)
+            # The glow canvas, scaled up by the GPU (linear, set above).
+            self.glow_texture = Texture(self.renderer, Painter.GLOW_CANVAS, streaming=True)
         pygame.mouse.set_visible(backend == "window")
 
     def stop(self) -> None:
@@ -2563,7 +2597,7 @@ class App:
                 style, span = "fade", self.open_s
             else:
                 style, span = "fade", self.close_s
-            self.reveal = (now, span, style, self.surface.copy()) if span > 0 else None
+            self.reveal = (now, span, style, self.frame_copy()) if span > 0 else None
         self.overlay, self.overlay_at = overlay, now
         if overlay == "focus":
             self.focus_pick = self.focus_last     # a cancelled change is forgotten
@@ -2574,6 +2608,17 @@ class App:
                 write_atomic(FEED_READ_PATH, f"{self.feed_read_at:.0f}\n")
             except OSError as exc:
                 LOG.warning("feed read marker not saved: %s", exc)
+
+    def frame_copy(self) -> pygame.Surface:
+        """The frame last shown as one image, for a fade (compose_reveal
+        works on whole frames): a layered one gets its glow put in on the
+        CPU, once."""
+        if not self.layered:
+            return self.surface.copy()
+        frame = self.surface.copy()
+        pygame.transform.smoothscale(self.painter.glow_canvas(), frame.get_size(), frame)
+        frame.blit(self.layer, (0, 0))
+        return frame
 
     def act(self, action: tuple, now: float) -> None:
         kind = action[0]
@@ -2807,12 +2852,27 @@ class App:
         return (min(width - 1, max(0, int(x * width) - ox)),
                 min(height - 1, max(0, int(y * height) - oy)))
 
-    def present(self) -> None:
+    def present(self, page: bool = True) -> None:
         """Upload the landscape frame; the GPU turns it for the portrait
-        panel, scales it for the real-size preview and shifts it."""
+        panel, scales it for the real-size preview and shifts it. Layered:
+        the glow canvas, scaled up, then the page layer over it, uploaded
+        only with page (a glow-only frame, see run, reuses the last)."""
         if self.renderer is None:
             return
-        self.texture.update(self.surface)
+        if self.layered:
+            self.glow_texture.update(self.painter.glow_canvas())
+            if page:
+                self.layer_texture.update(self.layer)
+            # The window's emulated backlight: shade() would turn the
+            # layer's transparent pixels opaque, so both textures are
+            # dimmed instead.
+            v = round(255 * self.layer_visible)
+            layers = (self.glow_texture, self.layer_texture)
+            for texture in layers:
+                texture.color = (v, v, v)
+        else:
+            self.texture.update(self.surface)
+            layers = (self.texture,)
         win_w, win_h = self.window.size
         dst_w, dst_h = (win_h, win_w) if self.rotate in (90, 270) else (win_w, win_h)
         scale = dst_w / self.surface.get_width()
@@ -2828,7 +2888,8 @@ class App:
             (0, 0, 0) if self.mode in (NIGHT, DARK) else self.painter.t.bg)
         self.renderer.clear()
         # SDL turns clockwise, pygame.transform.rotate counter-clockwise.
-        self.texture.draw(dstrect=dst, angle=-self.rotate)
+        for texture in layers:
+            texture.draw(dstrect=dst, angle=-self.rotate)
         self.renderer.present()
 
     # -- rendering ----------------------------------------------------------
@@ -2861,10 +2922,16 @@ class App:
         light = (self.mode == ACTIVE and self.overlay != "busy" and not self.night
                  and self.settings["theme"] == "light")
         p.t.use("light" if light else "night" if self.mode == NIGHT_PEEK else "dark")
+        # Layered the page goes onto the transparent layer, the glow into
+        # its canvas only (present puts them together).
+        self.layered = p.layered = self.glow_layer() > 0
+        p.s = self.layer if self.layered else self.surface
+        if self.layered:
+            self.layer.fill((0, 0, 0, 0))
         p.see_through = self.glow_behind()
         if p.see_through:
             p.glow_field(now, self.active_glow)
-        else:
+        elif not self.layered:
             self.surface.fill(p.t.bg if self.mode not in (NIGHT, DARK) else (0, 0, 0))
         if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
             self.slide = None
@@ -2876,7 +2943,8 @@ class App:
         finally:
             p.t.muted = muted
         level = self.ramp_level(now)
-        if self.backlight.emulated:
+        self.layer_visible = Painter.visible(level) if self.backlight.emulated else 1.0
+        if self.backlight.emulated and not self.layered:
             p.shade(level)
         self.backlight.set(level)
 
@@ -3009,28 +3077,35 @@ class App:
         """Mid-slide: the outgoing page leaves as the new one comes in, both
         drawn anew over the background, which stays put. A copy of the
         outgoing frame would carry its glow along: where the two pages
-        meet, the glow's two edges showed as a seam (up to 19 RGB steps)."""
+        meet, the glow's two edges showed as a seam (up to 19 RGB steps).
+        Layered the glow is not in the frame at all: transparent buffers."""
         p = self.painter
-        area = pygame.Rect(0, 0, self.surface.get_width(), p.content_bottom + 8)
+        target = p.s                            # the frame, or the layer
+        area = pygame.Rect(0, 0, target.get_width(), p.content_bottom + 8)
         start, direction, outgoing = self.slide
         t = (now - start) / self.slide_s
         e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
         width = area.width
-        layers = ((self.outgoing_buffer, outgoing, int(-direction * width * e)),
-                  (self.page_buffer, page, int(direction * width * (1 - e))))
+        out_buffer, in_buffer = ((self.outgoing_layer, self.page_layer) if self.layered
+                                 else (self.outgoing_buffer, self.page_buffer))
+        layers = ((out_buffer, outgoing, int(-direction * width * e)),
+                  (in_buffer, page, int(direction * width * (1 - e))))
         # Each buffer takes the background shifted against its own move,
         # before either page lands on the frame.
         for buffer, _, x in layers:
-            buffer.blit(self.surface, (-x, 0), area)
+            if self.layered:
+                buffer.fill((0, 0, 0, 0))
+            else:
+                buffer.blit(target, (-x, 0), area)
         hits = len(p.hits)
         for buffer, name, _ in layers:
             p.s = buffer
             getattr(p, name)(state, frame, top)
-            if buffer is self.outgoing_buffer:
+            if buffer is out_buffer:
                 del p.hits[hits:]               # the outgoing page takes no taps
-        p.s = self.surface
+        p.s = target
         for buffer, _, x in layers:
-            self.surface.blit(buffer, (x, 0), area)
+            target.blit(buffer, (x, 0), area)
 
     def ramp_level(self, now: float) -> float:
         """Brightness moves towards the mode's level instead of jumping:
@@ -3081,10 +3156,31 @@ class App:
         return (self.active_glow > 0 and self.mode == ACTIVE and not self.night
                 and self.overlay not in (*DETAILS, "options", "busy"))
 
+    def glow_layer(self) -> float:
+        """Frames a second of a glow on its own GPU layer, 0 for none: behind
+        the ACTIVE pages and on the focus screen. Not while an overlay fades
+        (compose_reveal works on whole frames), not under a dialog (pygame
+        blends the shade over the layer's half-transparent text edges only
+        roughly, up to 34 levels too bright, 2026-11-25; a dialog is short),
+        not on the boot and power screens (short, and the boot skeleton is
+        cut from whole frames), not without a renderer (headless, snapshots).
+        Text edges on the see-through cards come out up to 20 levels off for
+        the same reason; at three times the size no difference showed."""
+        if (self.renderer is None or self.reveal is not None or self.focus_done
+                or self.overlay in ("power", "confirm", "failed", "focus")):
+            return 0.0
+        if self.glow_behind():
+            return GLOW_FPS
+        if self.mode == FOCUS and self.focus_glow > 0:
+            return self.focus_fps
+        return 0.0
+
     def animating(self, now: float) -> bool:
+        """The whole frame must be drawn anew at the loop's rate."""
         return (self.moving(now)
                 or self.mode == BOOT          # the glow never stops drifting
-                or self.glow_behind())        # nor behind the ACTIVE pages
+                # nor behind the ACTIVE pages; layered it moves on its own
+                or (self.glow_behind() and not self.glow_layer()))
 
     def moving(self, now: float) -> bool:
         """Something besides the drifting glow moves: animation_fps."""
@@ -3104,6 +3200,7 @@ class App:
         offset = datetime.fromisoformat(start) - datetime.now() if start else timedelta(0)
         drawn = None                      # (mode, page, minute) of the last frame
         next_frame = 0.0
+        next_glow = 0.0                   # the next glow-only frame, see glow_layer
         stats = None
         work = (0.0, 0.0)                 # render and present of the last frame
         fps = self.fps                    # the rate the loop last ticked at
@@ -3120,12 +3217,15 @@ class App:
                 self.update_focus(now, wall)
                 self.expire_overlay(now)
                 moving = self.animating(now)
+                glow_fps = self.glow_layer()
                 key = (self.mode, self.page, self.overlay,
                        wall.replace(second=0, microsecond=0))
                 # At rest one frame a second is enough: new data shows within
                 # it. Input, a new minute (the flip starts on time) and a mode
-                # change draw at once.
-                if moving or touched or key != drawn or now >= next_frame:
+                # change draw at once, and so does a switch to or from the
+                # glow layer: a glow-only frame needs a layered one before it.
+                if (moving or touched or key != drawn or now >= next_frame
+                        or (glow_fps > 0) != self.layered):
                     # Late means past the interval the loop last waited for,
                     # with some slack (the glow runs at GLOW_FPS on purpose).
                     late = max(SLOW_GAP_S, 1.5 / fps)
@@ -3147,14 +3247,20 @@ class App:
                         startup_mark("first frame")
                         LOG.info("start-up, seconds since boot: %s",
                                  ", ".join(f"{step} {at:.1f}" for step, at in STARTUP.items()))
-                    # The focus screen's glow drifts at focus.glow_fps, not
-                    # as an animation: the loop keeps polling at IDLE_POLL_HZ.
-                    drawn, next_frame = key, now + (
-                        1 / self.focus_fps if self.mode == FOCUS and self.focus_glow > 0
-                        else IDLE_FRAME_S)
+                    drawn, next_frame = key, now + IDLE_FRAME_S
+                    next_glow = now + (1 / glow_fps if glow_fps else 0.0)
                     if self.power_request:
                         # After "Shutting down…" is on the panel.
                         self.run_power(self.power_request)
+                elif glow_fps and now + 0.5 / max(IDLE_POLL_HZ, glow_fps) >= next_glow:
+                    # Only the glow moves: its canvas goes up anew, the page
+                    # layer stays as last uploaded. Half a tick early counts:
+                    # the loop ticks at the glow's own rate, and without the
+                    # slack its jitter missed every other frame (16 of 30).
+                    self.painter.glow_field(now, self.active_glow if self.mode == ACTIVE
+                                            else self.focus_glow)
+                    self.present(page=False)
+                    next_glow = now + 1 / glow_fps
                 still = self.animating(now)
                 if debug:
                     stats = frame_stats(stats, now, moving)
@@ -3163,10 +3269,11 @@ class App:
                         # not a late frame, so the next touch starts a new count.
                         stats = frame_stats(stats, now, False)
                 # Input is polled at IDLE_POLL_HZ even at rest. The glow alone,
-                # and the boot screen as a whole, run at GLOW_FPS.
+                # and the boot screen as a whole, run at GLOW_FPS; a glow layer
+                # at its own rate, polled at least at IDLE_POLL_HZ.
                 fps = (self.fps if self.mode != BOOT and self.moving(now)
                        else min(self.fps, GLOW_FPS))
-                self.clock.tick(fps if still else IDLE_POLL_HZ)
+                self.clock.tick(fps if still else max(IDLE_POLL_HZ, self.glow_layer()))
         finally:
             # systemd-backlight saves this level at shutdown and restores it at
             # boot (eos/udev/), also after a power cut: the splash level, so
