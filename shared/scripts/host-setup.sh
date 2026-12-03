@@ -553,7 +553,17 @@ check_copies() {
     src="$REPO_ROOT/${entry%%|*}"
     dst="${entry#*|}"
     if [ ! -e "$dst" ]; then
-      say MISSING "copy $dst" "sudo cp $src $dst"
+      # A target in a root-only directory (polkit's rules.d) is invisible to
+      # the login user; ask root if sudo is already cached, as check_files.
+      if ! sudo -n true 2> /dev/null; then
+        say MISSING "copy $dst" "sudo cp $src $dst (if it sits in a root-only directory: run sudo -v first)"
+      elif ! sudo -n test -e "$dst"; then
+        say MISSING "copy $dst" "sudo cp $src $dst"
+      elif sudo -n cmp -s "$src" "$dst"; then
+        say OK "copy $dst (root only)"
+      else
+        say WRONG "copy $dst differs from the repo" "sudo diff $src $dst"
+      fi
     elif [ ! -r "$dst" ]; then
       say SKIP "copy $dst (not readable)"
     elif cmp -s "$src" "$dst"; then
