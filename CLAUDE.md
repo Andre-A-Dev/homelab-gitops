@@ -201,7 +201,9 @@ I commit and push myself, after reviewing the code and the diff.
   in the working tree so `git diff` shows the complete change.
 - Read-only git is fine: `git status`, `git diff`, `git log`, `git show`.
 - At the end of each change set, propose the commit(s):
-  - the commit message in a code block (format: see "Language")
+  - the commit message in a code block (format: see "Language"); when the
+    change belongs to a Gitea issue, the body ends with `Closes #N` (the push
+    to `main` closes it) or `Refs #N` for a partial step
   - the files belonging to each commit, if the change should be split
   - the manual step needed after push, if any (see "Deployment")
   - what you verified and what is still unverified (see "Verification")
