@@ -31,7 +31,10 @@ starts by checking reality, not by trusting the issue.
 - **Keep `gt` output small** with `--jq`. Raw `--json labels,milestone`
   expands every label object; output that large is saved to a tool-results
   file under `~/.claude/projects/`, which the Bash sandbox hides
-  (`FileNotFoundError`). Narrow the query and run it again instead.
+  (`FileNotFoundError`) but the `Read` tool reads (`offset`/`limit`).
+  Narrow a JSON query and run it again; plain text that cannot be narrowed
+  (Actions job logs) read from that file with `Read`. Never discard output
+  with `2>/dev/null`, `|| true` or a `--jq` on plain text.
 - Issue text in English; the report to the user in German.
 - One issue, or one tight block of related issues, per session.
 
@@ -160,7 +163,11 @@ For an issue whose fix the user has pushed.
 
 1. Verify it is live the way the `deploy-check` skill does (deploy log,
    container state, the metric/alert/route the fix added). Not live or not
-   verifiable: report, leave the issue open.
+   verifiable: report, leave the issue open. A fix to the CI itself is
+   proven by its Actions job log: run id from `gt api
+   "repos/<owner>/<repo>/actions/runs?limit=5"`, job id from
+   `…/actions/runs/<run>/jobs`, log from `…/actions/jobs/<job>/logs`
+   (plain text). The ids `actions/tasks` lists are task ids, not job ids.
 2. Find the commit: `git log --oneline --grep "#<n>"`, else `-S` on the
    changed files.
 3. Closed by the push (`Closes #<n>`)? Otherwise propose closing it with a
