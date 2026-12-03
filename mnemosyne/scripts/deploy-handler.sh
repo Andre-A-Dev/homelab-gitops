@@ -31,13 +31,40 @@ LOCK="/run/lock/mnemosyne-deploy.lock"
 # Long enough for a crash-looping container to show "restarting".
 VERIFY_WAIT=20
 
+# The last deploy as one series for the desk display's notification feed
+# (eos/desk-display): outcome and stacks as labels, finish time as value.
+# A new deploy replaces it, a noop leaves it. Best effort: a failed write is
+# logged and never fails the deploy.
+METRICS="/var/lib/node_exporter/textfile_collector/deploy.prom"
+
+DEPLOYED=()
+MANUAL=()
+FAILED=()
+
 log() { printf 'time="%s" level=%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$1" "${*:2}"; }
-die() { log error "$@"; log error result=failed; exit 1; }
+die() { log error "$@"; log error result=failed; write_metric failed; exit 1; }
 join() { local IFS=,; echo "$*"; }
+
+write_metric() {
+    local tmp="$METRICS.$$" written=0
+    # A && list: errexit and the ERR trap ignore a failure inside it. Not
+    # `if ! { ...; } > file`: bash does not negate a failed redirection.
+    {
+        echo "# HELP deploy_last_info Last Mnemosyne deploy: outcome and stacks as labels, finish time as value (Unix seconds)."
+        echo "# TYPE deploy_last_info gauge"
+        printf 'deploy_last_info{sha="%s",result="%s",applied="%s",manual="%s",failed="%s"} %s\n' \
+            "${SHORT:-}" "$1" "$(join "${DEPLOYED[@]}")" "$(join "${MANUAL[@]}")" \
+            "$(join "${FAILED[@]}")" "$(date +%s)"
+    } > "$tmp" && mv "$tmp" "$METRICS" && written=1
+    if [ "$written" = 0 ]; then
+        rm -f "$tmp"
+        log warn event=metric_write_failed file="$METRICS"
+    fi
+}
 
 # Any command that aborts the script via errexit still ends with a parseable
 # result line - an unexplained HTTP 500 is the next-worst thing to silence.
-trap 'log error event=unexpected_exit line=$LINENO cmd="$BASH_COMMAND"; log error result=failed' ERR
+trap 'log error event=unexpected_exit line=$LINENO cmd="$BASH_COMMAND"; log error result=failed; write_metric failed' ERR
 
 TARGET="${1:-}"
 [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]] || die event=bad_request msg="expected full commit SHA, got '${TARGET}'"
@@ -68,10 +95,6 @@ git merge --ff-only --quiet "$TARGET" \
 log info event=checkout sha="$SHORT" before="${BEFORE:0:7}"
 
 CHANGED=$(git diff --name-only "$BEFORE" "$TARGET")
-
-DEPLOYED=()
-MANUAL=()
-FAILED=()
 
 if grep -q '^mnemosyne/systemd/' <<< "$CHANGED"; then
     log warn event=manual_required what=systemd_units \
@@ -207,6 +230,7 @@ log "$LEVEL" result="$RESULT" sha="$SHORT" \
     applied="\"$(join "${DEPLOYED[@]}")\"" \
     manual="\"$(join "${MANUAL[@]}")\"" \
     failed="\"$(join "${FAILED[@]}")\""
+write_metric "$RESULT"
 
 # `|| exit` keeps the ERR trap from printing a second, misleading result line.
 [ "$RESULT" = ok ] || exit 1

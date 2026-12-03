@@ -33,6 +33,7 @@ The `deploy` job in `validate.yml` signs the commit SHA with an HMAC and calls t
 3. Builds a per-file plan with `mnemosyne/scripts/deploy_plan.py` and applies it.
 4. Waits 20 seconds and verifies every touched container: nothing `restarting`, `exited` with a non-zero code, or `unhealthy`.
 5. Prints one result line. A failure answers HTTP 500, which turns the job red and sends an ntfy notification.
+6. Writes the same outcome as `deploy_last_info` to the Node Exporter textfile directory, for the desk display's notification feed (`mnemosyne/scripts/README.md`). A noop writes nothing; a failed write never fails the deploy.
 
 ### What a changed file triggers
 

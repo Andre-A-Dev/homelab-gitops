@@ -166,6 +166,15 @@ Status codes in metrics: `0` = up to date, `1` = update available,
 One-liner: dumps `tailscale debug metrics` atomically to `tailscale.prom`. Run
 from cron.
 
+### `deploy-handler.sh` (`deploy.prom`)
+
+Besides its job (see `wiki/Workflow.md`), the deploy handler writes the last
+deploy to `deploy.prom` for the desk display's notification feed:
+`deploy_last_info{sha,result,applied,manual,failed}`, value the finish time
+in Unix seconds, stacks comma-separated as in its `result=` log line. One
+series per deploy; a noop writes nothing. A failed write logs
+`event=metric_write_failed` and never fails the deploy.
+
 ---
 
 ## Operations
