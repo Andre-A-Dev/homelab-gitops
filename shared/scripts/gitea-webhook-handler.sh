@@ -110,8 +110,12 @@ case "$HOST" in
             systemctl --user daemon-reload >> "$LOG_FILE" 2>&1 \
               || log "ERROR: systemctl --user daemon-reload failed"
         fi
-        log "INFO: Restarting desk-display"
-        if systemctl --user restart desk-display.service >> "$LOG_FILE" 2>&1; then
+        if ! systemctl --user is-enabled --quiet desk-display.service; then
+            # Disabled on purpose (panel off, eos/README.md): a deploy must
+            # not light it up again.
+            log "INFO: desk-display is disabled - left off"
+        elif log "INFO: Restarting desk-display" \
+                && systemctl --user restart desk-display.service >> "$LOG_FILE" 2>&1; then
             # Type=simple: restart succeeds even if the client dies at once.
             sleep 5
             if systemctl --user is-active --quiet desk-display.service; then

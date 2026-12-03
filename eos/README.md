@@ -333,6 +333,16 @@ A manual run (`python3 desk_client.py` over SSH) needs
 `systemctl --user stop desk-display` first: only one process can drive the
 panel.
 
+Panel off, e.g. while Eos is being built: `systemctl --user disable --now
+desk-display`. The client leaves the backlight at 0 when it stops, nothing
+else lights it, and it stays off through reboots and deploys (the handler
+restarts only an enabled client). On again: `systemctl --user enable --now
+desk-display`. `host-setup.sh` reports the disabled unit meanwhile.
+Just darker for a moment, client running: `echo 0 >
+/sys/class/backlight/panel_backlight@1/brightness` (group `video`, no sudo);
+the client sets its own level again at the next change (touch, standby,
+night).
+
 Still open:
 
 - Night screen needs a redesign (user, 2026-11-20).
