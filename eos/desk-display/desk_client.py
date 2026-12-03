@@ -75,6 +75,9 @@ PAGES = ("home", "homelab")
 HEATING_MODE_NAMES = {0: "Hot water only", 1: "Permanently reduced",
                       2: "Permanently normal", 3: "Heating + hot water", 4: "Off"}
 HEATING_MODES = (1, 2, 3)
+# Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
+# page) and closed by any tap.
+DETAILS = ("week", "rooms")
 
 
 # --------------------------------------------------------------------------
@@ -191,6 +194,10 @@ class State:
         if reading(self.heating, "mode") in HEATING_MODES:
             return (*PAGES, "heating")
         return PAGES
+
+    @property
+    def rooms(self) -> list[dict]:
+        return self.data.get("rooms") or []
 
     def events(self) -> list[tuple[datetime, datetime, dict]] | None:
         """All events, sorted by start. None: no calendar in the document.
@@ -369,6 +376,7 @@ class Theme:
         "accent": "#3FA7A0",
         "ok": "#4E9A6A", "warning": "#E0A32E", "critical": "#E04F4F",
         "cal_private": "#3FA7A0", "cal_work": "#8C9BD0",
+        "heat": "#C8743A",
         "flip_top": "#262A31", "flip_bottom": "#1F2228",
         # Boot screen: three soft glows drifting behind the skeleton layout.
         "boot_glow_1": "#184648", "boot_glow_2": "#28345C", "boot_glow_3": "#225C58",
@@ -398,6 +406,7 @@ class Theme:
             "agenda": self._font(sans, 26),
             "agenda_day": self._font(sans, 28, bold=True),
             "agenda_time": self._font(mono, 26),
+            "room_temp": self._font(mono, 30),
             "banner": self._font(sans, 32, bold=True),
             "wordmark": self._font(sans, 84),
             # Options page and power dialog.
@@ -832,15 +841,15 @@ class Painter:
             note = f" · {age_text(f.wall.timestamp() - updated)} old"
             colour = self.t.warning
         half = (self.width - 128 - 32) // 2
+        left = pygame.Rect(64, top, half, self.content_bottom - top)
+        right = pygame.Rect(96 + half, top, half, self.content_bottom - top)
 
-        box = self.card(pygame.Rect(64, top, half, self.content_bottom - top),
-                        "Hot water" + note, colour)
+        box = self.card(left, "Hot water" + note, colour)
         self.measure(box.x, box.y + 40, fmt(reading(data, "hotwater_c")), "°C",
                      f"target {fmt(reading(data, 'hotwater_target_c'), 0)} °C")
         self.pump(box.x, box.y + 150, "Storage pump", reading(data, "storage_pump"))
 
-        box = self.card(pygame.Rect(96 + half, top, half, self.content_bottom - top),
-                        "Heating" + note, colour)
+        box = self.card(right, "Heating" + note, colour)
         self.measure(box.x, box.y + 40, fmt(reading(data, "flow_target_c")), "°C",
                      "flow target")
         mode = reading(data, "mode")
@@ -849,12 +858,81 @@ class Painter:
                   self.t.text, (box.x, box.y + 150), max_width=box.w)
         self.pump(box.x, box.y + 206, "Heating pump", reading(data, "heating_pump"))
 
+        # The Tado rooms, as a one-line summary; a tap on the page opens them.
+        rooms = state.rooms
+        if rooms:
+            warm = sum((reading(r, "power_pct") or 0) > 0 for r in rooms)
+            hint = self.text("label", f"{len(rooms)} rooms · {warm} heating",
+                             self.t.muted, box.bottomleft, "bottomleft")
+            windows = sum(bool(reading(r, "window_open")) for r in rooms)
+            if windows:
+                hint = self.text("label", f"· {windows} window{'s' if windows > 1 else ''} open",
+                                 self.t.warning, (hint.right + 10, hint.bottom), "bottomleft")
+            self.text("label", "›", self.t.muted, (hint.right + 10, hint.bottom), "bottomleft")
+            self.hit(left, ("open", "rooms"))
+            self.hit(right, ("open", "rooms"))
+
     def pump(self, x: int, y: int, name: str, value: float | None) -> None:
         """Dot and state of a pump, green while it runs."""
         on = value is not None and value > 0
         state = "–" if value is None else "on" if on else "off"
         self.dot(self.t.ok if on else self.t.muted, (x + 10, y + self.text_mid("host")))
         self.text("host", f"{name} {state}", self.t.text, (x + 34, y))
+
+    ROOM_H = 64
+    DOWNSTAIRS = " (unten)"          # how the Tado zones downstairs are named
+
+    def rooms(self, state: State, f: Frame, top: int) -> None:
+        """Every Tado zone in two columns, upstairs and downstairs, one line
+        each; opened by a tap on the heating page, closed by any tap."""
+        rooms = state.rooms
+        if not rooms:
+            self.text("event", "No room data", self.t.muted,
+                      (self.width // 2, (top + self.content_bottom) // 2), "center")
+            return
+        down = [r for r in rooms if str(r.get("name", "")).endswith(self.DOWNSTAIRS)]
+        up = [r for r in rooms if r not in down]
+        gap = 32
+        width = (self.width - 128 - gap) // 2
+        for c, (title, members) in enumerate((("Upstairs", up), ("Downstairs", down))):
+            col = pygame.Rect(64 + c * (width + gap), top, width, self.content_bottom - top)
+            head = self.text("agenda_day", title, self.t.muted, (col.x, top + 8))
+            pygame.draw.line(self.s, self.t.hairline, (head.right + 14, head.centery),
+                             (col.right, head.centery))
+            fits = (col.h - self.AGENDA_DAY_H) // self.ROOM_H
+            shown = members if len(members) <= fits else members[:fits - 1]
+            y = top + self.AGENDA_DAY_H
+            for room in shown:
+                self.room(col, y + self.ROOM_H // 2, room)
+                y += self.ROOM_H
+            if len(shown) < len(members):
+                self.text("label", f"+{len(members) - len(shown)} more", self.t.muted,
+                          (col.x, y + 18))
+
+    def room(self, col: pygame.Rect, mid: int, room: dict) -> None:
+        """Name, measured / target, the valve as a bar, humidity, and the
+        wind icon while Tado sees an open window. A zone without a target or
+        not powered is off."""
+        target = reading(room, "target_c")
+        off = target is None or reading(room, "powered") == 0
+        colour = self.t.muted if off else self.t.text
+        name = str(room.get("name", "?")).removesuffix(self.DOWNSTAIRS)
+        self.text("event", name, colour, (col.x, mid), "midleft", max_width=180)
+        self.text("room_temp", f"{fmt(reading(room, 'temperature_c'))}°", colour,
+                  (col.x + 285, mid), "midright")
+        self.text("label", "/ off" if off else f"/ {target:g}°", self.t.muted,
+                  (col.x + 293, mid), "midleft")
+        bar = pygame.Rect(col.x + 380, mid - 5, 56, 10)
+        pygame.draw.rect(self.s, self.t.hairline, bar, border_radius=5)
+        power = min(reading(room, "power_pct") or 0.0, 100.0)
+        if power > 0:
+            fill = pygame.Rect(bar.x, bar.y, max(bar.h, round(bar.w * power / 100)), bar.h)
+            pygame.draw.rect(self.s, self.t.heat, fill, border_radius=5)
+        self.text("label", f"{fmt(reading(room, 'humidity_pct'), 0)} %", self.t.muted,
+                  (col.x + 516, mid), "midright")
+        if reading(room, "window_open"):
+            image = self.icon("wind", 30, self.t.warning)
+            self.s.blit(image, image.get_rect(center=(col.right - 16, mid)))
 
     # -- overlays -----------------------------------------------------------
 
@@ -1732,7 +1810,7 @@ class App:
             if rect.collidepoint(pos):
                 self.act(action, now)
                 return
-        if self.overlay in ("week", "power", "confirm", "failed"):
+        if self.overlay in (*DETAILS, "power", "confirm", "failed"):
             self.open_overlay(None, now)
 
     def open_overlay(self, overlay: str | None, now: float) -> None:
@@ -1941,8 +2019,8 @@ class App:
             if self.page >= len(pages):
                 self.page = 0             # the heating page went (summer mode)
             page = pages[self.page] if self.mode == ACTIVE else "home"
-            if self.mode == ACTIVE and self.overlay == "week":
-                page = "week"
+            if self.mode == ACTIVE and self.overlay in DETAILS:
+                page = self.overlay
             if self.slide:
                 # Mid-slide the page goes to its own buffer, so it can move
                 # while footer, banner and pager stay put. Otherwise straight
@@ -1959,7 +2037,7 @@ class App:
             p.footer(state, frame, icons=icons)
             if critical:
                 p.banner(critical)
-            if self.mode == ACTIVE and self.overlay != "week":
+            if self.mode == ACTIVE and self.overlay not in DETAILS:
                 p.pager(self.page, len(pages))
             if icons:
                 p.footer_icons()
@@ -2218,6 +2296,7 @@ def snapshot(app: App, out_dir: Path) -> int:
         print(path)
     # Week, options page and the two steps of the power dialog.
     for name, overlay, action in (("active-week", "week", None),
+                                  ("active-rooms", "rooms", None),
                                   ("options", "options", None),
                                   ("power-choose", "power", None),
                                   ("power-confirm", "confirm", "shutdown")):

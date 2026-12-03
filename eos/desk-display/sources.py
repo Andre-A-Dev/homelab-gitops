@@ -6,7 +6,7 @@ background thread of the client (Collector), so a slow or dead network never
 stalls the render loop.
 
 Builds the document mock_state.json shows: overall, hosts, alerts, climate,
-heating, calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
+heating, rooms, calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
 calendars from Nextcloud over CalDAV with Eos's own app password.
 
 Query helpers and the alert filter follow
@@ -56,6 +56,17 @@ HEATING_METRICS = {
     "viessmann_pump_heating_active": "heating_pump",
     "viessmann_vt_soll_current_celsius": "flow_target_c",
     "viessmann_last_update_timestamp": "updated",
+}
+
+# Tado exporter, one series per zone (labels zone_id, zone_name), verified
+# against Prometheus 2026-11-25. A zone without a target is switched off.
+ROOM_METRICS = {
+    "tado_temperature_measured_celsius": "temperature_c",
+    "tado_temperature_set_celsius": "target_c",
+    "tado_heating_power_percentage": "power_pct",
+    "tado_humidity_measured_percentage": "humidity_pct",
+    "tado_is_window_open": "window_open",
+    "tado_is_zone_powered": "powered",
 }
 
 # Today plus the seven days of the week page, with one day of margin.
@@ -166,6 +177,25 @@ def fetch_heating(prometheus: str) -> dict:
         except (TypeError, ValueError, KeyError):
             continue
     return heating
+
+
+def fetch_rooms(prometheus: str) -> list[dict]:
+    """Every Tado heating zone in one query, in Tado's order (zone id)."""
+    zones: dict[int, dict] = {}
+    names = "|".join(ROOM_METRICS)
+    for series in query(prometheus, f'{{__name__=~"{names}",zone_type="HEATING"}}'):
+        labels = series["metric"]
+        field = ROOM_METRICS.get(labels.get("__name__"))
+        try:
+            zone_id = int(labels["zone_id"])
+            value = float(series["value"][1])
+        except (TypeError, ValueError, KeyError):
+            continue
+        if field is None:
+            continue
+        zone = zones.setdefault(zone_id, {"name": labels.get("zone_name", "?")})
+        zone[field] = value
+    return [zones[key] for key in sorted(zones)]
 
 
 def overall(hosts: list[dict], alerts: list[dict]) -> str:
@@ -358,6 +388,7 @@ class Collector:
             alerts = fetch_alerts(self.alertmanager)
             climate = fetch_climate(self.prometheus)
             heating = fetch_heating(self.prometheus)
+            rooms = fetch_rooms(self.prometheus)
         except Exception as exc:  # noqa: BLE001 - any failure keeps the last copy
             # All or nothing: a half-updated page would mix two moments.
             # The footer shows how old the last good copy is.
@@ -375,6 +406,7 @@ class Collector:
             "alerts": alerts,
             "climate": climate,
             "heating": self.heating,
+            "rooms": rooms,
         }
         with self.lock:
             self.homelab = document

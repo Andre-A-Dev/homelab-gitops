@@ -171,5 +171,18 @@
     "heating_pump": 1,
     "flow_target_c": 41.83,
     "updated": 1794842370
-  }
+  },
+  "rooms": [
+    {"name": "Wohnzimmer", "temperature_c": 18.68, "target_c": 20, "power_pct": 100, "humidity_pct": 50.9, "window_open": 0, "powered": 1},
+    {"name": "Küche", "temperature_c": 20.08, "target_c": 20, "power_pct": 68, "humidity_pct": 52.8, "window_open": 0, "powered": 1},
+    {"name": "Schlafzimmer", "temperature_c": 20.19, "target_c": 20, "power_pct": 0, "humidity_pct": 50.1, "window_open": 0, "powered": 1},
+    {"name": "Office", "temperature_c": 20.08, "target_c": 20, "power_pct": 0, "humidity_pct": 53.2, "window_open": 0, "powered": 1},
+    {"name": "Bad", "temperature_c": 20.76, "target_c": 20, "power_pct": 0, "humidity_pct": 59.7, "window_open": 1, "powered": 1},
+    {"name": "Küche (unten)", "temperature_c": 19.31, "target_c": 20, "power_pct": 100, "humidity_pct": 48.4, "window_open": 0, "powered": 1},
+    {"name": "Wohnzimmer (unten)", "temperature_c": 18.9, "target_c": 20, "power_pct": 100, "humidity_pct": 46.1, "window_open": 0, "powered": 1},
+    {"name": "Schlafzimmer (unten)", "temperature_c": 13.15, "target_c": 5, "power_pct": 100, "humidity_pct": 60.5, "window_open": 0, "powered": 1},
+    {"name": "Mitte (unten)", "temperature_c": 19.1, "target_c": 19, "power_pct": 23, "humidity_pct": 54.3, "window_open": 0, "powered": 1},
+    {"name": "Hinten (unten)", "temperature_c": 10.23, "target_c": 10, "power_pct": 0, "humidity_pct": 72.3, "window_open": 0, "powered": 1},
+    {"name": "Bad (unten)", "temperature_c": 20, "target_c": 20, "power_pct": 19, "humidity_pct": 46.8, "window_open": 0, "powered": 1}
+  ]
 }

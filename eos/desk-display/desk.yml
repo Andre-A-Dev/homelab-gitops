@@ -151,6 +151,8 @@ theme:
   # Calendar markers in the "Next" card.
   cal_private: "#3FA7A0"
   cal_work: "#8C9BD0"
+  # Valve bar of the Tado rooms (heating page, tap).
+  heat: "#C8743A"
   # Flip clock cards: the top half a shade lighter, as if lit from above.
   flip_top: "#262A31"
   flip_bottom: "#1F2228"

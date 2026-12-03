@@ -33,6 +33,7 @@ background thread of the client, so a slow network never stalls the clock:
 | alerts           | Alertmanager API (silences respected; no watchdog/info) | 15 s  |
 | climate          | Prometheus, Netatmo exporter                            | 15 s  |
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
+| rooms            | Prometheus, Tado exporter (scraped every minute)        | 15 s  |
 | calendar         | Nextcloud, CalDAV `REPORT`, two calendars               | 15 min |
 
 Prometheus and Alertmanager are read through Caddy (`prometheus.home`,
@@ -223,6 +224,27 @@ only and the page, with its pager dot, is gone; whoever is on it lands on
 at all, so the collector keeps the last copy that had a mode; past
 `heating.stale_after` both card titles say how old it is. On a client start
 without heating data there is no page until the first reading.
+
+`rooms`: one entry per Tado heating zone (`zone_type="HEATING"`), in Tado's
+order (`zone_id`), with `name` from `zone_name` (verified 2026-11-25):
+
+| Field          | Source                                |
+|----------------|---------------------------------------|
+| `temperature_c`| `tado_temperature_measured_celsius`   |
+| `target_c`     | `tado_temperature_set_celsius` (missing: zone off) |
+| `power_pct`    | `tado_heating_power_percentage`       |
+| `humidity_pct` | `tado_humidity_measured_percentage`   |
+| `window_open`  | `tado_is_window_open`                 |
+| `powered`      | `tado_is_zone_powered`                |
+
+The heating page sums them up at the bottom of the "Heating" card ("11
+rooms · 7 heating", open windows in amber); a tap anywhere on the page opens
+the room list as a full-page overlay like the week, any tap closes it. Two
+columns: zones whose name ends in " (unten)" go to "Downstairs" (suffix
+dropped), all others to "Upstairs", so a zone renamed in Tado can change
+column. Per line: measured / target, the valve as a bar (`theme.heat`),
+humidity, and the wind icon while Tado sees an open window; a zone without
+a target or not powered is drawn grey with "off".
 
 `calendar`: a list of events from the two Nextcloud calendars (Private,
 Work; moved there from Outlook.com on 2026-11-16). Every 15 minutes
