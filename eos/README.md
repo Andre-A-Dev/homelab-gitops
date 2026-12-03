@@ -97,8 +97,21 @@ minute or a mode change, input polled at 20 Hz):
 |--------|-------------------------------------------------------------------|-------|
 | `flip` | changed clock digit flips, 600 ms                                 | –     |
 | `touch`| soft teal glow blooms where the finger lands and fades, 400 ms (the rack panel uses a crisp ring) | no |
-| `slide`| swipe: the page slides in, footer and pager stay put, 240 ms     | –     |
+| `slide`| swipe: the page slides in, footer, pager and background stay put, 240 ms | –     |
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
+
+Behind the `ACTIVE` swipe pages (also under the power dialog, not behind
+the details or the options page, never at night) the boot glow drifts on, dimmed
+(`display.active_glow`, 0.4; 0 switches it off), in the light theme in
+light tints of the same hues (`theme_light.boot_glow_1..3`). Cards are
+see-through over it, as the boot skeleton's. It never stops, so `ACTIVE`
+draws at 30 fps instead of one frame a second until it times out, and at
+`animation_fps` while anything else moves. Mid-slide both pages are drawn
+anew over the standing glow: a copy of the outgoing frame carried its glow
+along, and the glow's left and right edges met as a seam (up to 19 RGB
+steps). The glow lowers the contrast of text over it, see the comment at
+`display.active_glow`.
+
 CO₂ colours: below 1000 ppm ok, below 1400 warning, above critical plus
 a wind icon (ventilate).
 
@@ -119,7 +132,9 @@ the next touch was counted into the same animation (render + present
 11–19 ms, gc 0, any data age); the stats now end an animation there. Real
 late frames: ~3 a minute of swiping at 30–35 ms, render ~15 ms plus present
 ~17 ms, each just before a 15 s data fetch. Idle CPU fell from 34 % to ~6 %
-of a core.
+of a core. Since the glow behind the `ACTIVE` pages, that holds for
+`STANDBY` only; `ACTIVE` costs the glow's upscale plus a full page every
+frame (on AstraeusNX ~1 ms and ~0.4 ms, not yet measured on Eos).
 
 Image retention: the panel is an LCD (it has a backlight), so no OLED
 burn-in, but a static high-contrast layout ~16 h a day can leave a faint

@@ -71,7 +71,7 @@ BOOT_PARTS = ("clock", "date", "calendar", "climate0", "climate1", "climate2", "
 # A small delay per part, so parts that become ready together still arrive
 # one after the other.
 BOOT_STAGGER = {"date": 0.1, "climate1": 0.12, "climate2": 0.24, "footer": 0.3}
-BOOT_FPS = 30                       # the glow drifts slowly; 60 would only cost
+GLOW_FPS = 30                       # the glow drifts slowly; 60 would only cost
 PAGES = ("home", "homelab")
 # Vitotronic operating mode (viessmann_operating_mode_m1). The heating page
 # joins PAGES only in the modes that heat: in summer the controller runs on
@@ -410,11 +410,14 @@ class Theme:
         # Trend lines, validated as a pair against bg (dataviz palette check).
         "indoor": "#2FA89F", "outdoor": "#8A7DE8",
         "flip_top": "#262A31", "flip_bottom": "#1F2228",
-        # Boot screen: three soft glows drifting behind the skeleton layout.
+        # Boot screen: three soft glows drifting behind the skeleton layout;
+        # dimmed, also behind the ACTIVE pages (display.active_glow).
         "boot_glow_1": "#184648", "boot_glow_2": "#28345C", "boot_glow_3": "#225C58",
     }
     # Light palette for ACTIVE in a sunlit room (options page, "Light").
-    # No boot glows: boot screen and power screen always stay dark.
+    # Boot screen and power screen always stay dark; the light boot glows
+    # are the ones behind the ACTIVE pages: the dark glows' hues and
+    # saturation, as far below bg in lightness as the dark ones sit above it.
     LIGHT_DEFAULTS: ClassVar[dict[str, str]] = {
         "bg": "#EEF0F3", "surface": "#FFFFFF", "hairline": "#C9CED5",
         "text": "#15181C", "muted": "#59616B",
@@ -424,6 +427,7 @@ class Theme:
         "heat": "#B35A1F",
         "indoor": "#009083", "outdoor": "#6F5BD8",
         "flip_top": "#E2E5E9", "flip_bottom": "#D6DAE0",
+        "boot_glow_1": "#CBECEE", "boot_glow_2": "#BBC4E1", "boot_glow_3": "#BBE6E3",
     }
     # Night peek: warm amber on pure black, no blue. hairline is the moon's
     # unlit side.
@@ -666,8 +670,11 @@ class Painter:
         self.flip = FlipClock(theme, flip_duration)
         self._glow: pygame.Surface | None = None
         self._glow_colour: tuple | None = None
-        self._glows: list[pygame.Surface] = []
+        self._glows: dict[tuple, list[pygame.Surface]] = {}     # per palette
         self._canvas: pygame.Surface | None = None
+        # True while the glow drifts behind the page: cards let it through.
+        self.see_through = False
+        self._card_fills: dict[tuple, pygame.Surface] = {}
         self._skeletons: dict[tuple, pygame.Surface] = {}
         # Where home() put each of BOOT_PARTS, for the boot screen.
         self.parts: dict[str, pygame.Rect] = {}
@@ -718,12 +725,31 @@ class Painter:
         return self.t.ok
 
     def card(self, rect: pygame.Rect, title: str, title_colour=None) -> pygame.Rect:
-        """Surface with a hairline edge and a title. Returns the content box."""
-        pygame.draw.rect(self.s, self.t.surface, rect, border_radius=12)
+        """Surface with a hairline edge and a title. Returns the content box.
+        Over the glow (see_through) the surface is see-through, like the
+        boot skeleton's cards."""
+        if self.see_through:
+            self.s.blit(self._card_fill(rect.size), rect.topleft)
+        else:
+            pygame.draw.rect(self.s, self.t.surface, rect, border_radius=12)
         pygame.draw.rect(self.s, self.t.hairline, rect, width=1, border_radius=12)
         self.text("label", title, title_colour or self.t.accent,
                   (rect.x + 24, rect.y + 16))
         return pygame.Rect(rect.x + 24, rect.y + 52, rect.w - 48, rect.h - 68)
+
+    CARD_ALPHA = 160             # see-through card fill over the glow
+
+    def _card_fill(self, size: tuple[int, int]) -> pygame.Surface:
+        """A see-through card fill, drawn once per size and palette:
+        pygame.draw ignores alpha when it draws onto the frame."""
+        key = (size, self.t.surface)
+        fill = self._card_fills.get(key)
+        if fill is None:
+            fill = pygame.Surface(size, pygame.SRCALPHA)
+            pygame.draw.rect(fill, (*self.t.surface, self.CARD_ALPHA), fill.get_rect(),
+                             border_radius=12)
+            self._card_fills[key] = fill
+        return fill
 
     # -- pages --------------------------------------------------------------
 
@@ -1427,23 +1453,27 @@ class Painter:
              (165, 150, 90, 8.5, 10.0, 12.5, 4.2))
 
     def glow_field(self, now: float, strength: float) -> None:
-        """Boot background: three soft glows (boot_glow_1..3) that drift and
+        """Boot background, dimmed also behind the ACTIVE pages: three soft
+        glows (boot_glow_1..3 of the current palette) that drift and
         breathe on their own slow cycles. strength 1 is full, 0 plain
         background. Drawn on a quarter-size canvas and scaled up: soft for
         free, one upscale per frame."""
-        if not self._glows:
-            colours = (self.t.boot_glow_1, self.t.boot_glow_2, self.t.boot_glow_3)
+        colours = (self.t.boot_glow_1, self.t.boot_glow_2, self.t.boot_glow_3)
+        sprites = self._glows.get(colours)
+        if sprites is None:
+            sprites = self._glows[colours] = []
             for (_x, _y, r, *_), colour in zip(self.GLOWS, colours):
                 sprite = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
                 for i in range(r, 0, -1):
                     # Linear falloff: no core, no edge, just a haze.
                     alpha = round(255 * (1 - i / r))
                     pygame.draw.circle(sprite, (*colour, alpha), (r, r), i)
-                self._glows.append(sprite)
+                sprites.append(sprite)
+        if self._canvas is None:
             self._canvas = pygame.Surface((320, 180), 0, 32)
         canvas = self._canvas
         canvas.fill(self.t.bg)
-        for (x, y, r, px, py, pr, phase), sprite in zip(self.GLOWS, self._glows):
+        for (x, y, r, px, py, pr, phase), sprite in zip(self.GLOWS, sprites):
             cx = x + 30 * math.sin(2 * math.pi * now / px + phase)
             cy = y + 18 * math.cos(2 * math.pi * now / py + phase)
             size = round(2 * r * (1 + 0.08 * math.sin(2 * math.pi * now / pr + phase)))
@@ -2021,6 +2051,8 @@ class App:
         startup_mark("fonts")
         self.clock = pygame.time.Clock()
         self.fps = int(config.get("display.animation_fps", 30))
+        # Strength of the boot glow behind the ACTIVE pages; 0 switches it off.
+        self.active_glow = float(config.get("display.active_glow", 0.4))
         # Against image retention on the LCD: the frame steps to another
         # offset each minute (shift_offset), drawn by the GPU at no cost.
         self.shift_px = int(config.get("display.shift_px", 3))
@@ -2114,9 +2146,10 @@ class App:
         self.wake_s = parse_duration(config.get("animation.wake"), 0.25)
         self.dim_s = parse_duration(config.get("animation.dim"), 1.5)
         self.glow_at: tuple[tuple[int, int], float] | None = None
-        # (start, direction, outgoing page) while a page slides in.
-        self.slide: tuple[float, int, pygame.Surface] | None = None
+        # (start, direction, outgoing page name) while a page slides in.
+        self.slide: tuple[float, int, str] | None = None
         self.page_buffer = self.surface.copy()
+        self.outgoing_buffer = self.surface.copy()
         self.level: float | None = None      # current brightness, ramps to target
         self.level_at = 0.0
 
@@ -2270,6 +2303,10 @@ class App:
         if self.is_night(wall):
             if self.mode == NIGHT_PEEK and now - self.entered_at < self.peek_timeout:
                 return NIGHT_PEEK
+            # Opened by a swipe in the peek (or in use when the night began):
+            # held until timeouts.active after the last touch, then night.
+            if self.mode == ACTIVE and now - self.last_input < self.active_timeout:
+                return ACTIVE
             return NIGHT
         if self.mode in (NIGHT, NIGHT_PEEK):
             return STANDBY                # morning
@@ -2378,11 +2415,18 @@ class App:
     def swipe(self, direction: int, now: float) -> None:
         if self.mode == ACTIVE and self.overlay:
             return                        # no paging under the options or a dialog
-        if self.mode == ACTIVE:
+        if self.mode == NIGHT_PEEK:
+            # The way to options and pages at night; a tap only keeps the
+            # peek lit, so looking at the clock never opens them.
+            self.page = 0
+            self.transition(ACTIVE, now)
+        elif self.mode == ACTIVE:
+            pages = self.source.state.pages()
             if self.slide_s > 0:
-                # The surface still holds the outgoing page's last frame.
-                self.slide = (now, direction, self.surface.copy())
-            self.page = (self.page + direction) % len(self.source.state.pages())
+                # Drawn anew every frame of the slide, over the background
+                # as it stands (compose_page).
+                self.slide = (now, direction, pages[self.page])
+            self.page = (self.page + direction) % len(pages)
         else:
             self.tap(now)                 # a swipe wakes like a tap
 
@@ -2399,7 +2443,7 @@ class App:
                 self.touch_start = (self._event_pos(event), now)
                 # Feedback where the finger lands, at once; never at night,
                 # where it would be the light the room should not get.
-                if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE):
+                if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE) and not self.night:
                     self.glow_at = self.touch_start
             elif event.type in (pygame.MOUSEBUTTONUP, pygame.FINGERUP):
                 if self.touch_start is None:
@@ -2492,11 +2536,16 @@ class App:
         p.hits.clear()                    # this frame's tap targets, see press()
         self.shift = shift_offset(int(wall.timestamp() // 60), self.shift_px)
         # The light theme is for reading ACTIVE in a bright room; standby,
-        # boot and the power screen stay dark, the night peek is amber.
-        light = (self.mode == ACTIVE and self.overlay != "busy"
+        # boot, the power screen and ACTIVE at night stay dark, the night
+        # peek is amber.
+        light = (self.mode == ACTIVE and self.overlay != "busy" and not self.night
                  and self.settings["theme"] == "light")
         p.t.use("light" if light else "night" if self.mode == NIGHT_PEEK else "dark")
-        self.surface.fill(p.t.bg if self.mode not in (NIGHT, DARK) else (0, 0, 0))
+        p.see_through = self.glow_behind()
+        if p.see_through:
+            p.glow_field(now, self.active_glow)
+        else:
+            self.surface.fill(p.t.bg if self.mode not in (NIGHT, DARK) else (0, 0, 0))
         if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
             self.slide = None
         muted = p.t.muted
@@ -2531,15 +2580,11 @@ class App:
             if self.mode == ACTIVE and self.overlay in DETAILS:
                 page = self.overlay
             if self.slide:
-                # Mid-slide the page goes to its own buffer, so it can move
-                # while footer, banner and pager stay put. Otherwise straight
-                # onto the frame: the buffer's fill and copy cost ~5 ms a frame
-                # on the Pi 4.
-                self.page_buffer.fill(p.t.bg)
-                p.s = self.page_buffer
-                getattr(p, page)(state, frame, top)
-                p.s = self.surface
-                self.compose_page(now)
+                # Mid-slide both pages go to their own buffers, so they can
+                # move while footer, banner, pager and the background stay
+                # put. Otherwise straight onto the frame: the buffers' copies
+                # cost a few ms a frame on the Pi 4.
+                self.compose_page(now, state, frame, top, page)
             else:
                 getattr(p, page)(state, frame, top)
             icons = self.mode == ACTIVE and not self.overlay
@@ -2591,21 +2636,40 @@ class App:
         if mark > 0.0:
             p.wordmark(round(255 * mark))
 
-    def compose_page(self, now: float) -> None:
-        """Mid-slide: the outgoing page leaves as the new one comes in."""
-        area = pygame.Rect(0, 0, self.surface.get_width(),
-                           self.painter.content_bottom + 8)
+    def compose_page(self, now: float, state: State, frame: Frame, top: int,
+                     page: str) -> None:
+        """Mid-slide: the outgoing page leaves as the new one comes in, both
+        drawn anew over the background, which stays put. A copy of the
+        outgoing frame would carry its glow along: where the two pages
+        meet, the glow's two edges showed as a seam (up to 19 RGB steps)."""
+        p = self.painter
+        area = pygame.Rect(0, 0, self.surface.get_width(), p.content_bottom + 8)
         start, direction, outgoing = self.slide
         t = (now - start) / self.slide_s
         e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
         width = area.width
-        self.surface.blit(outgoing, (int(-direction * width * e), 0), area)
-        self.surface.blit(self.page_buffer, (int(direction * width * (1 - e)), 0), area)
+        layers = ((self.outgoing_buffer, outgoing, int(-direction * width * e)),
+                  (self.page_buffer, page, int(direction * width * (1 - e))))
+        # Each buffer takes the background shifted against its own move,
+        # before either page lands on the frame.
+        for buffer, _, x in layers:
+            buffer.blit(self.surface, (-x, 0), area)
+        hits = len(p.hits)
+        for buffer, name, _ in layers:
+            p.s = buffer
+            getattr(p, name)(state, frame, top)
+            if buffer is self.outgoing_buffer:
+                del p.hits[hits:]               # the outgoing page takes no taps
+        p.s = self.surface
+        for buffer, _, x in layers:
+            self.surface.blit(buffer, (x, 0), area)
 
     def ramp_level(self, now: float) -> float:
         """Brightness moves towards the mode's level instead of jumping:
         up over animation.wake, down over animation.dim (full range)."""
         target = self.levels[self.mode]
+        if self.mode == ACTIVE and self.night:
+            target = self.levels[STANDBY]  # opened at night: readable, not glaring
         if self.preview and (self.mode != ACTIVE or now >= self.preview[1]):
             self.preview = None
         if self.preview:
@@ -2631,10 +2695,23 @@ class App:
         self.level_at = now
         return self.level
 
+    def glow_behind(self) -> bool:
+        """The glow drifts behind the swipe pages (display.active_glow),
+        also under the power dialog over them; not behind the details,
+        the options page or the boot and power screens (their own glow),
+        and never at night, like the touch glow."""
+        return (self.active_glow > 0 and self.mode == ACTIVE and not self.night
+                and self.overlay not in (*DETAILS, "options", "busy"))
+
     def animating(self, now: float) -> bool:
-        return (self.painter.flip.animating(now)
+        return (self.moving(now)
                 or self.mode == BOOT          # the glow never stops drifting
-                or self.overlay == "busy"     # nor while Eos shuts down
+                or self.glow_behind())        # nor behind the ACTIVE pages
+
+    def moving(self, now: float) -> bool:
+        """Something besides the drifting glow moves: animation_fps."""
+        return (self.painter.flip.animating(now)
+                or self.overlay == "busy"     # the glow while Eos shuts down
                 or self.slide is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
                 or self.level != self.levels[self.mode])
@@ -2668,7 +2745,7 @@ class App:
                 # change draw at once.
                 if moving or touched or key != drawn or now >= next_frame:
                     # Late means past the interval the loop last waited for,
-                    # with some slack (BOOT runs at 30 fps on purpose).
+                    # with some slack (the glow runs at GLOW_FPS on purpose).
                     late = max(SLOW_GAP_S, 1.5 / fps)
                     if debug and moving and stats and now - stats[3] > late:
                         LOG.debug("slow frame: %.0f ms after the previous one (its "
@@ -2699,8 +2776,10 @@ class App:
                         # Nothing moves until the next input: the wait below is
                         # not a late frame, so the next touch starts a new count.
                         stats = frame_stats(stats, now, False)
-                # Input is polled at IDLE_POLL_HZ even at rest.
-                fps = min(self.fps, BOOT_FPS) if self.mode == BOOT else self.fps
+                # Input is polled at IDLE_POLL_HZ even at rest. The glow alone,
+                # and the boot screen as a whole, run at GLOW_FPS.
+                fps = (self.fps if self.mode != BOOT and self.moving(now)
+                       else min(self.fps, GLOW_FPS))
                 self.clock.tick(fps if still else IDLE_POLL_HZ)
         finally:
             # systemd-backlight saves this level at shutdown and restores it at
