@@ -85,7 +85,7 @@ brightness:
   standby: 0.15
   active: 1.0
   night_peek: 0.05
-  # Boot screen, reached at the end of the dawn.
+  # Boot screen, reached at the end of the intro.
   boot: 0.4
 
 boot:
@@ -137,16 +137,12 @@ theme:
   # Flip clock cards: the top half a shade lighter, as if lit from above.
   flip_top: "#262A31"
   flip_bottom: "#1F2228"
-  # Boot screen (dawn): sky from top to horizon, the sun's glow, the wordmark.
-  # Eos is the dawn; warm by default. Teal instead: dawn_sky "#10303A",
-  # dawn_rose "#1F6E6A", dawn_gold "#3FA7A0", dawn_sun "#9FE3D9",
-  # dawn_text "#EAF7F5". Preview: --snapshot writes boot-rising/boot-waiting.
-  dawn_night: "#0A0D18"
-  dawn_sky: "#283058"
-  dawn_rose: "#C8707E"
-  dawn_gold: "#F2B45E"
-  dawn_sun: "#FFE3A3"
-  dawn_text: "#FFF3E2"
+  # Boot screen: three soft glows drifting behind the skeleton layout, deep
+  # teal and indigo. Preview: --snapshot writes boot-intro, boot-waiting and
+  # boot-filling.
+  boot_glow_1: "#184648"
+  boot_glow_2: "#28345C"
+  boot_glow_3: "#225C58"
 
 animation:
   # Every value: duration, 0 switches that animation off. The loop runs at
@@ -163,10 +159,13 @@ animation:
   # (also to the 5 % of a night peek), down when dimming. Full-range times.
   wake: 250ms
   dim: 1.5s
-  # Boot screen: the dawn rises (backlight 0 to brightness.boot with it),
-  # and later fades into the standby screen. dawn 0 skips the boot screen.
-  dawn: 3s
-  dawn_fade: 800ms
+  # Boot screen: glow and wordmark come up from dark (backlight 0 to
+  # brightness.boot), then the wordmark hands over to the skeleton layout.
+  # 0 starts straight with the skeleton.
+  boot_intro: 2s
+  # Boot screen: wordmark-to-skeleton hand-over, and each part turning from
+  # skeleton into the real thing once its data is in. 0: no fade.
+  boot_reveal: 600ms
 
 typography:
   sans: IBM Plex Sans

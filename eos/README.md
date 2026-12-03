@@ -54,14 +54,20 @@ Screens:
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
 | `BOOT`       | client start within `boot.within` of a system boot, not at night | 0 → 40 % |
 
-`BOOT` is the dawn: the sky scrolls from night to gold over `animation.dawn`
-while the backlight comes up from dark with it, the sun's glow climbs to the
-horizon and the wordmark fades in. It then holds until the first data and an
-NTP-synced clock are in (`timedatectl`'s `NTPSynchronized`, polled once a
-second; the note under the wordmark says which is missing), at most
-`boot.timeout`, and fades into `STANDBY`. A deploy restart skips it; on a
-workstation `DESK_DISPLAY_BOOT=1` forces it. Colours: `theme.dawn_*` (a teal
-variant is in `desk.yml`).
+`BOOT` in four steps: three soft glows (`theme.boot_glow_1..3`, deep teal
+and indigo) drift and breathe on their own 7.5–13 s cycles while the
+wordmark "eos" and the backlight come up from dark (`animation.boot_intro`);
+the wordmark hands over to a skeleton of the standby layout, see-through
+cards over the glow (`animation.boot_reveal`); each part then turns real
+once its data is in (clock and date: NTP sync; Indoor, CO₂, Outdoor and the
+footer: the first Prometheus document; Next: every configured calendar
+loaded once), a little staggered, and the glow fades with every part; with
+the last one it is the standby screen. The clock waits for
+`/run/systemd/timesync/synchronized` (a file test per frame; without
+timesyncd there is nothing to wait for). `boot.timeout` ends it with
+whatever is there and logs what was missing. A deploy restart skips it; on
+a workstation `DESK_DISPLAY_BOOT=1` forces it. Runs at 30 fps.
+`boot_intro: 0` starts straight with the skeleton.
 
 A critical alert shows as a banner on `STANDBY` and `ACTIVE`, never at night.
 The clock on `STANDBY`/`ACTIVE` is a split-flap display: a changed digit
@@ -332,12 +338,16 @@ Still open:
   not set it on its own (on Eos it does, set in the Imager; 2026-11-20). Night mode and every calendar time (`to_local`)
   follow the system zone.
 - Clock before NTP: the Pi 4 has no RTC and Raspberry Pi OS 13 has no
-  `fake-hwclock`; `systemd-timesyncd` starts the clock at its last sync
-  (mtime of `/var/lib/systemd/timesync/clock`), so after a power cut it runs
-  behind by the downtime plus up to ~34 min (its longest poll interval) until
-  NTP syncs over WLAN. The boot screen holds until then. Left: night mode
-  decides on the unsynced clock, so a boot in the morning can start dark and
-  only light up once the clock jumps. Check after the next power cut.
+  `fake-hwclock`; at boot systemd sets the clock to the mtime of
+  `/var/lib/systemd/timesync/clock`. A clean shutdown writes it, so after a
+  reboot the clock is seconds behind (2026-11-20: 21:26:12, kernel at
+  21:26:15); after a power cut it is the last sync, behind by the downtime
+  plus up to ~34 min (the longest poll interval). The first sync came 27 s
+  after WLAN: timesyncd tried before WLAN was up and waited out
+  `ConnectionRetrySec` (default 30 s); `eos/timesyncd/50-eos-retry.conf`
+  sets 5 s. The boot screen keeps the clock blank until the sync. Left:
+  night mode decides on the unsynced clock, so a boot in the morning after a
+  power cut can start dark and only light up once the clock jumps.
 - Power cut or unplugging: root is ext4 on the SD card (`noatime`,
   `fsck.repair=yes` on the cmdline, so the boot repairs it unasked). The
   client keeps no state; the backlight stays dark through it (see above).

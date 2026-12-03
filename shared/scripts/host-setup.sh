@@ -314,6 +314,7 @@ case "$HOST" in
       "eos/modprobe/rpi-brcmfmac.conf|/etc/modprobe.d/rpi-brcmfmac.conf"   # WLAN firmware hang, reboot after copying
       "eos/journald/50-persistent.conf|/etc/systemd/journald.conf.d/50-persistent.conf"
       "eos/udev/90-desk-backlight.rules|/etc/udev/rules.d/90-desk-backlight.rules"   # dark boot, applies from the next boot
+      "eos/timesyncd/50-eos-retry.conf|/etc/systemd/timesyncd.conf.d/50-eos-retry.conf"   # NTP soon after WLAN at boot
     )
     EXECUTABLES=(
       "/usr/bin/tailscale|Tailscale apt repo (pkgs.tailscale.com), then tailscale up"

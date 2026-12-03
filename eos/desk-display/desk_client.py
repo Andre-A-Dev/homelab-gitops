@@ -32,7 +32,6 @@ from __future__ import annotations
 import argparse
 import copy
 import gc
-import itertools
 import json
 import logging
 import math
@@ -60,7 +59,13 @@ HERE = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("DESK_DISPLAY_CONFIG", HERE / "desk.yml"))
 
 STANDBY, ACTIVE, NIGHT, NIGHT_PEEK = "standby", "active", "night", "night_peek"
-BOOT = "boot"                       # dawn screen after a system boot
+BOOT = "boot"                       # boot screen after a system boot
+# Parts of the standby layout the boot screen reveals one by one.
+BOOT_PARTS = ("clock", "date", "calendar", "climate0", "climate1", "climate2", "footer")
+# A small delay per part, so parts that become ready together still arrive
+# one after the other.
+BOOT_STAGGER = {"date": 0.1, "climate1": 0.12, "climate2": 0.24, "footer": 0.3}
+BOOT_FPS = 30                       # the glow drifts slowly; 60 would only cost
 PAGES = ("home", "week", "homelab")
 
 
@@ -337,9 +342,8 @@ class Theme:
         "ok": "#4E9A6A", "warning": "#E0A32E", "critical": "#E04F4F",
         "cal_private": "#3FA7A0", "cal_work": "#8C9BD0",
         "flip_top": "#262A31", "flip_bottom": "#1F2228",
-        # Boot screen: a dawn sky from night at the top to gold at the horizon.
-        "dawn_night": "#0A0D18", "dawn_sky": "#283058", "dawn_rose": "#C8707E",
-        "dawn_gold": "#F2B45E", "dawn_sun": "#FFE3A3", "dawn_text": "#FFF3E2",
+        # Boot screen: three soft glows drifting behind the skeleton layout.
+        "boot_glow_1": "#184648", "boot_glow_2": "#28345C", "boot_glow_3": "#225C58",
     }
 
     def __init__(self, config: Config):
@@ -367,7 +371,7 @@ class Theme:
             "agenda_day": self._font(sans, 28, bold=True),
             "agenda_time": self._font(mono, 26),
             "banner": self._font(sans, 32, bold=True),
-            "wordmark": self._font(sans, 132),
+            "wordmark": self._font(sans, 84),
         }
 
     @staticmethod
@@ -521,8 +525,11 @@ class Painter:
         self.t = theme
         self.flip = FlipClock(theme, flip_duration)
         self._glow: pygame.Surface | None = None
-        self._sky: pygame.Surface | None = None
-        self._sun: pygame.Surface | None = None
+        self._glows: list[pygame.Surface] = []
+        self._canvas: pygame.Surface | None = None
+        self._skeletons: dict[tuple, pygame.Surface] = {}
+        # Where home() put each of BOOT_PARTS, for the boot screen.
+        self.parts: dict[str, pygame.Rect] = {}
         self.width, self.height = surface.get_size()
         # Cards end here; the footer below starts with a hairline.
         self.content_bottom = self.height - 108
@@ -565,10 +572,16 @@ class Painter:
         clock = self.flip.draw(self.s, 64, top, f"{f.wall:%H%M}", f.now)
         date = self.text("date", f"{f.wall:%A}, {f.wall.day} {f.wall:%B}",
                          self.t.muted, (66, clock.bottom + 12))
-        self.calendar(state, f, pygame.Rect(
-            64, date.bottom + 24, 640, self.content_bottom - date.bottom - 24))
+        calendar = pygame.Rect(64, date.bottom + 24, 640,
+                               self.content_bottom - date.bottom - 24)
+        self.calendar(state, f, calendar)
         self.climate(state, f, pygame.Rect(
             736, top, self.width - 64 - 736, self.content_bottom - top))
+        self.parts.update(
+            clock=clock, calendar=calendar,
+            date=pygame.Rect(date.x - 4, date.y - 4, max(date.w, 320) + 8, date.h + 8),
+            footer=pygame.Rect(0, self.content_bottom, self.width,
+                               self.height - self.content_bottom))
 
     def calendar(self, state: State, f: Frame, area: pygame.Rect) -> None:
         box = self.card(area, "Next")
@@ -598,6 +611,7 @@ class Painter:
         height = (area.h - 2 * gap) // 3
         rows = [pygame.Rect(area.x, area.y + i * (height + gap), area.w, height)
                 for i in range(3)]
+        self.parts.update({f"climate{i}": row for i, row in enumerate(rows)})
 
         title, stale = "Indoor", False
         updated = reading(indoor, "updated")
@@ -805,57 +819,95 @@ class Painter:
         self.text("date", line, self.t.muted,
                   (self.width // 2, rect.bottom + 20), "midtop")
 
-    def dawn(self, rise: float, note: str = "") -> None:
-        """Boot screen: the sky brightens from night to dawn over rise
-        (0..1), the sun's glow climbs to the horizon, the wordmark fades in.
-        Held at rise 1 until Eos is ready; note says what it waits for."""
-        e = 1 - (1 - rise) ** 3                         # ease-out
-        sky = self._dawn_sky()
-        offset = int(e * (sky.get_height() - self.height))
-        self.s.blit(sky, (0, 0), pygame.Rect(0, offset, self.width, self.height))
-        sun = self._dawn_sun()
-        r = sun.get_width() // 2
-        # From just below the bottom edge up until its glow fills the horizon.
-        self.s.blit(sun, sun.get_rect(center=(self.width // 2,
-                                              self.height + r - int(e * (r - 110)))))
-        mark = self.t.fonts["wordmark"].render("Eos", True, self.t.dawn_text)
-        mark.set_alpha(int(255 * min(1.0, max(0.0, (rise - 0.25) / 0.6))))
-        rect = self.s.blit(mark, mark.get_rect(center=(self.width // 2,
-                                                       int(self.height * 0.4))))
-        if note:
-            self.text("label", note, self.t.dawn_text,
-                      (self.width // 2, rect.bottom + 28), "midtop")
+    # -- boot screen ---------------------------------------------------------
 
-    def _dawn_sky(self) -> pygame.Surface:
-        """Twice the screen's height, night at the top, gold at the bottom;
-        dawn() scrolls from the top half to the bottom half. Drawn once."""
-        if self._sky is None:
-            t = self.t
-            stops = [(0.0, t.dawn_night), (0.4, t.dawn_night), (0.62, t.dawn_sky),
-                     (0.85, t.dawn_rose), (1.0, t.dawn_gold)]
-            height = 2 * self.height
-            sky = pygame.Surface((self.width, height))
-            for y in range(height):
-                f = y / (height - 1)
-                for (f0, c0), (f1, c1) in itertools.pairwise(stops):
-                    if f <= f1:
-                        k = (f - f0) / (f1 - f0)
-                        break
-                colour = tuple(round(a + (b - a) * k) for a, b in zip(c0, c1))
-                pygame.draw.line(sky, colour, (0, y), (self.width, y))
-            self._sky = sky
-        return self._sky
+    # x, y, radius on a 320x180 canvas; drift periods x, y, size (s); phase.
+    # Periods 7.5-13 s that never line up, so the motion does not repeat.
+    GLOWS = ((80, 130, 120, 11.0, 13.0, 9.0, 0.0),
+             (235, 50, 105, 13.0, 7.5, 11.0, 2.1),
+             (165, 150, 90, 8.5, 10.0, 12.5, 4.2))
 
-    def _dawn_sun(self) -> pygame.Surface:
-        """A wide soft glow in dawn_sun, like the glow sprite. Drawn once."""
-        if self._sun is None:
-            r = 320
-            sun = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
-            for i in range(r, 0, -2):
-                pygame.draw.circle(sun, (*self.t.dawn_sun, int(235 * (1 - i / r) ** 2)),
-                                   (r, r), i)
-            self._sun = sun
-        return self._sun
+    def glow_field(self, now: float, strength: float) -> None:
+        """Boot background: three soft glows (boot_glow_1..3) that drift and
+        breathe on their own slow cycles. strength 1 is full, 0 plain
+        background. Drawn on a quarter-size canvas and scaled up: soft for
+        free, one upscale per frame."""
+        if not self._glows:
+            colours = (self.t.boot_glow_1, self.t.boot_glow_2, self.t.boot_glow_3)
+            for (_x, _y, r, *_), colour in zip(self.GLOWS, colours):
+                sprite = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
+                for i in range(r, 0, -1):
+                    # Linear falloff: no core, no edge, just a haze.
+                    alpha = round(255 * (1 - i / r))
+                    pygame.draw.circle(sprite, (*colour, alpha), (r, r), i)
+                self._glows.append(sprite)
+            self._canvas = pygame.Surface((320, 180), 0, 32)
+        canvas = self._canvas
+        canvas.fill(self.t.bg)
+        for (x, y, r, px, py, pr, phase), sprite in zip(self.GLOWS, self._glows):
+            cx = x + 30 * math.sin(2 * math.pi * now / px + phase)
+            cy = y + 18 * math.cos(2 * math.pi * now / py + phase)
+            size = round(2 * r * (1 + 0.08 * math.sin(2 * math.pi * now / pr + phase)))
+            image = pygame.transform.smoothscale(sprite, (size, size))
+            image.set_alpha(round(255 * strength))
+            canvas.blit(image, image.get_rect(center=(round(cx), round(cy))))
+        pygame.transform.smoothscale(canvas, (self.width, self.height), self.s)
+
+    def skeleton(self, part: str, alpha: int) -> None:
+        """Placeholder for one of BOOT_PARTS at its real place (self.parts,
+        recorded by the last home()): see-through cards, grey bars. Each is
+        drawn once and then only blitted at the given alpha."""
+        rect = self.parts[part]
+        key = (part, rect.size)
+        layer = self._skeletons.get(key)
+        if layer is None:
+            layer = pygame.Surface(rect.size, pygame.SRCALPHA)
+            screen, self.s = self.s, layer
+            t, fill = self.t, 150                   # card fill lets the glow through
+            if part == "clock":
+                flip = self.flip
+                for i in range(4):
+                    x = i * (flip.CARD_W + flip.GAP) + (flip.PAIR_GAP - flip.GAP if i >= 2 else 0)
+                    pygame.draw.rect(layer, (*t.flip_bottom, 190),
+                                     (x, 0, flip.CARD_W, flip.CARD_H), border_radius=10)
+                    pygame.draw.rect(layer, (*t.flip_top, 190),
+                                     (x, 0, flip.CARD_W, flip.CARD_H // 2), border_radius=10)
+            elif part == "date":
+                self._bar(pygame.Rect(6, 8, 300, rect.h - 16))
+            elif part == "footer":
+                y = self.height - 72 - rect.y
+                pygame.draw.line(layer, t.hairline, (64, y - 20), (self.width - 64, y - 20))
+                self.dot(t.muted, (74, y + 16))
+                self.text("label", "Waiting for data", t.muted, (96, y))
+            else:
+                title = {"calendar": "Next", "climate0": "Indoor", "climate1": "CO₂",
+                         "climate2": "Outdoor"}[part]
+                box = layer.get_rect()
+                pygame.draw.rect(layer, (*t.surface, fill), box, border_radius=12)
+                pygame.draw.rect(layer, t.hairline, box, width=1, border_radius=12)
+                self.text("label", title, t.accent, (24, 16))
+                inner = pygame.Rect(24, 52, box.w - 48, box.h - 68)
+                if part == "calendar":
+                    for i in range(max(1, inner.h // 52)):
+                        y = inner.y + i * 52
+                        self._bar(pygame.Rect(inner.x, y + 4, 6, 32))
+                        self._bar(pygame.Rect(inner.x + 22, y + 10, 150, 20))
+                        self._bar(pygame.Rect(inner.x + 200, y + 10, 260 - 30 * (i % 4), 20))
+                else:
+                    self._bar(pygame.Rect(inner.x, inner.centery - 30, 180, 44))
+                    self._bar(pygame.Rect(inner.x + 220, inner.centery - 18, 110, 22))
+            self.s = screen
+            self._skeletons[key] = layer
+        layer.set_alpha(alpha)
+        self.s.blit(layer, rect.topleft)
+
+    def _bar(self, rect: pygame.Rect) -> None:
+        pygame.draw.rect(self.s, (*self.t.hairline, 170), rect, border_radius=6)
+
+    def wordmark(self, alpha: int) -> None:
+        mark = self.t.fonts["wordmark"].render("eos", True, self.t.text)
+        mark.set_alpha(alpha)
+        self.s.blit(mark, mark.get_rect(center=(self.width // 2, self.height // 2 - 10)))
 
     GLOW_RADIUS = 72
 
@@ -924,7 +976,8 @@ def shift_offset(minute: int, px: int) -> tuple[int, int]:
 
 
 # DESK_DISPLAY_LOG=DEBUG: an animation frame later than this after the
-# previous one is logged with what may have held it up.
+# previous one (or 1.5 frame intervals at a lower rate) is logged with what
+# may have held it up.
 SLOW_GAP_S = 0.030
 GC_TIME = [0.0, 0.0]                    # seconds collected since the last frame, start
 
@@ -1101,21 +1154,19 @@ class App:
         self.page = 0
         self.forced: str | None = None
 
-        # Boot screen: only when the system booted moments ago (a deploy
-        # restart skips it), never at night (resolve). It rises over
-        # animation.dawn, then holds until the first data and an NTP-synced
-        # clock are in (the Pi has no RTC: after a power cut the clock starts
-        # at the last sync), or boot.timeout, and fades into STANDBY.
-        self.dawn_s = parse_duration(config.get("animation.dawn"), 3.0)
-        self.dawn_fade_s = parse_duration(config.get("animation.dawn_fade"), 0.8)
+        # Boot screen, only when the system booted moments ago (a deploy
+        # restart skips it) and never at night (resolve): glows and the
+        # wordmark come up from dark over animation.boot_intro, the wordmark
+        # hands over to a skeleton of the standby layout, and each part turns
+        # real once its data is in, the glow fading with them. The clock waits
+        # for NTP: the Pi has no RTC, and after a power cut the clock starts
+        # at the last sync. boot.timeout ends it with whatever is there.
+        self.boot_intro_s = parse_duration(config.get("animation.boot_intro"), 2.0)
+        self.boot_reveal_s = parse_duration(config.get("animation.boot_reveal"), 0.6)
         self.boot_timeout = parse_duration(config.get("boot.timeout"), 30.0)
-        self.boot_note = ""
-        self.dawn_end: float | None = None   # BOOT left: the dawn fades out
-        self.dawn_buffer: pygame.Surface | None = None
-        self._synced = False
-        self._synced_checked = -math.inf
-        if self.dawn_s > 0 and (
-                os.environ.get("DESK_DISPLAY_BOOT") == "1"
+        self.boot_ready_at: dict[str, float] = {}
+        self.boot_buffer = self.surface.copy()
+        if (os.environ.get("DESK_DISPLAY_BOOT") == "1"
                 or system_uptime() < parse_duration(config.get("boot.within"), 120.0)):
             self.mode = BOOT
 
@@ -1136,11 +1187,6 @@ class App:
     def transition(self, target: str, now: float) -> None:
         if target != self.mode:
             LOG.info("%s -> %s", self.mode, target)
-            if self.mode == BOOT:
-                # The surface still holds the last dawn frame: fade it out
-                # over the first frames of the new screen.
-                self.dawn_end = now
-                self.dawn_buffer = self.surface.copy()
             self.mode = target
             self.entered_at = now
             # The brightness ramp to the new level starts now. At rest the
@@ -1148,35 +1194,60 @@ class App:
             # second in one step: a jump instead of a dim.
             self.level_at = now
 
-    def clock_synced(self, now: float) -> bool:
-        """NTP sync as timedated reports it (kernel flag, any NTP client).
-        Asked at most once a second and only while the boot screen holds."""
-        if not self._synced and now - self._synced_checked >= 1.0:
-            self._synced_checked = now
-            try:
-                answer = subprocess.run(
-                    ["timedatectl", "show", "-p", "NTPSynchronized", "--value"],
-                    capture_output=True, text=True, timeout=2, check=False).stdout.strip()
-            except (OSError, subprocess.SubprocessError):
-                answer = "yes"            # no timedated: do not wait for it
-            self._synced = answer == "yes"
-        return self._synced
+    @staticmethod
+    def clock_synced() -> bool:
+        """NTP sync as systemd-timesyncd marks it: a file test, cheap enough
+        for every frame (timedatectl would stall the glow). Without timesyncd,
+        e.g. a workstation with another NTP client, there is nothing to wait for."""
+        sync = Path("/run/systemd/timesync")
+        return (sync / "synchronized").exists() or not sync.exists()
+
+    def boot_progress(self, now: float) -> None:
+        """Note when each of BOOT_PARTS first had its data."""
+        state = self.source.state
+        updated = state.data.get("calendar_updated")
+        ready = {
+            "clock": self.clock_synced(),
+            # Every configured calendar loaded once; none configured: the
+            # first document says so.
+            "calendar": (all(at is not None for at in updated.values()) if updated
+                         else state.ever_fetched),
+        }
+        ready["date"] = ready["clock"]
+        for part in ("climate0", "climate1", "climate2", "footer"):
+            ready[part] = state.ever_fetched
+        for part, ok in ready.items():
+            if ok:
+                self.boot_ready_at.setdefault(part, now)
+
+    def boot_gate(self) -> float:
+        """Parts turn real only once the skeleton they replace is shown."""
+        return self.entered_at + (self.boot_intro_s + self.boot_reveal_s
+                                  if self.boot_intro_s > 0 else 0.0)
+
+    def reveal_share(self, part: str, now: float) -> float:
+        """How far a part has turned from skeleton into the real thing, 0..1."""
+        ready = self.boot_ready_at.get(part)
+        if ready is None:
+            return 0.0
+        start = max(ready, self.boot_gate()) + BOOT_STAGGER.get(part, 0.0)
+        if self.boot_reveal_s <= 0:
+            return 1.0 if now >= start else 0.0
+        return min(1.0, max(0.0, (now - start) / self.boot_reveal_s))
 
     def resolve(self, now: float, wall: datetime) -> str:
         if self.forced:
             return self.forced
         if self.mode == BOOT and not self.is_night(wall):
+            self.boot_progress(now)
             held = now - self.entered_at
-            if held < self.dawn_s:
-                return BOOT
-            data, clock = self.source.state.ever_fetched, self.clock_synced(now)
-            if data and clock:
+            if all(self.reveal_share(part, now) >= 1.0 for part in BOOT_PARTS):
+                LOG.info("boot screen: all parts in after %.1f s", held)
                 return STANDBY
             if held >= self.boot_timeout:
-                LOG.warning("boot screen timed out after %.0f s (data %s, clock "
-                            "synced %s)", held, data, clock)
+                LOG.warning("boot screen timed out after %.0f s, still waiting for: %s",
+                            held, ", ".join(p for p in BOOT_PARTS if p not in self.boot_ready_at))
                 return STANDBY
-            self.boot_note = ("Waiting for the clock" if data else "Waiting for data")
             return BOOT
         if self.is_night(wall):
             if self.mode == NIGHT_PEEK and now - self.entered_at < self.peek_timeout:
@@ -1311,7 +1382,7 @@ class App:
         if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
             self.slide = None
         if self.mode == BOOT:
-            p.dawn(min(1.0, (now - self.entered_at) / self.dawn_s), self.boot_note)
+            self.boot_frame(now, state, frame)
         elif self.mode == NIGHT_PEEK:
             p.peek(state, frame)
         elif self.mode != NIGHT:
@@ -1338,17 +1409,44 @@ class App:
             if self.glow_at and self.touch_s > 0:
                 (x, y), start = self.glow_at
                 p.glow((x, y), (now - start) / self.touch_s)
-        if self.dawn_end is not None:
-            fade = (now - self.dawn_end) / self.dawn_fade_s if self.dawn_fade_s > 0 else 1.0
-            if fade >= 1.0:
-                self.dawn_end = self.dawn_buffer = None
-            else:
-                self.dawn_buffer.set_alpha(int(255 * (1 - fade)))
-                self.surface.blit(self.dawn_buffer, (0, 0))
         level = self.ramp_level(now)
         if self.backlight.emulated:
             p.shade(level)
         self.backlight.set(level)
+
+    def boot_frame(self, now: float, state: State, frame: Frame) -> None:
+        """Glow, skeleton and wordmark, with each part of the real standby
+        screen faded in over its skeleton once its data is in."""
+        p = self.painter
+        # The finished standby screen, drawn as usual but off screen; its
+        # parts are cut out as they turn real. Also records p.parts.
+        self.boot_buffer.fill(p.t.bg)
+        p.s = self.boot_buffer
+        p.home(state, frame, 64)
+        p.footer(state, frame)
+        p.s = self.surface
+        shares = {part: self.reveal_share(part, now) for part in BOOT_PARTS}
+        p.glow_field(now, 1.0 - sum(shares.values()) / len(shares))
+        since = now - self.entered_at
+        intro, hand = self.boot_intro_s, self.boot_reveal_s
+        if intro > 0:
+            skeleton = min(1.0, max(0.0, (since - intro) / hand)) if hand > 0 else float(since >= intro)
+            mark = min(min(1.0, since / (0.4 * intro)), 1.0 - skeleton)
+        else:
+            skeleton, mark = 1.0, 0.0
+        for part in BOOT_PARTS:
+            share, rect = shares[part], p.parts[part]
+            if share < 1.0 and skeleton > 0.0:
+                p.skeleton(part, round(255 * skeleton * (1.0 - share)))
+            if share > 0.0:
+                # The part's own background is see-through: it lands on the
+                # glow like the skeleton, not as a dark box.
+                piece = self.boot_buffer.subsurface(rect).copy()
+                piece.set_colorkey(p.t.bg)
+                piece.set_alpha(round(255 * share))
+                self.surface.blit(piece, rect.topleft)
+        if mark > 0.0:
+            p.wordmark(round(255 * mark))
 
     def compose_page(self, now: float) -> None:
         """Mid-slide: the outgoing page leaves as the new one comes in."""
@@ -1366,8 +1464,9 @@ class App:
         up over animation.wake, down over animation.dim (full range)."""
         target = self.levels[self.mode]
         if self.mode == BOOT:
-            # The panel comes up from dark (eos/udev/) with the dawn.
-            rise = min(1.0, (now - self.entered_at) / self.dawn_s)
+            # The panel comes up from dark (eos/udev/) with the intro.
+            rise_s = self.boot_intro_s or self.boot_reveal_s or 0.5
+            rise = min(1.0, (now - self.entered_at) / rise_s)
             self.level, self.level_at = target * (1 - (1 - rise) ** 3), now
             return self.level
         if self.level is None:
@@ -1385,8 +1484,7 @@ class App:
 
     def animating(self, now: float) -> bool:
         return (self.painter.flip.animating(now)
-                or (self.mode == BOOT and now - self.entered_at < self.dawn_s)
-                or self.dawn_end is not None
+                or self.mode == BOOT          # the glow never stops drifting
                 or self.slide is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
                 or self.level != self.levels[self.mode])
@@ -1400,6 +1498,7 @@ class App:
         next_frame = 0.0
         stats = None
         work = (0.0, 0.0)                 # render and present of the last frame
+        fps = self.fps                    # the rate the loop last ticked at
         debug = LOG.isEnabledFor(logging.DEBUG)
         if debug:
             gc.callbacks.append(gc_timer)
@@ -1416,7 +1515,10 @@ class App:
                 # it. Input, a new minute (the flip starts on time) and a mode
                 # change draw at once.
                 if moving or touched or key != drawn or now >= next_frame:
-                    if debug and moving and stats and now - stats[3] > SLOW_GAP_S:
+                    # Late means past the interval the loop last waited for,
+                    # with some slack (BOOT runs at 30 fps on purpose).
+                    late = max(SLOW_GAP_S, 1.5 / fps)
+                    if debug and moving and stats and now - stats[3] > late:
                         LOG.debug("slow frame: %.0f ms after the previous one (its "
                                   "render %.0f ms, present %.0f ms), gc %.0f ms, "
                                   "data fetched %.1f s ago", (now - stats[3]) * 1000,
@@ -1437,7 +1539,8 @@ class App:
                         # not a late frame, so the next touch starts a new count.
                         stats = frame_stats(stats, now, False)
                 # Input is polled at IDLE_POLL_HZ even at rest.
-                self.clock.tick(self.fps if still else IDLE_POLL_HZ)
+                fps = min(self.fps, BOOT_FPS) if self.mode == BOOT else self.fps
+                self.clock.tick(fps if still else IDLE_POLL_HZ)
         finally:
             # Leave the panel dark: systemd-backlight saves this level at
             # shutdown and restores it at boot (eos/udev/), so Eos stays dark
@@ -1518,11 +1621,15 @@ def snapshot(app: App, out_dir: Path) -> int:
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)
-    # Boot screen halfway through the dawn, and held, waiting for the clock.
-    for name, share, note in (("boot-rising", 0.5, ""),
-                              ("boot-waiting", 1.0, "Waiting for the clock")):
-        app.mode, app.entered_at, app.boot_note = BOOT, now - share * app.dawn_s, note
-        app.level, app.dawn_end = None, None
+    # Boot screen: the intro, the skeleton waiting, and filling in with
+    # clock, date and the first climate card real.
+    intro = app.boot_intro_s
+    for name, since, ready in (
+            ("boot-intro", 0.6 * intro, ()),
+            ("boot-waiting", intro + 3.0, ()),
+            ("boot-filling", intro + 3.0, ("clock", "date", "climate0"))):
+        app.mode, app.entered_at, app.level = BOOT, now - since, None
+        app.boot_ready_at = dict.fromkeys(ready, now - since)
         app.render(now, day)
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
