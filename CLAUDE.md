@@ -54,6 +54,8 @@ print. Read-only `GET`s for verification are fine.
   (`git diff --name-only`), so a whitespace-only edit to a mounted config
   recreates its container, and a drive-by fix in another stack turns the
   change into a multi-stack one.
+- **Python: standard library first.** Beyond it, use the established
+  dependencies: Flask, `prometheus_client`, `requests`.
 
 ## Repository layout
 
@@ -92,7 +94,6 @@ print. Read-only `GET`s for verification are fine.
 - `docs/assets/` — Asteria logo files: README/wiki banner, mark (SVG source
   plus the PNG used as ntfy icon), social preview source. Synced to the wiki;
   the ntfy icon URL points at the public mirror, so keep the PNG path stable
-- `.env` — Never read .env. Always use the .env.example as reference.
 
 ## Language
 
@@ -104,7 +105,6 @@ print. Read-only `GET`s for verification are fine.
 
       Blackbox exporter needs an unauthenticated endpoint to probe.
 
-- German prose documentation lives in the Obsidian vault, not in this repo.
 - No Co-Authored-By
 
 ## Documentation
@@ -291,22 +291,19 @@ List explicitly what could not be verified and why.
 
 ## Known gotchas
 
-- **Inode swap:** git and editors replace files atomically (new inode).
-  Containers with bind-mounted config (Prometheus, Caddy) need
-  `--force-recreate`; `/-/reload` or `caddy reload` is not enough. The
-  Mnemosyne deploy handler does this per changed file; it matters for manual
-  changes and for Boreas/Hephaestus.
-- **Caddy:** after Caddyfile changes the container must be recreated
-  (`up -d --force-recreate` or `down && up -d`), never `restart` or
-  `caddy reload`. The Mnemosyne deploy handler recreates it on its own.
+- **Recreate, don't restart:** git and editors replace files atomically (new
+  inode), so containers with bind-mounted config (Prometheus, Caddy) need
+  `up -d --force-recreate`; `restart`, `/-/reload` or `caddy reload` is not
+  enough. Env/config changes need `docker compose up -d`, plus `--build` when
+  `Dockerfile` or `app.py` changed. The Mnemosyne deploy handler does all of
+  this per changed file; it matters for manual changes and for
+  Boreas/Hephaestus.
 - **Decommissioning a probed service:** remove the blackbox target and deploy
   first, then disable the Caddy site and the container. In one commit, a probe
   that fails before Prometheus is recreated leaves a `0`; a recreated
   Prometheus writes no stale markers for removed targets, so the `0` stays
   visible for the 5-minute lookback and `ServiceDown` fires once. Doing both in
   one commit is fine if that short false alarm is acceptable.
-- **up vs. restart:** env/config changes need `docker compose up -d`;
-  add `--build` when `Dockerfile` or `app.py` changed.
 - **Networks:** `caddy_proxy` is external and pre-created manually. Stack-owned
   networks must never be pre-created. Start order matters.
 - **arm64 gaps:** check image architecture support before proposing an image for
@@ -327,14 +324,6 @@ List explicitly what could not be verified and why.
   Storage mounts use UUID-based fstab entries.
 - **System updates** are rolled out manually (`shared/scripts/system-update.sh`),
   never on a timer. Don't propose unattended upgrades.
-
-## Tech stack
-
-- Docker Compose for production; Kubernetes + Flux only on Daidalos (learning)
-- Caddy with internal CA, external `caddy_proxy` network
-- Python: standard library first; Flask, `prometheus_client`, `requests`
-- Prometheus + Grafana, Node Exporter, cAdvisor, textfile-collector pattern
-- Backups: restic, systemd timers
 
 ## Working with me
 
