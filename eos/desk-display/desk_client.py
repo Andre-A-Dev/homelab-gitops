@@ -86,9 +86,9 @@ HEATING_MODE_NAMES = {0: "Hot water only", 1: "Permanently reduced",
                       2: "Permanently normal", 3: "Heating + hot water", 4: "Off"}
 HEATING_MODES = (1, 2, 3)
 # Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
-# page, on a climate card, on the alert summary or banner) and closed by
-# any tap.
-DETAILS = ("week", "rooms", "trends", "notifications")
+# page, on a climate card, on the alert summary or banner, on the options
+# page's system figures) and closed by any tap.
+DETAILS = ("week", "rooms", "trends", "notifications", "system")
 
 
 # --------------------------------------------------------------------------
@@ -210,6 +210,10 @@ class State:
     @property
     def climate_history(self) -> dict:
         return self.data.get("climate_history") or {}
+
+    @property
+    def system_history(self) -> dict:
+        return self.data.get("system_history") or {}
 
     @property
     def heating(self) -> dict:
@@ -618,7 +622,7 @@ class Frame:
     heating_stale_after: float
     co2_warning: float
     co2_critical: float
-    night: tuple[dtime, dtime]   # start, end: the band on the trends overlay
+    night: tuple[dtime, dtime]   # start, end: the band on the trends overlays
     feed_read_at: float = 0.0    # Unix time: feed entries after it count as new
     feed_new_after: float = 0.0  # the same before the centre was opened: its dots
     focus: tuple[float, float] | None = None   # focus timer: seconds left, of total
@@ -719,6 +723,43 @@ class FlipClock:
         surface.blit(image, (x, top))
 
 
+@dataclass
+class TrendChart:
+    """One plot of a trends overlay (Painter.trend_axes, trend_lines). rows:
+    (points, colour), the colour fixed or a function of the value (CO2 by
+    its thresholds)."""
+
+    title: str
+    rows: list[tuple[list[tuple[float, float | None]], Any]]
+    unit: float                    # the value range is rounded to it
+    ticks: int                     # most ticks on the value axis
+    tick_fmt: str
+    value_fmt: str                 # the current value at the line's end
+    share: float = 0.0             # of the plots' height; the last takes the rest
+    floor: float | None = None     # fixed bottom of the range, else from the data
+    min_top: float | None = None   # the range reaches at least this
+    peak: str | None = None        # marks the first row's maximum, "max {:.0f}"
+
+
+@dataclass
+class TrendAxes:
+    """Where Painter.trend_axes put the plots, and how time and value map
+    to pixels."""
+
+    t0: float
+    t1: float
+    rects: list[pygame.Rect]
+    scales: list[tuple[float, float] | None]
+
+    def x_of(self, at: float) -> float:
+        x0, x1 = self.rects[0].left, self.rects[0].right
+        return x0 + (at - self.t0) / (self.t1 - self.t0) * (x1 - x0)
+
+    def y_of(self, i: int, v: float) -> float:
+        lo, hi = self.scales[i]
+        return self.rects[i].bottom - (v - lo) / (hi - lo) * self.rects[i].h
+
+
 class Painter:
     def __init__(self, surface: pygame.Surface, theme: Theme,
                  flip_duration: float = 0.6):
@@ -744,8 +785,8 @@ class Painter:
         self.hits: list[tuple[pygame.Rect, tuple]] = []
         self._icons: dict[tuple, pygame.Surface] = {}
         self._mids: dict[str, int] = {}
-        # Trend lines of the last frame: (history, key, layers), see trends().
-        self._trends: tuple | None = None
+        # Trend lines per overlay: name -> (history, key, layers), see trend_lines().
+        self._trends: dict[str, tuple] = {}
         self.width, self.height = surface.get_size()
         # Cards end here; the footer below starts with a hairline.
         self.content_bottom = self.height - 108
@@ -1162,6 +1203,7 @@ class Painter:
     TREND_SPAN = 24 * 3600
     # Line width; the usual 2 px is ~0.24 mm on the panel, too thin from the desk.
     TREND_LINE = 3
+    TREND_HEAD = 46              # a plot's header line above it
 
     def trends(self, state: State, f: Frame, top: int) -> None:
         """The last 24 h of CO2, temperature and humidity on one time axis;
@@ -1170,39 +1212,108 @@ class Painter:
         measure. The night shows as a band across all three."""
         history = state.climate_history
         t = self.t
-        # Whole minutes, so the lines are drawn once a minute (see below).
-        t1 = f.wall.replace(second=0, microsecond=0).timestamp()
-        t0 = t1 - self.TREND_SPAN
-        start, step = history.get("start"), history.get("step")
-
-        def points(module: str, field: str) -> list[tuple[float, float | None]]:
-            if start is None or not step:
-                return []
-            values = (history.get(module) or {}).get(field) or []
-            return [(start + i * step, v) for i, v in enumerate(values)
-                    if t0 <= start + i * step <= t1]
-
-        co2 = points("indoor", "co2_ppm")
-        temps = (points("indoor", "temperature_c"), points("outdoor", "temperature_c"))
-        hums = (points("indoor", "humidity_pct"), points("outdoor", "humidity_pct"))
+        t0, t1 = self.trend_window(f)
+        co2 = self.trend_points(history, t0, t1, "indoor", "co2_ppm")
+        temps = (self.trend_points(history, t0, t1, "indoor", "temperature_c"),
+                 self.trend_points(history, t0, t1, "outdoor", "temperature_c"))
+        hums = (self.trend_points(history, t0, t1, "indoor", "humidity_pct"),
+                self.trend_points(history, t0, t1, "outdoor", "humidity_pct"))
         if not any(v is not None for _, v in co2 + temps[0] + temps[1]):
             self.text("event", "No climate history", t.muted,
                       (self.width // 2, (top + self.content_bottom) // 2), "center")
             return
 
+        charts = [
+            TrendChart("CO₂ · ppm · last 24 h", [(co2, lambda v: self.co2_colour(v, f))],
+                       1000, 4, "{:g}", "{:.0f}", share=0.47, floor=0, min_top=2000,
+                       peak="max {:.0f}"),
+            TrendChart("Temperature", [(temps[1], t.outdoor), (temps[0], t.indoor)], 5, 3,
+                       "{:g}°", "{:.1f}°", share=0.31),
+            TrendChart("Humidity", [(hums[1], t.outdoor), (hums[0], t.indoor)], 10, 2,
+                       "{:g}%", "{:.0f} %"),
+        ]
+        axes = self.trend_axes(f, top, t0, t1, charts)
+        # CO2 thresholds as dashed lines in their status colours, under the line.
+        if axes.scales[0]:
+            rect = axes.rects[0]
+            for limit, colour in ((f.co2_warning, t.warning), (f.co2_critical, t.critical)):
+                gy = axes.y_of(0, limit)
+                for dx in range(rect.left, rect.right, 14):
+                    pygame.draw.line(self.s, colour, (dx, gy), (min(dx + 6, rect.right), gy))
+        self.trend_lines(axes, charts, "climate", history, (f.co2_warning, f.co2_critical))
+        x = self.width - 64
+        for label, colour in (("Outdoor", t.outdoor), ("Indoor", t.indoor)):
+            r = self.text("label", label, t.muted, (x, axes.rects[1].top - self.TREND_HEAD),
+                          "topright")
+            pygame.draw.line(self.s, colour, (r.left - 34, r.centery + 2),
+                             (r.left - 10, r.centery + 2), self.TREND_LINE)
+            x = r.left - 56
+
+    def system(self, state: State, f: Frame, top: int) -> None:
+        """The last 24 h of this host's CPU, RAM and SoC temperature
+        (Prometheus, source.system_host) on one time axis, with the night
+        band; opened by a tap on the figures on the options page, any tap
+        goes back there. CPU and RAM start at 0, so a slow climb (a leak) is
+        not blown up to the full height."""
+        history = state.system_history
+        t = self.t
+        t0, t1 = self.trend_window(f)
+        cpu, ram, temp = (self.trend_points(history, t0, t1, key)
+                          for key in ("cpu_pct", "ram_pct", "temp_c"))
+        if not any(v is not None for _, v in cpu + ram + temp):
+            self.text("event", "No system history", t.muted,
+                      (self.width // 2, (top + self.content_bottom) // 2), "center")
+            return
+        charts = [
+            TrendChart("CPU · % · last 24 h", [(cpu, t.accent)], 10, 3, "{:g}%", "{:.0f} %",
+                       share=1 / 3, floor=0, peak="max {:.0f} %"),
+            TrendChart("RAM · %", [(ram, t.accent)], 10, 3, "{:g}%", "{:.0f} %",
+                       share=1 / 3, floor=0),
+            TrendChart("SoC temperature", [(temp, t.accent)], 5, 3, "{:g}°", "{:.0f}°",
+                       peak="max {:.0f}°"),
+        ]
+        axes = self.trend_axes(f, top, t0, t1, charts)
+        self.trend_lines(axes, charts, "system", history)
+
+    def trend_window(self, f: Frame) -> tuple[float, float]:
+        """TREND_SPAN up to now, in whole minutes, so the lines are drawn
+        once a minute (trend_lines)."""
+        t1 = f.wall.replace(second=0, microsecond=0).timestamp()
+        return t1 - self.TREND_SPAN, t1
+
+    @staticmethod
+    def trend_points(history: dict, t0: float, t1: float,
+                     *path: str) -> list[tuple[float, float | None]]:
+        """(time, value) of one line of a history document ({"start",
+        "step", ...} with the values at path) between t0 and t1."""
+        start, step = history.get("start"), history.get("step")
+        if start is None or not step:
+            return []
+        values: Any = history
+        for key in path:
+            values = (values or {}).get(key)
+        return [(start + i * step, v) for i, v in enumerate(values or [])
+                if t0 <= start + i * step <= t1]
+
+    def trend_axes(self, f: Frame, top: int, t0: float, t1: float,
+                   charts: list[TrendChart]) -> TrendAxes:
+        """The plots of a trends overlay stacked on one time axis: each
+        chart's share of the height, the night band across all, an hour grid
+        every 3 h labelled under the last plot, and each value axis with its
+        grid. The lines follow in trend_lines, so a caller can draw under them."""
+        t = self.t
         left, right = 64, self.width - 64
         x0, x1 = left + 70, right - 118      # tick labels left, current values right
-        head, axis, gap = 46, 30, 8
-        plots = self.content_bottom - top - 8 - 3 * head - axis - 2 * gap
-        heights = [round(plots * 0.47), round(plots * 0.31)]
+        head, axis, gap = self.TREND_HEAD, 30, 8
+        plots = (self.content_bottom - top - 8 - len(charts) * head - axis
+                 - (len(charts) - 1) * gap)
+        heights = [round(plots * chart.share) for chart in charts[:-1]]
         heights.append(plots - sum(heights))
         rects, y = [], top + 4
         for h in heights:
             rects.append(pygame.Rect(x0, y + head, x1 - x0, h))
             y += head + h + gap
-
-        def x_of(at: float) -> float:
-            return x0 + (at - t0) / (t1 - t0) * (x1 - x0)
+        axes = TrendAxes(t0, t1, rects, [])
 
         # Night band, from the night times of the options page.
         night_start, night_end = f.night
@@ -1216,104 +1327,88 @@ class Painter:
             if a < b:
                 for rect in rects:
                     pygame.draw.rect(self.s, t.surface,
-                                     (x_of(a), rect.top, x_of(b) - x_of(a), rect.h))
-                self.tick("night", ((x_of(a) + x_of(b)) / 2, rects[0].top + 4), "midtop")
+                                     (axes.x_of(a), rect.top, axes.x_of(b) - axes.x_of(a),
+                                      rect.h))
+                self.tick("night", ((axes.x_of(a) + axes.x_of(b)) / 2, rects[0].top + 4),
+                          "midtop")
 
         # Hour grid every 3 h, labelled under the last plot.
         hour = datetime.fromtimestamp(t0).replace(minute=0, second=0, microsecond=0)
         while hour.timestamp() <= t1:
             if hour.timestamp() >= t0 and hour.hour % 3 == 0:
-                gx = x_of(hour.timestamp())
+                gx = axes.x_of(hour.timestamp())
                 pygame.draw.line(self.s, t.hairline, (gx, rects[0].top),
                                  (gx, rects[-1].bottom))
                 self.tick(f"{hour:%H:%M}", (gx, rects[-1].bottom + 6), "midtop")
             hour += timedelta(hours=1)
 
-        # plot, rows of (points, colour; None: by the CO2 thresholds), range
-        # rounded to, most ticks, tick and value format
-        charts = (
-            (rects[0], [(co2, None)], 1000, 4, "{:g}", "{:.0f}"),
-            (rects[1], [(temps[1], t.outdoor), (temps[0], t.indoor)], 5, 3,
-             "{:g}°", "{:.1f}°"),
-            (rects[2], [(hums[1], t.outdoor), (hums[0], t.indoor)], 10, 2,
-             "{:g}%", "{:.0f} %"),
-        )
-        scales = []
-        for rect, rows, unit, count, tick_fmt, _ in charts:
-            values = [v for row, _ in rows for _, v in row if v is not None]
+        for rect, chart in zip(rects, charts):
+            values = [v for row, _ in chart.rows for _, v in row if v is not None]
             if not values:
-                scales.append(None)
+                axes.scales.append(None)
                 continue
-            lo = 0 if rect is rects[0] else math.floor(min(values) / unit) * unit
-            hi = max(lo + unit, math.ceil(max(values) / unit) * unit)
-            if rect is rects[0]:
-                hi = max(hi, 2000)
-            scales.append((lo, hi))
-            for v in nice_ticks(lo, hi, count):
+            lo = (chart.floor if chart.floor is not None
+                  else math.floor(min(values) / chart.unit) * chart.unit)
+            hi = max(lo + chart.unit, math.ceil(max(values) / chart.unit) * chart.unit)
+            if chart.min_top is not None:
+                hi = max(hi, chart.min_top)
+            axes.scales.append((lo, hi))
+            for v in nice_ticks(lo, hi, chart.ticks):
                 gy = rect.bottom - (v - lo) / (hi - lo) * rect.h
                 pygame.draw.line(self.s, t.hairline, (rect.left, gy), (rect.right, gy))
-                self.tick(tick_fmt.format(v), (rect.left - 10, gy), "midright")
+                self.tick(chart.tick_fmt.format(v), (rect.left - 10, gy), "midright")
+        return axes
 
-        def y_of(i: int, v: float) -> float:
-            lo, hi = scales[i]
-            return charts[i][0].bottom - (v - lo) / (hi - lo) * charts[i][0].h
-
-        # CO2 thresholds as dashed lines in their status colours.
-        if scales[0]:
-            for limit, colour in ((f.co2_warning, t.warning), (f.co2_critical, t.critical)):
-                gy = y_of(0, limit)
-                for dx in range(rects[0].left, rects[0].right, 14):
-                    pygame.draw.line(self.s, colour, (dx, gy),
-                                     (min(dx + 6, rects[0].right), gy))
-
-        # The lines change only with the history or the minute: drawn at 2x
-        # and scaled down (~10x the cost of the rest), so cached.
-        key = (t1, top, f.co2_warning, f.co2_critical, t.name)
-        if not (self._trends and self._trends[0] is history and self._trends[1] == key):
+    def trend_lines(self, axes: TrendAxes, charts: list[TrendChart], name: str,
+                    history: dict, extra: tuple = ()) -> None:
+        """The charts' lines, headers, current values at the line ends and
+        peaks. The lines change only with the history or the minute: drawn
+        at 2x and scaled down (~10x the cost of the rest), so cached per
+        overlay (name); extra holds whatever else changes them."""
+        t = self.t
+        key = (axes.t1, axes.rects[0].top, t.name, *extra)
+        cached = self._trends.get(name)
+        if not (cached and cached[0] is history and cached[1] == key):
             layers = []
-            for i, (rect, rows, *_) in enumerate(charts):
+            for i, (rect, chart) in enumerate(zip(axes.rects, charts)):
                 lines: list[tuple[list, tuple]] = []
-                for row, colour in rows if scales[i] else ():
+                for row, colour in chart.rows if axes.scales[i] else ():
                     for (ta, va), (tb, vb) in itertools.pairwise(row):
                         if va is None or vb is None:
                             continue          # a gap
-                        c = colour or self.co2_colour(max(va, vb), f)
-                        a, b = (x_of(ta), y_of(i, va)), (x_of(tb), y_of(i, vb))
+                        c = colour(max(va, vb)) if callable(colour) else colour
+                        a = (axes.x_of(ta), axes.y_of(i, va))
+                        b = (axes.x_of(tb), axes.y_of(i, vb))
                         if lines and lines[-1][1] == c and lines[-1][0][-1] == a:
                             lines[-1][0].append(b)
                         else:
                             lines.append(([a, b], c))
                 layers.append(self.plot_lines(rect, lines))
-            self._trends = (history, key, layers)
-        for rect, layer in zip(rects, self._trends[2]):
+            cached = self._trends[name] = (history, key, layers)
+        for rect, layer in zip(axes.rects, cached[2]):
             self.s.blit(layer, rect)
 
-        # Headers, legend, peak and the current values at the line ends.
-        titles = ("CO₂ · ppm · last 24 h", "Temperature", "Humidity")
-        for i, (rect, rows, _, _, _, value_fmt) in enumerate(charts):
-            self.text("label", titles[i], t.accent, (left, rect.top - head))
-            if not scales[i]:
+        for i, (rect, chart) in enumerate(zip(axes.rects, charts)):
+            self.text("label", chart.title, t.accent, (64, rect.top - self.TREND_HEAD))
+            if not axes.scales[i]:
                 self.text("label", "No data", t.muted, rect.center, "center")
                 continue
             ends = []
-            for row, colour in rows:
+            for row, colour in chart.rows:
                 last = next(((at, v) for at, v in reversed(row) if v is not None), None)
                 if last:
-                    ends.append((y_of(i, last[1]), value_fmt.format(last[1]),
-                                 colour or self.co2_colour(last[1], f)))
-            self.end_labels(x1, ends)
-        readings = [(v, at) for at, v in co2 if v is not None]
-        if readings:
-            peak, at = max(readings)
-            pygame.draw.circle(self.s, t.text, (round(x_of(at)), round(y_of(0, peak))), 5)
-            self.text("label", f"max {peak:.0f} at {datetime.fromtimestamp(at):%H:%M}",
-                      t.muted, (right, rects[0].top - head), "topright")
-        x = right
-        for label, colour in (("Outdoor", t.outdoor), ("Indoor", t.indoor)):
-            r = self.text("label", label, t.muted, (x, rects[1].top - head), "topright")
-            pygame.draw.line(self.s, colour, (r.left - 34, r.centery + 2),
-                             (r.left - 10, r.centery + 2), self.TREND_LINE)
-            x = r.left - 56
+                    ends.append((axes.y_of(i, last[1]), chart.value_fmt.format(last[1]),
+                                 colour(last[1]) if callable(colour) else colour))
+            self.end_labels(rect.right, ends)
+        for i, (rect, chart) in enumerate(zip(axes.rects, charts)):
+            readings = [(v, at) for at, v in chart.rows[0][0] if v is not None]
+            if chart.peak and readings:
+                peak, at = max(readings)
+                pygame.draw.circle(self.s, t.text,
+                                   (round(axes.x_of(at)), round(axes.y_of(i, peak))), 5)
+                self.text("label", f"{chart.peak.format(peak)} at "
+                          f"{datetime.fromtimestamp(at):%H:%M}",
+                          t.muted, (self.width - 64, rect.top - self.TREND_HEAD), "topright")
 
     def tick(self, value: str, pos, anchor: str) -> None:
         image = self.t.fonts["tick"].render(value, True, self.t.muted)
@@ -1811,12 +1906,14 @@ class Painter:
         """Settings page: theme of ACTIVE, brightness, night times, standby
         contrast. Every change applies and saves at once
         (App.change_settings). Beside the heading the machine's CPU, RAM and
-        temperature (SystemLoad), on the heading's baseline."""
+        temperature (SystemLoad), on the heading's baseline; a tap there
+        opens their last 24 h (system)."""
         t = self.t
         heading = self.text("heading", "Settings", t.text, (64, 40))
         baseline = heading.y + t.fonts["heading"].get_ascent()
-        self.text("label", load, t.muted,
-                  (heading.right + 40, baseline - t.fonts["label"].get_ascent()))
+        figures = self.text("label", load, t.muted,
+                            (heading.right + 40, baseline - t.fonts["label"].get_ascent()))
+        self.hit(figures, ("open", "system"))
         close = self.icon("close", 40, t.muted)
         close_rect = self.s.blit(close, close.get_rect(center=(self.width - 64 - 20, 64)))
         self.hit(close_rect, ("close",))
@@ -2596,6 +2693,7 @@ class App:
                 feed_span=float(config.get("feed.days", 7)) * 86400,
                 feed_refresh=parse_duration(config.get("feed.refresh"), 300.0),
                 feed_hide_stacks=frozenset(config.get("feed.hide_stacks") or ()),
+                system_host=str(config.get("source.system_host", "") or ""),
             ))
         self.stale_after = parse_duration(config.get("source.stale_after"), 120.0)
         self.calendar_stale_after = parse_duration(
@@ -2941,7 +3039,8 @@ class App:
                 self.act(action, now)
                 return
         if self.overlay in (*DETAILS, "power", "confirm", "failed", "focus"):
-            self.open_overlay(None, now)
+            # The system trends were opened from the options page: back there.
+            self.open_overlay("options" if self.overlay == "system" else None, now)
 
     def open_overlay(self, overlay: str | None, now: float) -> None:
         if overlay != self.overlay and self.mode == ACTIVE:
@@ -3836,12 +3935,14 @@ def snapshot(app: App, out_dir: Path) -> int:
         print(path)
     # Detail overlays, options page and the two steps of the power dialog.
     # The trends at the end of the mock's climate history (real data of
-    # 2026-11-24/25, moved to end at 15:35 that day).
+    # 2026-11-24/25, moved to end at 15:35 that day); the system trends the
+    # same (Eos, 2026-11-25/26, its own 15:30).
     afternoon = datetime(2026, 11, 16, 15, 37)
     for name, overlay, action, wall, data in (
             ("active-week", "week", None, day, fresh(base, day)),
             ("active-rooms", "rooms", None, day, fresh(base, day)),
             ("active-trends", "trends", None, afternoon, fresh(base, afternoon)),
+            ("active-system", "system", None, afternoon, fresh(base, afternoon)),
             ("active-notifications", "notifications", None, day,
              critical(fresh(base, day))),
             ("options", "options", None, day, fresh(base, day)),
@@ -3904,6 +4005,7 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-week", ACTIVE, 0, "week", None, day, fresh(base, day)),
             ("active-rooms", ACTIVE, 0, "rooms", None, day, fresh(base, day)),
             ("active-trends", ACTIVE, 0, "trends", None, afternoon, fresh(base, afternoon)),
+            ("active-system", ACTIVE, 0, "system", None, afternoon, fresh(base, afternoon)),
             ("active-notifications", ACTIVE, 0, "notifications", None, day,
              critical(fresh(base, day))),
             ("options", ACTIVE, 0, "options", None, day, fresh(base, day)),

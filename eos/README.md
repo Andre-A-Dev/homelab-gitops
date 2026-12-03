@@ -34,6 +34,7 @@ background thread of the client, so a slow network never stalls the clock:
 | feed             | alerts as above (info included) plus Prometheus: backups, system updates, deploys | 15 s / 5 min |
 | climate          | Prometheus, Netatmo exporter                            | 15 s  |
 | climate_history  | Prometheus range query, Netatmo exporter, last 24 h     | 5 min |
+| system_history   | Prometheus range queries, Eos's node exporter, last 24 h | 5 min |
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
 | rooms            | Prometheus, Tado exporter (scraped every minute)        | 15 s  |
 | calendar         | Nextcloud, CalDAV `REPORT`, two calendars               | 15 min |
@@ -388,6 +389,33 @@ normal-vision separation, contrast); `accent` with `cal_work` failed it.
 The light pair (`theme_light`) passed the same check against its `bg`.
 Lines are 3 px, drawn at 2x and scaled down, cached per minute.
 
+`system_history`: Eos's own CPU, RAM and SoC temperature of the last 24 h
+on the same grid and with the same refresh and retry, fetched together
+with `climate_history` (one fails, both keep their last copy): `start`,
+`step`, then `cpu_pct`, `ram_pct`, `temp_c`, 289 values each. Three range
+queries against the node exporter, its `hostname` label from
+`source.system_host` (`eos`; empty: no system history), verified
+2026-11-26:
+
+| Field     | PromQL                                                              |
+|-----------|---------------------------------------------------------------------|
+| `cpu_pct` | `100 * (1 - sum(rate(node_cpu_seconds_total{hostname="eos",mode=~"idle\|iowait"}[5m])) / sum(rate(node_cpu_seconds_total{hostname="eos"}[5m])))` |
+| `ram_pct` | `100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)`, both `{hostname="eos"}` |
+| `temp_c`  | `node_thermal_zone_temp{hostname="eos",zone="0"}` (`cpu-thermal`)  |
+
+CPU is the share of all modes, as on the options page; an `avg` over the
+idle and iowait series would halve the idle share. The mock holds Eos's
+real data of 2026-11-25/26 up to 15:30, moved like the climate history
+(snapshot `active-system`).
+
+A tap on the figures on the options page opens the system trends: CPU,
+RAM and temperature stacked on the trends overlay's time axis with the
+night band, a tap anywhere goes back to the options page. CPU and RAM
+start at 0 %, so a slow climb (a leak) is not blown up to the full
+height; CPU and temperature name their peak. One line per plot, in
+`accent`. Both overlays share the drawing (`Painter.trend_axes`,
+`trend_lines`).
+
 A tap on the alert summary in the footer ("2 alerts · 1 critical · 1 new")
 or on the critical banner opens the notification centre, any tap closes it.
 On top "Active · N": what fires now, critical first, with host, "since 6 h"
@@ -614,7 +642,8 @@ RAM and SoC temperature ("CPU 9 % · RAM 18 % · 50 °C"), read locally from
 thermal zone, so they show without network too. CPU is the use over the
 last second; the page itself redraws once a second, so it shows the idle
 load, not that of an animation. For the first second after opening it
-says "CPU –".
+says "CPU –". A tap on them opens their last 24 h (system trends, below
+`system_history`).
 
 Power dialog, two steps: Restart / Shut down / Cancel, then "… Eos now?"
 with the confirm button on the side the choice was not on and Cancel in

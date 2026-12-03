@@ -6,7 +6,7 @@ background thread of the client (Collector), so a slow or dead network never
 stalls the render loop.
 
 Builds the document mock_state.json shows: overall, hosts, alerts, climate,
-climate_history, heating, rooms, calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
+climate_history, system_history, heating, rooms, calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
 calendars from Nextcloud over CalDAV with Eos's own app password.
 
 Query helpers and the alert filter follow
@@ -79,6 +79,19 @@ CALENDAR_DAYS = 8
 # 289 points per line for a plot ~970 px wide.
 HISTORY_SPAN = 24 * 3600
 HISTORY_STEP = 300
+
+# Eos's own CPU, RAM and SoC temperature for the system trends overlay, same
+# grid; {host} is the node exporter's hostname label (source.system_host).
+# CPU as the share of all modes, so idle and iowait count as idle like the
+# options page's /proc/stat figure. Verified against Prometheus 2026-11-26.
+SYSTEM_QUERIES = {
+    "cpu_pct": '100 * (1 - sum(rate(node_cpu_seconds_total{{hostname="{host}",'
+               'mode=~"idle|iowait"}}[5m])) / sum(rate(node_cpu_seconds_total'
+               '{{hostname="{host}"}}[5m])))',
+    "ram_pct": '100 * (1 - node_memory_MemAvailable_bytes{{hostname="{host}"}}'
+               ' / node_memory_MemTotal_bytes{{hostname="{host}"}})',
+    "temp_c": 'node_thermal_zone_temp{{hostname="{host}",zone="0"}}',
+}
 
 
 def _get(url: str, timeout: float = 5.0) -> Any:
@@ -216,15 +229,37 @@ def fetch_climate_history(prometheus: str, now: float) -> dict:
         field = CLIMATE_METRICS.get(labels.get("__name__", ""))
         if module is None or field is None:
             continue
-        values: list[float | None] = [None] * count
-        for at, value in series.get("values", []):
-            index = round((float(at) - start) / HISTORY_STEP)
-            if 0 <= index < count:
-                values[index] = float(value)
+        values = on_grid(series, start, count)
         if field == "co2_ppm":
             values = [value or None for value in values]
         history.setdefault(module, {})[field] = values
     return history
+
+
+def fetch_system_history(prometheus: str, host: str, now: float) -> dict:
+    """The last HISTORY_SPAN of one host's CPU, RAM and temperature
+    (SYSTEM_QUERIES), one range query each, on the climate history's grid:
+    {"start", "step", "cpu_pct": [...], "ram_pct": [...], "temp_c": [...]}.
+    A query without a series (host off the whole time) gives all None."""
+    end = now - now % HISTORY_STEP
+    start = end - HISTORY_SPAN
+    count = HISTORY_SPAN // HISTORY_STEP + 1
+    history: dict[str, Any] = {"start": start, "step": HISTORY_STEP}
+    for field, promql in SYSTEM_QUERIES.items():
+        result = query_range(prometheus, promql.format(host=host), start, end, HISTORY_STEP)
+        history[field] = on_grid(result[0], start, count) if result else [None] * count
+    return history
+
+
+def on_grid(series: dict, start: float, count: int) -> list[float | None]:
+    """A range query series as count values from start, one per
+    HISTORY_STEP; a step without a sample is None (a gap in the plot)."""
+    values: list[float | None] = [None] * count
+    for at, value in series.get("values", []):
+        index = round((float(at) - start) / HISTORY_STEP)
+        if 0 <= index < count:
+            values[index] = float(value)
+    return values
 
 
 def fetch_heating(prometheus: str) -> dict:
@@ -638,7 +673,8 @@ def deploy_events(prometheus: str, start: float, end: float,
 
 class Collector:
     """Refreshes homelab, climate and heating every `refresh`, calendars
-    every `calendar_refresh`, the climate history every `history_refresh`,
+    every `calendar_refresh`, the climate history and, with `system_host`,
+    that host's system history every `history_refresh`,
     the feed's backups, updates and deploys every `feed_refresh`, each
     keeping its last good copy on failure. Alerts enter the feed log
     (`feed_path`) with every homelab refresh."""
@@ -648,7 +684,8 @@ class Collector:
                  calendar_refresh: float, calendar_auth: str | None = None,
                  history_refresh: float = 300.0, feed_path: Path | None = None,
                  feed_span: float = 7 * 86400, feed_refresh: float = 300.0,
-                 feed_hide_stacks: frozenset[str] = frozenset()):
+                 feed_hide_stacks: frozenset[str] = frozenset(),
+                 system_host: str = ""):
         self.prometheus = prometheus.rstrip("/")
         self.alertmanager = alertmanager.rstrip("/")
         self.hosts = hosts
@@ -662,6 +699,8 @@ class Collector:
         self.history_refresh = history_refresh
         self.lock = threading.Lock()
         self.history: dict | None = None
+        self.system_host = system_host
+        self.system_history: dict | None = None
         self.feed_span, self.feed_refresh = feed_span, feed_refresh
         self.feed_hide_stacks = feed_hide_stacks
         self.alert_log = AlertLog(feed_path, feed_span) if feed_path else None
@@ -698,6 +737,8 @@ class Collector:
                 document["calendar_updated"] = dict(self.calendar_updated)
             if self.history is not None:
                 document["climate_history"] = self.history
+            if self.system_history is not None:
+                document["system_history"] = self.system_history
             if self.feed is not None:
                 document["feed"] = self.feed
             return document, self.homelab_at
@@ -785,13 +826,16 @@ class Collector:
             self.feed = feed
 
     def refresh_history(self) -> bool:
+        now = time.time()
         try:
-            history = fetch_climate_history(self.prometheus, time.time())
+            history = fetch_climate_history(self.prometheus, now)
+            system = (fetch_system_history(self.prometheus, self.system_host, now)
+                      if self.system_host else None)
         except Exception as exc:  # noqa: BLE001 - any failure keeps the last copy
-            LOG.warning("climate history fetch failed: %s", exc)
+            LOG.warning("history fetch failed: %s", exc)
             return False
         with self.lock:
-            self.history = history
+            self.history, self.system_history = history, system
         return True
 
     def refresh_calendars(self) -> None:
