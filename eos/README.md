@@ -468,19 +468,19 @@ the feed: Diun image updates and CI results (no metric).
 (`git.home`):
 
 - `user`: the token's login, for the heatmap
-- the columns of the project `gitea.project`, per column its open issues
-  page by page (50 a page, for their due dates) and its closed count: all
-  its issues (`X-Total-Count` of a one-item request without a filter) less
-  the open ones. A closed issue stays in its column until it is moved, and
-  the column endpoint filters `state=open` only: `state=closed` returns
-  the open issues again
+- the columns of the project `gitea.project`, per column every issue page
+  by page (50 a page), counted open or closed by each issue's own `state`:
+  the column endpoint ignores a `state` filter both ways, and a closed
+  issue stays in its column until it is moved. The open ones also give
+  their due dates
 - `users/<login>/heatmap`: contributions in 15 min buckets, summed per
   local day
 
-About a dozen GETs a refresh. A failure keeps the last copy and waits for the
-next refresh, as the calendars do: a hanging Gitea would hold up the
-homelab cycle. Past `gitea.stale_after` the card titles say how old it is.
-The log names only the exception type and HTTP status, never the token.
+About eight GETs a refresh, a page more for every 50 issues in a column.
+A failure keeps the last copy and waits for the next refresh, as the
+calendars do: a hanging Gitea would hold up the homelab cycle. Past
+`gitea.stale_after` the card titles say how old it is. The log names only
+the exception type and HTTP status, never the token.
 
 Token: a Gitea access token of its own for Eos (user settings →
 Applications, name `eos-desk-display`, revocable for Eos alone), scopes

@@ -75,7 +75,7 @@ source:
   # repository DESK_GITEA_REPO (owner/name); environment only, like the
   # calendars. Without both there is no page.
   gitea_url: https://git.home
-  # About a dozen GETs per refresh. A failure waits for the next refresh: a
+  # About eight GETs per refresh. A failure waits for the next refresh: a
   # hanging Gitea would hold up the homelab cycle.
   gitea_refresh: 10m
 
