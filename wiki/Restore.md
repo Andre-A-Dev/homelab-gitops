@@ -204,7 +204,7 @@ Expected downtime: 2–3 hours depending on Nextcloud data volume.
 
 *"Fire, theft, water — everything in the room is gone"*
 
-Pull the newest backup day out of the restic repository onto a new drive mounted at `/mnt/backup` first: Runbook, "Restore from Offsite (restic)". Then continue with Scenario D on the new hardware.
+Pull the newest backup day out of the restic repository onto a new drive mounted at `/mnt/backup` first: Runbook, "Restore from offsite (restic)". Then continue with Scenario D on the new hardware.
 
 ### Scenario D — Pi hardware failure
 

@@ -252,7 +252,7 @@ Consequences:
   mid-session. Never run `install.sh` (except `--dry-run`),
   `systemctl`, `sudo` or anything else that changes local state unless I ask
   in this session.
-- Bash runs in the Claude Code sandbox (RUNBOOK "Harden a Workstation for
+- Bash runs in the Claude Code sandbox (RUNBOOK "Harden a workstation for
   Claude Code"): no network, home directory hidden except the repo and the
   vault subtree, writes to
   `~` land in a throwaway tmpfs. Only `ssh <host>-ro` and the read-only

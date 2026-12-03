@@ -7,8 +7,8 @@ this repo; Windows 11 (`astraeus_win/`) is only booted for a few exceptions.
 ## Caddy CA certificate
 
 CachyOS uses the system trust store. Import the Caddy roots (Mnemosyne, and
-Zephyros for the remote network) once, as in RUNBOOK "Import Caddy Root
-Certificate on a New Device"; background in `wiki/Caddy.md`, "Internal CA".
+Zephyros for the remote network) once, as in RUNBOOK "Import Caddy root
+certificate on a new device"; background in `wiki/Caddy.md`, "Internal CA".
 
 ## Room Climate plasmoid
 

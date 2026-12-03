@@ -178,7 +178,7 @@ nano .env
 
 ---
 
-## Repository Layout
+## Repository layout
 
 ```
 homelab-infra/

@@ -43,9 +43,9 @@ SHELLY_PASSWORD=          # digest auth of all Gen2+ devices (user admin), empty
 With `SHELLY_PASSWORD` set, Gen2+ requests answer the device's SHA-256 digest
 challenge; devices without auth keep working, so the value can be set before
 auth is enabled on the devices. Gen1 (basic auth) is not covered. Galatea uses
-the same password. Procedure: RUNBOOK "Enable Shelly Authentication".
+the same password. Procedure: RUNBOOK "Enable Shelly authentication".
 
-## BLU Gateway setup
+## BLU gateway setup
 
 The BLU H&T device broadcasts via BLE. A Gen2/3 gateway device running
 `blu_gateway.js` picks up the advertisement and writes the data into its KVS.

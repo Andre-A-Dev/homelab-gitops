@@ -17,7 +17,7 @@ No `pip install` required on Python 3.11+. All imports are from the Python stand
 
 ---
 
-## Quick Start
+## Quick start
 
 **Option A — PowerShell as Administrator:**
 ```powershell
@@ -156,11 +156,11 @@ Seven collectors run in sequence, each wrapped in a terminal spinner:
 | 6 | `collect_startup_items()` | All autostart entries (max 20) |
 | 7 | `collect_updates()` | Last 5 installed KB patches, Update service status |
 
-### Phase 2 — Smart Fixes
+### Phase 2 — Smart fixes
 
 Fixes run conditionally (issue must be detected) and only if enabled by the active profile/config.
 
-### Phase 3 — Log & optional Report
+### Phase 3 — Log & optional report
 
 A structured plain-text log is always written. If `--report` is passed (or `[report] path` is set in TOML), a self-contained HTML file is also generated and opened in the default browser.
 

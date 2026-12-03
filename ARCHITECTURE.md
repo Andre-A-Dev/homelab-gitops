@@ -1,10 +1,10 @@
-# Architecture & Design Decisions
+# Architecture & design decisions
 
 This document explains the reasoning behind the key infrastructure choices in this homelab. Most decisions follow a consistent principle: **start lean, add complexity only when the need is proven.**
 
 ---
 
-## Guiding Principles
+## Guiding principles
 
 - **Data sovereignty first.** No cloud dependency for anything that can reasonably run locally. Vaultwarden, Nextcloud, and Gitea exist specifically to replace cloud services with self-controlled alternatives.
 - **Low maintenance overhead.** Auto-updates are disabled across the board. Updates happen deliberately, after a Diun notification, not silently in the background. A broken update at 2 AM is not acceptable.
@@ -13,7 +13,7 @@ This document explains the reasoning behind the key infrastructure choices in th
 
 ---
 
-## Host Split: Mnemosyne + Boreas + Zephyros
+## Host split: Mnemosyne + Boreas + Zephyros
 
 Network services (DNS, DHCP) run on dedicated hosts separate from application services on Mnemosyne (Pi 5). Boreas (Pi 3B) serves the home network; Zephyros (Pi 3B+) serves the remote network.
 
@@ -63,7 +63,7 @@ Every host and workstation is a Tailnet member, but only Mnemosyne advertises ro
 
 ---
 
-## Reverse Proxy: Caddy
+## Reverse proxy: Caddy
 
 **Why not nginx or Traefik?**
 
@@ -95,7 +95,7 @@ Pi-hole and Unbound are purpose-fit and well-maintained independently. Combining
 
 ---
 
-## Stack Layout: One Directory Per Service
+## Stack layout: one directory per service
 
 All services live under `~/stacks/<service>/` with their own `docker-compose.yml`. There is no single monolithic Compose file.
 
@@ -105,7 +105,7 @@ The trade-off is slightly more directory navigation. It is worth it.
 
 ---
 
-## Docker and containerd Storage on the Boot SSD
+## Docker and containerd storage on the boot SSD
 
 Docker writes volumes, container state and logs to `/var/lib/docker`. containerd independently writes its content store and snapshots to `/var/lib/containerd`. Docker runs with the containerd image store (`containerd-snapshotter=true`), so the image layers live in the containerd root, not in the Docker root.
 
@@ -117,7 +117,7 @@ History: while Mnemosyne booted from the SD card, both roots were redirected to 
 
 ---
 
-## Gitea Over GitHub/GitLab
+## Gitea over GitHub/GitLab
 
 Infrastructure configs contain internal IP addresses, domain names, usernames and private files. The private Gitea repository keeps all of them and is the only source of truth and deploy target. The public GitHub repository is a sanitized export: real IPs and domains are replaced with placeholders and private files are left out. The host layout it still shows is published on purpose: it gives an outside attacker no way in, and it keeps the setup reviewable.
 
@@ -137,7 +137,7 @@ Every server pulls `homelab-infra` over SSH with a deploy key without write acce
 
 ---
 
-## Secrets Management
+## Secrets management
 
 Credentials are stored in `.env` files, one per stack. These files are listed in `.gitignore` and are never committed. Each stack ships with a `.env.example` containing variable names and placeholder values.
 
@@ -147,15 +147,15 @@ This pattern mirrors the approach used in professional environments: committed c
 
 ---
 
-## Claude Code Access: Read-Only Users on Hosts, Sandbox on Workstations
+## Claude Code access: read-only users on hosts, sandbox on workstations
 
 Claude Code works on this repo from the workstations. On the servers it only needs to read, so it gets its own user `claude-ro` (SSH) and ServiceAccount (Daidalos) that the host itself limits. Admin keys carry a passphrase and an agent confirm prompt, so pushes (= deploys) and admin SSH need a human click.
 
-On the workstations Claude has to write the repo, and the editor extension starts it as the login user. A second local user would mean shared repo permissions, broken dotfile symlinks and the editor running as another user, for a boundary that the login user's root-equivalent groups (`docker`, `disk`) undid anyway. Instead the login user has no passwordless root path, and Claude's Bash runs in the Claude Code sandbox (bubblewrap): home directory hidden, no network, no session D-Bus. The few commands that must leave it (`ssh <host>-ro`, read-only `kubectl`/`flux`) are exactly the ones the servers limit. Claude's own file tools sit outside the sandbox; they get the same allowlist idea through `blockReadsOutsideWorkingDirectories` (repo and vault subtree only), edits through deny rules. Trade-off: Docker on a workstation needs `sudo`, and reading any other file takes an explicit `/add-dir`. Setup: RUNBOOK "Harden a Workstation for Claude Code".
+On the workstations Claude has to write the repo, and the editor extension starts it as the login user. A second local user would mean shared repo permissions, broken dotfile symlinks and the editor running as another user, for a boundary that the login user's root-equivalent groups (`docker`, `disk`) undid anyway. Instead the login user has no passwordless root path, and Claude's Bash runs in the Claude Code sandbox (bubblewrap): home directory hidden, no network, no session D-Bus. The few commands that must leave it (`ssh <host>-ro`, read-only `kubectl`/`flux`) are exactly the ones the servers limit. Claude's own file tools sit outside the sandbox; they get the same allowlist idea through `blockReadsOutsideWorkingDirectories` (repo and vault subtree only), edits through deny rules. Trade-off: Docker on a workstation needs `sudo`, and reading any other file takes an explicit `/add-dir`. Setup: RUNBOOK "Harden a workstation for Claude Code".
 
 ---
 
-## Monitoring: Prometheus + Grafana Over Netdata
+## Monitoring: Prometheus + Grafana over Netdata
 
 Netdata was the initial monitoring solution. It was replaced for two reasons.
 
@@ -198,7 +198,7 @@ Scrape jobs, textfile metrics, alert rules and Alertmanager routing are listed i
 
 ---
 
-## Aether: A Weather Frontend, Not a New Integration
+## Aether: a weather frontend, not a new integration
 
 Aether (`weather.home`) is a Flask console showing Netatmo, Tado, and Shelly
 readings plus an Open-Meteo forecast — a calmer, glanceable alternative to a
@@ -247,7 +247,7 @@ coordinates are accepted in the public mirror, a real address is not.
 
 ---
 
-## Carousel: A Deterministic PDF Pipeline, Not a Browser Renderer
+## Carousel: a deterministic PDF pipeline, not a browser renderer
 
 Carousel (`carousel.home`) turns a Markdown post into ready-to-upload Instagram
 carousel slides (1080x1440 PNGs) plus matching alt text. It was built for
@@ -283,7 +283,7 @@ source artwork — the same "config, not code" pattern used for Aether's
 
 ---
 
-## Backup Philosophy
+## Backup philosophy
 
 The backup strategy follows the 3-2-1 rule: three copies, two media types, one offsite. The local layer is a shell script (`backup-services.sh`) with explicit steps, colored output, and a step counter — not a black box. The offsite layer is restic, run as its own systemd unit.
 
@@ -315,7 +315,7 @@ A script that reports its own health can only report failures it survives long e
 
 ---
 
-## Viessmann Heating Integration: Optolink over Vitoconnect
+## Viessmann heating integration: Optolink over Vitoconnect
 
 The VITOLA 200 oil boiler (2003, Vitotronic 200 KW2) is integrated via a USB Optolink adapter on a dedicated third Pi — Hephaestus (Pi 3B).
 

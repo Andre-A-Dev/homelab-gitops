@@ -4,7 +4,7 @@ Common operational procedures: the commands first, with the context needed to ru
 
 ---
 
-## Update Containers
+## Update containers
 
 Monthly window, order, tag classes and verification: [wiki/Update-Strategy.md](wiki/Update-Strategy.md#update-window-monthly-manual).
 
@@ -19,7 +19,7 @@ Nextcloud: update the whole stack at once (`docker compose pull && docker compos
 
 ---
 
-## Reload Caddy Config
+## Reload Caddy config
 
 Use after editing the Caddyfile. Editors, `git` and `sed -i` all replace the file (new file + rename), so the running container keeps pointing at the old inode — `caddy reload` silently reads the stale config. A `restart` would see the new file but not `.env` or compose changes. Recreate the container instead (`up -d --force-recreate`), as the deploy handler does. Test: wiki Caddy, "Why a recreate".
 
@@ -30,7 +30,7 @@ docker logs caddy --tail 20
 
 ---
 
-## Add a New Internal Service to Caddy
+## Add a new internal service to Caddy
 
 1. Add a block to `~/stacks/caddy/Caddyfile`:
 
@@ -60,7 +60,7 @@ cd ~/stacks/caddy && docker compose up -d --force-recreate caddy
 
 ---
 
-## Run Backup Manually
+## Run backup manually
 
 ```bash
 sudo /usr/local/bin/backup-services.sh
@@ -87,7 +87,7 @@ sudo /usr/local/bin/backup-services.sh --no-offsite
 
 ---
 
-## Check Offsite Backup (restic, Hetzner Storage Box)
+## Check offsite backup (restic, Hetzner Storage Box)
 
 Last runs and their result (backup trigger around 02:20, fallback timer 06:00):
 
@@ -137,7 +137,7 @@ Repository locked (`repository is already locked by PID …`): the next `restic-
 
 ---
 
-## Verify Backup
+## Verify backup
 
 Full integrity check (opens every archive, runs SQLite and MariaDB checks):
 
@@ -166,11 +166,11 @@ cat /var/lib/node_exporter/textfile_collector/backup_verify.prom | grep -v "^#"
 
 ---
 
-## Restore from Backup
+## Restore from backup
 
 > Requires the backup HDD (WD Red 4 TB) to be mounted at `/mnt/backup`. Check with
 > `mountpoint -q /mnt/backup && echo mounted || echo NOT MOUNTED`.
-> Backup HDD lost as well? Pull the data from offsite first: [Restore from Offsite (restic)](#restore-from-offsite-restic).
+> Backup HDD lost as well? Pull the data from offsite first: [Restore from offsite (restic)](#restore-from-offsite-restic).
 
 Interactive restore — presents a snapshot selector and per-service toggle menu.
 No data is touched until you type `yes`:
@@ -280,11 +280,11 @@ If it fails: `docker compose down`, put `db.before-restore` back, `docker compos
 
 ---
 
-## Restore from Offsite (restic)
+## Restore from offsite (restic)
 
 For the case where the Pi and/or the backup HDD are gone. Repository access with the offline key stick alone was tested on 2026-10-30; the restore itself is untested — the steps follow restic's documented behaviour and the scripts.
 
-Needed from outside Mnemosyne: repository address (`RESTIC_REPOSITORY`), the restic password, and an SSH key accepted by the Storage Box. All three are on the [Offline Key Stick](#offline-key-stick).
+Needed from outside Mnemosyne: repository address (`RESTIC_REPOSITORY`), the restic password, and an SSH key accepted by the Storage Box. All three are on the [Offline key stick](#offline-key-stick).
 
 1. Prepare a drive and mount it at `/mnt/backup` (ext4, UUID in `/etc/fstab`, `nofail`).
 2. Install restic, then restore the newest day as root. The snapshot stores absolute paths, so `--target /` writes straight back to `/mnt/backup/<YYYY-MM-DD>/`:
@@ -300,7 +300,7 @@ restic -o "$SFTP" restore latest --target / --include /mnt/backup/<YYYY-MM-DD>
 ```
 
 3. Check for `.SKIPPED` markers in that directory. Each one names the date of the last real archive of that service — restore those dates too (same command, other `--include`).
-4. Continue with [Restore from Backup](#restore-from-backup).
+4. Continue with [Restore from backup](#restore-from-backup).
 
 Single file without a full restore, e.g. a database dump:
 
@@ -310,7 +310,7 @@ restic -o "$SFTP" dump latest /mnt/backup/<YYYY-MM-DD>/vaultwarden-db.sqlite3 > 
 
 ---
 
-## Export Grafana Dashboards
+## Export Grafana dashboards
 
 Run after making changes to dashboards in the Grafana UI:
 
@@ -322,7 +322,7 @@ The script writes the JSON files into the dashboards directory of the checkout i
 
 ---
 
-## Import Caddy Root Certificate on a New Device
+## Import Caddy root certificate on a new device
 
 Every client needs the Mnemosyne root. Clients that also connect from the remote network need the Zephyros root as well: there `.home` resolves to Zephyros, whose certificates chain to its own CA. Why one file per root and what reads the system store: [wiki/Caddy.md](wiki/Caddy.md#internal-ca).
 
@@ -354,7 +354,7 @@ certutil -d sql:$HOME/.pki/nssdb -A -t "CT,," -n "Caddy Local CA" -i ~/caddy-roo
 
 ---
 
-## Set Up or Check a Server (host-setup.sh)
+## Set up or check a server (host-setup.sh)
 
 Configured hosts: Hephaestus, Boreas, Zephyros, Daidalos, Eos. Other hosts exit with code 2 until they get a host branch in the script.
 
@@ -372,7 +372,7 @@ Everything else (copied configs, units, cron, boot config, host-local secrets) i
 
 ---
 
-## Set Up Claude Code Read-Only SSH
+## Set up Claude Code read-only SSH
 
 Claude Code runs as the workstation user and could use its admin SSH keys. Instead it gets the user `claude-ro` on every host: own key per workstation, accepted only from that workstation's Tailscale IP, journal/log read access, `sudo` only for `docker ps` and `docker logs`. Admin keys get a passphrase and an agent confirm prompt.
 
@@ -480,7 +480,7 @@ Admin work afterwards: `ssh -t daidalos sudo k3s kubectl ...`, Flux via `ssh -t 
 
 ---
 
-## Harden a Workstation for Claude Code
+## Harden a workstation for Claude Code
 
 On the workstations Claude Code runs as the login user and has to write the repo, so a second read-only user does not fit. Instead: no passwordless root path for the login user, and Bash inside the Claude Code sandbox (bubblewrap). Prerequisite: the read-only SSH setup above (passphrase plus agent confirm on every admin key).
 
@@ -534,9 +534,9 @@ Verify in a new session: `/sandbox` shows the sandbox enabled, then let Claude r
 
 ---
 
-## Phone SSH Key (Termius)
+## Phone SSH key (Termius)
 
-The phone logs in with a Termius biometric key: ECDSA P-256, generated in the Android Keystore, not exportable, not synced to the Termius cloud, every use confirmed by fingerprint. Termius' `Export to…` appends the public key over an existing SSH login of the phone. With password login off (see [Disable SSH Password Login](#disable-ssh-password-login)), a host the phone can't reach yet gets the key from a workstation instead.
+The phone logs in with a Termius biometric key: ECDSA P-256, generated in the Android Keystore, not exportable, not synced to the Termius cloud, every use confirmed by fingerprint. Termius' `Export to…` appends the public key over an existing SSH login of the phone. With password login off (see [Disable SSH password login](#disable-ssh-password-login)), a host the phone can't reach yet gets the key from a workstation instead.
 
 ### Add the key to a new host
 
@@ -567,7 +567,7 @@ Android 17 blocks LAN connections per app: without the permission "Nearby device
 
 ---
 
-## Disable SSH Password Login
+## Disable SSH password login
 
 Every client needs a working key first (workstations, phone). Check that no password logins remain:
 
@@ -594,7 +594,7 @@ The file is copied, not symlinked: a git pull must never change sshd config. Aft
 
 ---
 
-## Emergency SSH Key
+## Emergency SSH key
 
 For the case that every client (workstations, phone) is lost at once. Passphrase-protected ed25519 key, private part only on the LUKS-encrypted USB sticks `homelab-keys-main` and `homelab-keys-backup` (off-site; LUKS passphrase and key passphrase on paper, stored separately), public part in `authorized_keys` of `<user>` on every host. Never loaded into an agent, never kept on a workstation or in the password manager (its SSH key item type strips the passphrase on import).
 
@@ -630,16 +630,16 @@ end
 
 ---
 
-## Offline Key Stick
+## Offline key stick
 
-Everything needed when Mnemosyne, the backup HDD and every client are gone, on both key sticks (GPT, LUKS2, ext4 inside). Gitea and this runbook live on Mnemosyne, so `README.txt` on the stick repeats the restore commands. Open and lock it as in [Emergency SSH Key](#emergency-ssh-key).
+Everything needed when Mnemosyne, the backup HDD and every client are gone, on both key sticks (GPT, LUKS2, ext4 inside). Gitea and this runbook live on Mnemosyne, so `README.txt` on the stick repeats the restore commands. Open and lock it as in [Emergency SSH key](#emergency-ssh-key).
 
 | File in `/mnt/keys/homelab/` | Source |
 |---|---|
 | `password` | Mnemosyne `/root/.config/restic/password` |
 | `restic-offsite.env` | Mnemosyne `/etc/restic/` — repository address; its paths are Mnemosyne's |
 | `hetzner_storagebox`, `.pub` | Mnemosyne `~/.ssh/` |
-| `id_ed25519_emergency`, `.pub` | [Emergency SSH Key](#emergency-ssh-key) |
+| `id_ed25519_emergency`, `.pub` | [Emergency SSH key](#emergency-ssh-key) |
 | `aegis-backup-<date>.json` | Aegis export, encrypted |
 | `recovery-codes.txt` | one-time codes of the external accounts, one value per line |
 | `README.txt` | copy of `shared/key-stick/README.txt` (private repo only): file list and the way back to this repo, no secrets |
@@ -708,13 +708,13 @@ ls -l /mnt/keys-new/homelab
 
 Swap the roles of the sticks (only the LUKS label changes): `sudo cryptsetup config --label homelab-keys-main /dev/sdX1`, then replug the stick so udev renews `/dev/disk/by-label/`.
 
-No readable stick left (passphrase lost, stick dead): run the script without the `rsync` line, mount the new stick at `/mnt/keys` as above and fill it with `shared/key-stick/fill-key-stick.sh --new-key` (private repo only; `--help` lists the steps). Without `--new-key` it refuses a stick without a key: a new key locks out every other stick. It runs the blocks of this section and [Emergency SSH Key](#emergency-ssh-key): restic files, Aegis export, `README.txt`, a new emergency key that replaces the unreachable old key's line on every host, then the snapshot test. Recovery codes without a copy elsewhere have to be regenerated at each account.
+No readable stick left (passphrase lost, stick dead): run the script without the `rsync` line, mount the new stick at `/mnt/keys` as above and fill it with `shared/key-stick/fill-key-stick.sh --new-key` (private repo only; `--help` lists the steps). Without `--new-key` it refuses a stick without a key: a new key locks out every other stick. It runs the blocks of this section and [Emergency SSH key](#emergency-ssh-key): restic files, Aegis export, `README.txt`, a new emergency key that replaces the unreachable old key's line on every host, then the snapshot test. Recovery codes without a copy elsewhere have to be regenerated at each account.
 
 Once a year, for every stick: open it with the passphrase read from the paper, snapshot test, `env SSH_ASKPASS_REQUIRE=never ssh-keygen -y -f /mnt/keys/homelab/id_ed25519_emergency`, Aegis export not older than the last vault change, `diff shared/key-stick/README.txt /mnt/keys/homelab/README.txt`. Reading the stick also refreshes its flash cells.
 
 ---
 
-## Enable Shelly Authentication
+## Enable Shelly authentication
 
 All Shellys share one password (Gen2+: digest auth, fixed user `admin`). Readers: shelly-exporter (monitoring stack) and Galatea. Both accept the password before the devices require it, so the order below never cuts them off. Order matters: clients first, devices second, the printer plug last and only while the printer is idle.
 
@@ -742,7 +742,7 @@ Roll back a device: Settings → Authentication → disable. Lost password: fact
 
 ---
 
-## Change Pi-hole Password
+## Change Pi-hole password
 
 ```bash
 # On Boreas
@@ -764,7 +764,7 @@ sudo systemctl status pihole6-exporter
 
 ---
 
-## Check Webhook Status
+## Check webhook status
 
 ```bash
 # Handler log
@@ -777,7 +777,7 @@ sudo systemctl status webhook
 
 ---
 
-## Restart a Stuck Container
+## Restart a stuck container
 
 ```bash
 docker ps -a                          # find the container
@@ -787,7 +787,7 @@ docker logs <container-name> --tail 50
 
 ---
 
-## Recover from Docker Layer Cache Corruption
+## Recover from Docker layer cache corruption
 
 Symptom: containers exit with code 255, `RWLayer ... is unexpectedly nil` in logs after an unclean reboot.
 
@@ -806,7 +806,7 @@ docker compose up -d
 
 ---
 
-## Check All Prometheus Targets
+## Check all Prometheus targets
 
 ```bash
 curl -s http://localhost:9090/api/v1/targets \
@@ -820,7 +820,7 @@ for t in data['data']['activeTargets']:
 
 ---
 
-## Mnemosyne Full Reboot
+## Mnemosyne full reboot
 
 ```bash
 sudo reboot
@@ -874,7 +874,7 @@ docker exec -it immich-db psql -U "$DB_USERNAME" -d "$DB_DATABASE_NAME" -c "\dt"
 
 ---
 
-## Fan Monitoring (Mnemosyne)
+## Fan monitoring (Mnemosyne)
 
 ### Check current fan level
 
@@ -982,7 +982,7 @@ docker exec prusa-exporter python -c "import urllib.request; print(urllib.reques
 docker logs prusa-exporter --tail 30
 ```
 
-Expect `prusa_up 1` and one `prusa_printer_state{...state="..."} 1`. Scrape status: [Check All Prometheus Targets](#check-all-prometheus-targets), job `prusa`.
+Expect `prusa_up 1` and one `prusa_printer_state{...state="..."} 1`. Scrape status: [Check all Prometheus targets](#check-all-prometheus-targets), job `prusa`.
 
 ### Restart
 
@@ -1097,7 +1097,7 @@ Gitea web UI → Repository → Actions → select failed run → **Re-run jobs*
 
 ---
 
-## Viessmann Heating
+## Viessmann heating
 
 ### Check vcontrold status
 
@@ -1166,7 +1166,7 @@ vclient -h 127.0.0.1:3002 -c "setBetriebArtM1 H+WW"
 
 ---
 
-## Cut a Release
+## Cut a release
 
 Milestone releases, `v1.MINOR.0`, same number in Gitea and the GitHub mirror.
 Notes live in `CHANGELOG.md`; the `release` skill drafts the section.

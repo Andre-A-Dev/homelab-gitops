@@ -1,4 +1,4 @@
-# Backup Strategy
+# Backup strategy
 
 ## Principle: 3-2-1
 
@@ -14,7 +14,7 @@ Copy 2 does not survive fire, theft or a power surge at the Pi. Only copy 3 does
 
 ---
 
-## What Gets Backed Up
+## What gets backed up
 
 `backup-services.sh` declares every source path in `SOURCE_PATHS`; this table follows it.
 
@@ -50,7 +50,7 @@ Database passwords are not stored in the script. It reads them from the stacks' 
 
 ---
 
-## Failure Scenarios
+## Failure scenarios
 
 ### Scenario A — Single service failure
 *"Vaultwarden database corrupt, everything else running"*
@@ -65,9 +65,9 @@ Replace the SSD, mount it by UUID, restore all services from the local backup. E
 ### Scenario C — Pi and local backup lost
 *"Fire, theft, water — everything in the room is gone"*
 
-Only the offsite copy survives. This is the scenario the offsite layer exists for, not drive failure alone. Restore path: pull the newest backup day out of the restic repository onto a new drive mounted at `/mnt/backup`, then follow the normal restore procedure. Commands: `RUNBOOK.md` in the repository root, section "Restore from Offsite (restic)". Expected downtime: ~1 day plus download time.
+Only the offsite copy survives. This is the scenario the offsite layer exists for, not drive failure alone. Restore path: pull the newest backup day out of the restic repository onto a new drive mounted at `/mnt/backup`, then follow the normal restore procedure. Commands: `RUNBOOK.md` in the repository root, section "Restore from offsite (restic)". Expected downtime: ~1 day plus download time.
 
-Scenario C needs three things that must exist **outside** Mnemosyne: the repository address, the restic password and a way to authenticate to the Storage Box. They are on a LUKS-encrypted offline key stick (`RUNBOOK.md`, section "Offline Key Stick"); opening the repository with the stick alone was tested on 2026-10-30.
+Scenario C needs three things that must exist **outside** Mnemosyne: the repository address, the restic password and a way to authenticate to the Storage Box. They are on a LUKS-encrypted offline key stick (`RUNBOOK.md`, section "Offline key stick"); opening the repository with the stick alone was tested on 2026-10-30.
 
 ### Scenario D — Pi hardware failure
 *"Pi dead, data SSD and backup drive intact"*
@@ -76,7 +76,7 @@ Rebuild the host on a new Pi, mount the data SSD and the backup drive by UUID, r
 
 ---
 
-## Backup Layers
+## Backup layers
 
 ### Layer 1 — Local backup (daily, 02:00)
 
@@ -122,7 +122,7 @@ Encryption is client-side: the Storage Box only ever sees restic's encrypted pac
 
 ---
 
-## Backup Medium
+## Backup medium
 
 The local backup target is a WD Red 4 TB HDD on USB, formatted ext4 and mounted at `/mnt/backup` by UUID. The `nofail` mount option is required — without it, a missing drive blocks the boot process. `restic-offsite.service` declares `RequiresMountsFor=/mnt/backup` and does not start when the drive is missing.
 

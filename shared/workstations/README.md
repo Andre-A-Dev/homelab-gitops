@@ -48,7 +48,7 @@ separately. It never installs anything. Required: `REQUIRED_TOOLS` and
 `REQUIRED_PY_MODULES` (CI checks, `shellcheck`, `kubectl`, `flux`, the
 `-ro` SSH path); optional: `OPTIONAL_TOOLS` (`actionlint`, `kubeconform`).
 A missing tool does not change the exit code. `kubectl` still needs the
-`claude-ro` kubeconfig from RUNBOOK "Set Up Claude Code Read-Only SSH"; it
+`claude-ro` kubeconfig from RUNBOOK "Set up Claude Code read-only SSH"; it
 holds a token and is never linked from the repo.
 
 KDE and EasyEffects write their settings through the links into the repo, so

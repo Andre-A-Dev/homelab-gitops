@@ -7,8 +7,8 @@ All files are linked into place by [`../install.sh`](../README.md#installsh).
 | [`ssh_config`](ssh_config) | SSH client config covering all homelab hosts (private, not in the public mirror) |
 | [`fish/functions/alertmanager-tunnel.fish`](fish/functions/alertmanager-tunnel.fish) | `alertmanager-tunnel [host]`: SSH tunnel to Alertmanager (`http://localhost:19093`) for silences, since `alertmanager.home` is read-only. Host defaults to `mnemosyne`, away from home `mnemosyne-ts` |
 | [`fish/functions/eos-panel.fish`](fish/functions/eos-panel.fish) | `eos-panel on\|off\|status [host]`: turn the Eos desk panel off (marker file `~/.config/desk-display.off`, client stopped, backlight 0, stays off through reboots and deploys) and on again. Host defaults to `eos`, away from home `eos-ts`; see `eos/README.md` "Service" |
-| [`fish/functions/homelab-keys.fish`](fish/functions/homelab-keys.fish) | `homelab-keys open [main\|backup]` / `homelab-keys close`: open and lock the offline key stick at `/mnt/keys`, see RUNBOOK "Offline Key Stick" |
-| [`environment.d/ssh-agent.conf`](environment.d/ssh-agent.conf) | Session-wide `ssh-agent` socket + ksshaskpass, see RUNBOOK "Set Up Claude Code Read-Only SSH" |
+| [`fish/functions/homelab-keys.fish`](fish/functions/homelab-keys.fish) | `homelab-keys open [main\|backup]` / `homelab-keys close`: open and lock the offline key stick at `/mnt/keys`, see RUNBOOK "Offline key stick" |
+| [`environment.d/ssh-agent.conf`](environment.d/ssh-agent.conf) | Session-wide `ssh-agent` socket + ksshaskpass, see RUNBOOK "Set up Claude Code read-only SSH" |
 | [`claude/CLAUDE.md`](claude/CLAUDE.md) | Claude Code user instructions for all projects, linked to `~/.claude/CLAUDE.md` |
 | [`claude/settings.json`](claude/settings.json) | Claude Code user settings, linked to `~/.claude/settings.json` |
 | [`autostart/`](autostart/) | XDG autostart entries for Syncthing Tray and ntfyDesktop, linked into `~/.config/autostart/` |

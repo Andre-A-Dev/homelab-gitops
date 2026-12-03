@@ -1,4 +1,4 @@
-# Aether — Weather Console
+# Aether — weather console
 
 A dedicated weather frontend for **Home** — Netatmo, Tado and Shelly readings
 plus a 5-day forecast — a calm, glanceable alternative to a Grafana dashboard.

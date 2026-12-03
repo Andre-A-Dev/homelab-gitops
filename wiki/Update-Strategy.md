@@ -1,4 +1,4 @@
-# Update Strategy
+# Update strategy
 
 How system packages and container images are updated. [[Update-Notifications]] covers how updates are *detected*; this page covers what happens next.
 

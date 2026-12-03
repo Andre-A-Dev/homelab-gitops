@@ -33,7 +33,7 @@ Applies to everything under `clusters/daidalos/`.
 ## Commands
 
 - Local `kubectl` and `flux` use the read-only ServiceAccount `claude-ro`
-  (no Secrets, no writes; RUNBOOK "Set Up Claude Code Read-Only SSH").
+  (no Secrets, no writes; RUNBOOK "Set up Claude Code read-only SSH").
   Admin access exists only on Daidalos itself.
 - Read-only is fine: `kubectl get/describe/logs`, `flux get ...`,
   `flux logs`, `flux tree ...`.

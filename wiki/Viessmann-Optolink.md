@@ -1,4 +1,4 @@
-# Viessmann Heating Integration via Optolink
+# Viessmann heating integration via Optolink
 
 Local integration of a Viessmann oil boiler into a Prometheus/Grafana monitoring stack — no cloud, no subscription, no Vitoconnect required.
 

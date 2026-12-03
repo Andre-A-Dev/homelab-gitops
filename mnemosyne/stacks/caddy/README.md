@@ -17,8 +17,8 @@ not create it. Create the network once before the first start
 
 The internal CA root certificate lives in
 `/mnt/vault/caddy/data/caddy/pki/authorities/local/`. Import it on every
-client that should trust `.home` domains: RUNBOOK "Import Caddy Root
-Certificate on a New Device".
+client that should trust `.home` domains: RUNBOOK "Import Caddy root
+certificate on a new device".
 
 ## Reloading the Caddyfile
 

@@ -70,7 +70,7 @@ These shaped the steps below; keep them in mind when something looks off.
    review on a mirror that tracks the wrong remote or holds private refs.
    An unreadable private repo is a FAIL too: the fix is the read-only
    `.claude/settings.local.json` in the mirror (RUNBOOK "Harden a
-   Workstation for Claude Code"), not `/add-dir`, which grants write access.
+   workstation for Claude Code"), not `/add-dir`, which grants write access.
 2. **Scan:** `… mirror_check.py scan`.
    - Sync dry-run: `0 written` means the working tree equals the sanitized
      private tree. Otherwise the user has not synced yet, or the private repo

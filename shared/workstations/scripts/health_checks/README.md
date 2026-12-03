@@ -1,4 +1,4 @@
-# Hardware Health Checks — AstraeusNX
+# Hardware health checks — AstraeusNX
 
 Tools to detect wear on AstraeusNX early: AIO cooling, GPU, RAM and drives. Each check establishes fixed test conditions, verifies that they actually hold, and compares the result with its own baseline. What matters is the trend over months. Absolute limits only serve as a rough safety net.
 

@@ -117,4 +117,4 @@ No Longhorn yet, see `.claude/rules/kubernetes.md`.
   from `/run/systemd/generator.late/`). k3s runs anyway.
 - **SSH: key-only since 2026-10-29.** `sshd_config` sets `PermitRootLogin no`;
   password login is off via `/etc/ssh/sshd_config.d/10-no-password.conf`
-  (RUNBOOK "Disable SSH Password Login"), not via `bootstrap.sh`.
+  (RUNBOOK "Disable SSH password login"), not via `bootstrap.sh`.

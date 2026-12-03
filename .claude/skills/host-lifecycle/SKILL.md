@@ -53,7 +53,7 @@ boot).
 |---|---|---|
 | Pi server | `hephaestus` (smallest) or `boreas` | repo checkout via a read-only Gitea deploy key (never an account key), webhook handler + 15-min `gitea-pull` cron, apticron symlink, `system-update` + `/etc/system-update.conf`, Node Exporter, `setup-claude-ro.sh`, `10-no-password.conf`, emergency key, place in `update-hosts.sh` order |
 | Kubernetes node | `daidalos` | `daidalos/scripts/bootstrap.sh`, `daidalos/README.md`, `.claude/rules/kubernetes.md` |
-| CachyOS workstation | `Proteus` | RUNBOOK "Set Up Claude Code Read-Only SSH" (workstation part), Caddy root CA, claude-ro kubeconfig, Node Exporter target with `ephemeral: "true"`, rack display, dashboard |
+| CachyOS workstation | `Proteus` | RUNBOOK "Set up Claude Code read-only SSH" (workstation part), Caddy root CA, claude-ro kubeconfig, Node Exporter target with `ephemeral: "true"`, rack display, dashboard |
 | Pi-based workstation | `Proteus` | like a workstation; monitoring is optional and set up by hand |
 
 The planned machines: Framework 12 (CachyOS workstation, own folder created
@@ -81,10 +81,10 @@ the hostname `case` of `shared/workstations/install.sh`.
    - Pi server: vault `Mnemosyne_Einrichtung.md`, `Pull_Deploy_Pis.md`, then
      apticron, `system-update`, Node Exporter, `setup-claude-ro.sh`,
      emergency key line; `10-no-password.conf` only after key login has
-     proven stable across reboots (RUNBOOK "Disable SSH Password Login")
+     proven stable across reboots (RUNBOOK "Disable SSH password login")
    - Kubernetes node: `daidalos/scripts/bootstrap.sh` and its README
-   - workstation: RUNBOOK "Set Up Claude Code Read-Only SSH" (on the
-     workstation), "Import Caddy Root Certificate on a New Device" (plus the
+   - workstation: RUNBOOK "Set up Claude Code read-only SSH" (on the
+     workstation), "Import Caddy root certificate on a new device" (plus the
      Zephyros root for mobile devices), the claude-ro kubeconfig; the new
      key in `claude-ro.keys` means `setup-claude-ro.sh` on **every** host
      after the push
@@ -106,7 +106,7 @@ the hostname `case` of `shared/workstations/install.sh`.
 1. **Inventory:** `host_refs.py refs <host> --all`. Each hit: remove,
    rewrite (replacement host) or keep (history, decisions in
    `ARCHITECTURE.md`). Grafana dashboards are changed in the Grafana UI and
-   exported (RUNBOOK "Export Grafana Dashboards"), not edited by hand.
+   exported (RUNBOOK "Export Grafana dashboards"), not edited by hand.
 2. **Access first**, before anything cosmetic. A retired machine that still
    holds keys is the actual risk.
    - Its line in `shared/ssh/claude-ro.keys` → push → `setup-claude-ro.sh`
@@ -114,7 +114,7 @@ the hostname `case` of `shared/workstations/install.sh`.
      `ssh <host>-ro 'grep -c "claude-ro@<retired>" ~/.ssh/authorized_keys'`
      must print `0`.
    - Its admin key lines in `~/.ssh/authorized_keys` of `<user>` on every
-     host, by key comment (pattern as in RUNBOOK "Emergency SSH Key"). Not
+     host, by key comment (pattern as in RUNBOOK "Emergency SSH key"). Not
      checkable with `claude-ro`: the user verifies.
    - Gitea and GitHub SSH keys and tokens of that machine (servers: the
      deploy key on `homelab-infra`; workstations: the account key); the Tailscale

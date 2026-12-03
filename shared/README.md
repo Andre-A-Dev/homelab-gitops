@@ -23,7 +23,7 @@ uses it (or run from the checkout where noted).
 | `gitea-webhook-handler.sh` | Pull repo changes and run host-specific actions | Boreas, Hephaestus, Zephyros, Daidalos, Eos |
 | `gitea-pull.sh` | Pull latest repo changes unattended (cron) | Boreas, Hephaestus, Zephyros, Daidalos, Eos |
 | `host-setup.sh` | Check what a server needs from the repo; `--apply` installs packages and links | Hephaestus, Boreas, Zephyros, Daidalos, Eos |
-| `setup-claude-ro.sh` | Provision the read-only user `claude-ro` from `ssh/claude-ro.keys`; run from the checkout with `sudo` | every server (RUNBOOK "Set Up Claude Code Read-Only SSH") |
+| `setup-claude-ro.sh` | Provision the read-only user `claude-ro` from `ssh/claude-ro.keys`; run from the checkout with `sudo` | every server (RUNBOOK "Set up Claude Code read-only SSH") |
 | `network-quality.sh` | Measure a link's throughput, latency and stability toward the iperf3 server on Mnemosyne (`network-quality.conf`) | by hand, on the host under test |
 
 ---

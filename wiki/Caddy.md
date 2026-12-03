@@ -192,7 +192,7 @@ Caddy acts as its own certificate authority for `.home` domains. On the first st
 
 All `.home` certificates are signed by this CA. Browsers and OS certificate stores trust them after a one-time import of the root certificate.
 
-The import commands for every platform are in the Runbook, "Import Caddy Root Certificate on a New Device". What matters behind them:
+The import commands for every platform are in the Runbook, "Import Caddy root certificate on a new device". What matters behind them:
 
 ### Trust stores
 

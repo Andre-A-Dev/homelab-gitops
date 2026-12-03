@@ -1,4 +1,4 @@
-# Update Notifications
+# Update notifications
 
 No auto-updates. The philosophy is: get notified, review the changelog, update deliberately. A silent breaking update to Vaultwarden or Caddy at 2 AM is not acceptable.
 

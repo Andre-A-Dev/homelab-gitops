@@ -136,7 +136,7 @@ docker volume rm <volume>       # delete volume
 docker volume prune             # delete all unused volumes
 ```
 
-Named volumes live under `/var/lib/docker/volumes/<name>/_data/`. Service data is not kept there but in bind mounts under `/mnt/codex` and `/mnt/vault`, which `backup-services.sh` archives; the two named volumes left (`diun-data`, `immich-model-cache`) hold regenerable data and are not backed up. See [Backup Strategy](Backup-Strategy).
+Named volumes live under `/var/lib/docker/volumes/<name>/_data/`. Service data is not kept there but in bind mounts under `/mnt/codex` and `/mnt/vault`, which `backup-services.sh` archives; the two named volumes left (`diun-data`, `immich-model-cache`) hold regenerable data and are not backed up. See [Backup strategy](Backup-Strategy).
 
 ### Networks
 

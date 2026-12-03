@@ -1,4 +1,4 @@
-# Services Reference
+# Services reference
 
 All internal `.home` domains require the Caddy root certificate to be imported on the client. External access from outside the home network requires Tailscale, or — for services proxied via Zephyros — only the Zephyros CA certificate on the accessing device.
 
@@ -156,7 +156,7 @@ The desk client itself serves no port: it reads Prometheus, Alertmanager and the
 
 ---
 
-## DNS Records (Pi-hole, Boreas)
+## DNS records (Pi-hole, Boreas)
 
 Every Mnemosyne site listed above, `<domain>`, `cloud.<domain>` and `blog.<domain>` resolve to Mnemosyne (`192.168.1.10`). The two subdomains are also public via deSEC DynDNS. Other records:
 
@@ -168,13 +168,13 @@ Every Mnemosyne site listed above, `<domain>`, `cloud.<domain>` and `blog.<domai
 | `homepage.home`, `ghostwrite.home`, `ghostproxy.home`, `blog.<domain>` | `192.168.1.10` | Stale: Caddy site disabled |
 | `viessmann.home` | `192.168.1.10` | Stale: Caddy site disabled, API off |
 
-### DNS Records (Pi-hole, Zephyros — remote network)
+## DNS records (Pi-hole, Zephyros — remote network)
 
 Every proxied `.home` site resolves to Zephyros (`192.168.1.11`) → Zephyros Caddy → Mnemosyne via Tailscale. Source: `zephyros/pihole/pihole.toml`.
 
 ---
 
-## Storage Paths
+## Storage paths
 
 | Data | Path | Host |
 |---|---|---|
