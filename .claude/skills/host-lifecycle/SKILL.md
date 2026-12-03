@@ -78,7 +78,7 @@ the hostname `case` of `shared/workstations/install.sh`.
      parts. Say why for each.
 3. **Host steps, in this order**, each taken from its source (cite it):
    - before the device is online: router IP reservation, Tailscale
-   - Pi server: vault `1_Einrichtung_Pi.md`, `2_Pull_Deploy_Pis.md`, then
+   - Pi server: vault `Mnemosyne_Einrichtung.md`, `Pull_Deploy_Pis.md`, then
      apticron, `system-update`, node exporter, `setup-claude-ro.sh`,
      emergency key line; `10-no-password.conf` only after key login has
      proven stable across reboots (RUNBOOK "Disable SSH Password Login")
