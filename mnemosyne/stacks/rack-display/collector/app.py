@@ -282,11 +282,13 @@ def fetch_backup(alerts: list[dict]) -> dict:
     # actually happened here was a disk vanishing, not a value degrading.
     # Mnemosyne's disks only: Daidalos exports smartctl_devices too, and
     # scalar() takes the first series, which was Daidalos' 2 of "3 expected".
+    # The failing list follows suit: a Daidalos sda would show without a host.
     backup["disks_seen"] = scalar('smartctl_devices{instance="mnemosyne"}')
     backup["disks_expected"] = SMART_EXPECTED_DEVICES or None
     backup["disks_failing"] = sorted(
         r["metric"].get("device", "?")
-        for r in query('smartctl_device_smart_status == 0'))
+        for r in query(
+            'smartctl_device_smart_status{instance="mnemosyne"} == 0'))
 
     sizes = {r["metric"].get("service"): float(r["value"][1])
              for r in query("backup_archive_size_bytes")}
