@@ -11,6 +11,9 @@ alias lumux="source ~/.venv/lumux/bin/activate.fish && python -m lumux"
 # command is visible before it runs (see shared/workstations/README.md)
 abbr -a sync-public 'sync-public ~/Projects/Github/homelab-gitops'
 
+# sudoedit and git fall back to vi, which CachyOS does not install
+set -gx EDITOR nano
+
 # Added by LM Studio CLI (lms)
 set -gx PATH $PATH /home/<user>/.lmstudio/bin
 # End of LM Studio CLI section
