@@ -3,8 +3,8 @@
 Planned node: desk display in the office, which is also the bedroom. Clock
 and room climate at rest, the homelab on touch, dark at night.
 
-Status: **phase 1a** done, hardware ordered. The collector serves
-`https://rack.home/desk.json` (LAN only); no calendar yet. Kept out of the
+Status: **phase 1a** done, hardware ordered, phase 1c (calendar) built. Eos
+collects its own data; nothing on Mnemosyne serves it. Kept out of the
 public mirror (`scripts/config/.publicignore`).
 All documentation for Eos lives in this directory; repo-wide docs
 (`CLAUDE.md`, `SERVICES.md`, ...) are updated once the node exists.
@@ -21,6 +21,25 @@ All documentation for Eos lives in this directory; repo-wide docs
 one JSON state document. Own client on purpose: the rack-display client
 hardcodes its screens and 1280x400. Shared parts move to `shared/` once both
 run.
+
+`desk-display/sources.py` — builds that document on Eos itself, in a
+background thread of the client, so a slow network never stalls the clock:
+
+| Data             | Source                                                  | Every |
+|------------------|---------------------------------------------------------|-------|
+| hosts, `overall` | Prometheus `up`, host list in `desk.yml`                | 15 s  |
+| alerts           | Alertmanager API (silences respected; no watchdog/info) | 15 s  |
+| climate          | Prometheus, Netatmo exporter                            | 15 s  |
+| calendar         | the two published Outlook.com ICS links                 | 15 min |
+
+Prometheus and Alertmanager are read through Caddy (`prometheus.home`,
+`alertmanager.home`; LAN only, GET only). Why on Eos and not a collector on
+Mnemosyne: calendar titles never leave the device, so no auth, secrets or
+Caddy route on Mnemosyne; clock and calendar keep working when Mnemosyne is
+down; the rack-display collector stays the rack panel's alone.
+
+A failed refresh keeps the last good copy: homelab and climate as one block
+(the footer then says "No data for N min"), each calendar on its own.
 
 Screens:
 
@@ -45,12 +64,19 @@ The system Python on AstraeusNX has no pygame; use the repo's `.venv`
 in the interpreter path makes Python 3.14 warn about `sys.prefix`, and
 `desk.yml` is found next to the script anyway.
 
-Live data from `https://rack.home/desk.json` (needs Caddy's root CA in the
-system trust store; AstraeusNX has it):
+Live data (needs Caddy's root CA in the system trust store; AstraeusNX has
+it). The calendar links are optional; in fish, `read -sx` keeps them out of
+the history:
 
-```bash
+```fish
+read -sx DESK_CALENDAR_PRIVATE_URL
+read -sx DESK_CALENDAR_WORK_URL
 DESK_DISPLAY_BACKEND=window .venv/bin/python3 eos/desk-display/desk_client.py
 ```
+
+Calendars need `icalendar` and `recurring-ical-events` in the `.venv`
+(`.venv/bin/python3 -m pip install icalendar==7.3.0
+recurring-ical-events==3.8.2`); they are imported only when a link is set.
 
 Against the mock:
 
@@ -85,16 +111,10 @@ Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans/Mono.
 
 ### State document
 
-`mock_state.json` defines the format; the rack-display collector serves it
-as `GET /desk.json`, routed by Caddy as `https://rack.home/desk.json` (a path
-under the existing name, so no DNS records). `state.json` for the rack panel
-is unchanged. `hosts` carries only `name` and `state`; `alerts` and
-`overall` are the same as in `state.json`; `climate` is new; `calendar`
-follows in phase 1c.
-
-Before the calendar goes in: the route is `lan_only`, so anyone on the LAN
-can read the document. Calendar titles are personal; add auth (as for
-Galatea) in the same change.
+`mock_state.json` shows the format `sources.py` builds. `hosts` carries
+`name` and `state` (`up`, `off` for a missing host with `ephemeral="true"`,
+`down` otherwise; same rule as the rack panel). `alerts` and `overall` follow
+the rack panel's `state.json`.
 
 | Field                            | Source (Prometheus, verified 2026-11-16)                   |
 |----------------------------------|------------------------------------------------------------|
@@ -104,8 +124,13 @@ Galatea) in the same change.
 | `climate.indoor.updated`         | `netatmo_sensor_updated{module="Office"}` (Unix seconds)   |
 | `climate.outdoor.*`              | same metrics, `module="Outdoor"` (no CO₂)                  |
 
-`calendar` (phase 1c delivers it from the two Outlook ICS links; until then
-mock entries only): a list of events, recurrences already expanded.
+`calendar`: a list of events from the two published Outlook.com calendars,
+recurrences already expanded. `sources.py` fetches each ICS link every
+15 minutes (`DESK_CALENDAR_PRIVATE_URL`, `DESK_CALENDAR_WORK_URL` from the
+environment; secrets, never logged, only the calendar name and HTTP status),
+expands today to today + 8 days with `recurring-ical-events`, drops
+cancelled events. An unset link leaves that calendar out. Publish in Outlook
+with "Can view titles and locations": the display needs nothing more.
 
 | Field      | Value                                                          |
 |------------|----------------------------------------------------------------|
@@ -117,8 +142,7 @@ mock entries only): a list of events, recurrences already expanded.
 
 No `calendar` key shows "No calendar data"; an empty list "Nothing planned".
 
-The collector has to deliver at least today 00:00 to today + 7 days: the
-`week` page shows the next seven days from today (rolling, not Mon–Sun), all-
+The `week` page shows the next seven days from today (rolling, not Mon–Sun), all-
 day events first, today's finished events dimmed, titles wrapped to two
 lines, "+N more" when a day overflows. A month view was rejected: on 7" a
 day cell leaves room for dots, not titles.
@@ -138,8 +162,13 @@ day cell leaves room for dots, not titles.
 - Backlight sysfs device name and write permission (udev rule), and whether
   level 0 is truly dark.
 - Does one tap arrive twice, as on the rack panel? (`input.debounce`)
-- Trust Caddy's internal root CA on Eos, otherwise the client cannot fetch
-  `https://rack.home/desk.json`.
+- Trust Caddy's internal root CA on Eos, otherwise the client cannot read
+  `prometheus.home` and `alertmanager.home`.
+- `DESK_CALENDAR_PRIVATE_URL` / `DESK_CALENDAR_WORK_URL` in a root-owned
+  `EnvironmentFile` (mode 600) for the client's systemd unit.
+- `icalendar` and `recurring-ical-events` on Eos: check whether Raspberry Pi
+  OS packages them in a compatible version (recurring-ical-events 3.8 needs
+  icalendar >= 6.1, < 8), otherwise a venv with the pinned versions.
 - Node setup: `claude-ro`, Node Exporter, scrape target, heartbeat alert,
   pull deploy, systemd unit for the client.
 

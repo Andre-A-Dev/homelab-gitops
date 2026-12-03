@@ -10,13 +10,47 @@ display:
   fps: 10
 
 source:
-  # The desk document of the rack-display collector, through Caddy (LAN only,
-  # internal CA: the host must trust Caddy's root certificate). Override with
-  # DESK_DISPLAY_STATE=file://$PWD/mock_state.json to run against the mock.
-  state_url: https://rack.home/desk.json
-  poll_interval: 15s
-  # No successful poll within this window -> the footer says so.
+  # Eos collects its own data in a background thread (sources.py):
+  # Prometheus and Alertmanager through Caddy (LAN only, read-only GETs;
+  # internal CA, so the host must trust Caddy's root certificate) and the
+  # published Outlook calendars from DESK_CALENDAR_PRIVATE_URL /
+  # DESK_CALENDAR_WORK_URL (secrets: environment only, never here).
+  # DESK_DISPLAY_STATE=file://$PWD/mock_state.json uses the mock instead.
+  prometheus_url: https://prometheus.home
+  alertmanager_url: https://alertmanager.home
+  refresh: 15s
+  # Outlook publishes calendar changes with a delay anyway.
+  calendar_refresh: 15m
+  # No homelab data within this window -> the footer says so.
   stale_after: 2m
+
+hosts:
+  # Homelab page and footer, in this order. A host is up when any of its
+  # sources has up == 1; otherwise off (grey) if a source carries
+  # ephemeral="true" in Prometheus, down (red) if not. Same rule as the rack
+  # panel; job and instance verified against Prometheus 2026-11-16.
+  - name: Mnemosyne
+    sources:
+      - { job: node-exporter, instance: mnemosyne }
+  - name: Boreas
+    sources:
+      - { job: node-exporter, instance: boreas }
+  - name: Hephaestus
+    sources:
+      - { job: node-exporter, instance: hephaestus }
+  - name: Zephyros
+    sources:
+      - { job: node-exporter, instance: zephyros }
+  - name: Daidalos
+    sources:
+      - { job: node-exporter, instance: daidalos }
+  - name: AstraeusNX      # dual boot: up if either OS answers
+    sources:
+      - { job: node-exporter, instance: AstraeusNX }
+      - { job: windows, instance: Astraeus }
+  - name: Proteus
+    sources:
+      - { job: node-exporter, instance: Proteus }
 
 timeouts:
   active: 60s       # ACTIVE -> STANDBY after the last touch

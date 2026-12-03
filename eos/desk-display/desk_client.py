@@ -49,6 +49,7 @@ from typing import Any, ClassVar
 
 import pygame
 import yaml
+from sources import Collector
 
 LOG = logging.getLogger("desk-display")
 
@@ -212,7 +213,8 @@ class State:
 
 
 class StateSource:
-    """Polls the state document. Never raises into the render loop."""
+    """Reads a ready-made state document (the mock). Never raises into the
+    render loop."""
 
     def __init__(self, state_url: str, interval: float):
         self.state_url = state_url
@@ -239,6 +241,25 @@ class StateSource:
         self.state.data = payload
         self.state.fetched_at = now
         self.state.ever_fetched = True
+
+
+class LiveSource:
+    """Live data from the background Collector (sources.py). Polling only
+    copies its latest document, so the render loop never waits on the net."""
+
+    def __init__(self, collector: Collector):
+        self.collector = collector
+        self.state = State()
+        collector.start()
+
+    def poll(self, now: float) -> None:
+        document, homelab_at = self.collector.snapshot()
+        # The calendar may arrive before the homelab does; show it anyway.
+        # Staleness, and "Waiting for data", follow the homelab part only.
+        self.state.data = document
+        if homelab_at:
+            self.state.fetched_at = homelab_at
+            self.state.ever_fetched = True
 
 
 # --------------------------------------------------------------------------
@@ -758,10 +779,26 @@ class App:
         self.clock = pygame.time.Clock()
         self.fps = int(config.get("display.fps", 10))
 
-        self.source = StateSource(
-            os.environ.get("DESK_DISPLAY_STATE", config.get("source.state_url", "")),
-            parse_duration(config.get("source.poll_interval"), 15.0),
-        )
+        refresh = parse_duration(config.get("source.refresh"), 15.0)
+        mock = os.environ.get("DESK_DISPLAY_STATE")
+        if mock:
+            self.source: StateSource | LiveSource = StateSource(mock, refresh)
+        else:
+            # Calendar links are secrets: environment only (a systemd
+            # EnvironmentFile on Eos), never desk.yml. Unset leaves one out.
+            calendars = {name: url for name, url in (
+                ("private", os.environ.get("DESK_CALENDAR_PRIVATE_URL", "")),
+                ("work", os.environ.get("DESK_CALENDAR_WORK_URL", "")),
+            ) if url}
+            self.source = LiveSource(Collector(
+                prometheus=config.get("source.prometheus_url", "https://prometheus.home"),
+                alertmanager=config.get("source.alertmanager_url",
+                                        "https://alertmanager.home"),
+                hosts=list(config.get("hosts") or []),
+                calendars=calendars,
+                refresh=refresh,
+                calendar_refresh=parse_duration(config.get("source.calendar_refresh"), 900.0),
+            ))
         self.stale_after = parse_duration(config.get("source.stale_after"), 120.0)
         self.climate_stale_after = parse_duration(config.get("climate.stale_after"), 2700.0)
         self.co2_warning = float(config.get("climate.co2_warning", 1000))
@@ -945,7 +982,8 @@ def snapshot(app: App, out_dir: Path) -> int:
     now = time.monotonic()
     app.source.poll(now)
     if not app.source.state.ever_fetched:
-        LOG.error("no state document from %r", app.source.state_url)
+        LOG.error("no state document: snapshots need DESK_DISPLAY_STATE "
+                  "(file://.../mock_state.json)")
         return 1
     out_dir.mkdir(parents=True, exist_ok=True)
     # pygame without SDL_image (the Arch package on AstraeusNX) writes BMP only.
