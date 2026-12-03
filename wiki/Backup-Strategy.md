@@ -116,10 +116,6 @@ restic backs up the **local tarball tree** (`/mnt/backup`), not the live data. T
 
 Encryption is client-side: the Storage Box only ever sees restic's encrypted packs. The flip side is that the restic password is a single point of failure. It must be stored in Vaultwarden **and** in an offline copy, together with a way to reach the Storage Box that does not depend on the Pi.
 
-### Layer 3 — System image (monthly, manual)
-
-`rpi-clone` creates a full image of the system drive on a second drive. This covers the OS and all configuration outside the data directories.
-
 ---
 
 ## Backup medium
@@ -142,7 +138,6 @@ UUID=<uuid>  /mnt/backup  ext4  defaults,nofail,noatime  0  2
 | Backup verification (`verify-backup.timer`) | Daily | 04:00 | — |
 | restic prune + check (`restic-maintenance.timer`) | Weekly | Sunday 05:00 | Hetzner Storage Box |
 | Disk space alerts (`DiskSpace*`, `DataDisk*`, `BackupDisk*` in Prometheus) | Continuous | — | Backup HDD, data SSD, root |
-| System image (rpi-clone) | Monthly | Manual | Second drive |
 | Restore test | Quarterly | Manual | — |
 
 ---
