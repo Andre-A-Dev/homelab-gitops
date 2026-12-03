@@ -128,6 +128,23 @@ print. Read-only `GET`s for verification are fine.
 - No real usernames in tracked files: write `<user>` for the login user and
   `/home/<user>` for its home. Code still has hardcoded ones (open point);
   don't add new ones.
+- Addresses in repo docs: the real LAN and Tailscale IPs and host names; the
+  public export replaces them. No pre-sanitized placeholders (`192.168.1.10`,
+  `youruser`, `<host-ip>`): they are wrong in this repo. The dedyn domain
+  contains the login name, so docs write `<domain>` (`cloud.<domain>`). This
+  file stays free of all of them (see the top).
+- Style of all repo Markdown:
+  - Dashes: ` — ` (em dash with spaces), never `--` or ` - `. Ranges keep
+    the en dash: `02:00–03:30`.
+  - Headings in sentence case (`## Restore from offsite`); names and
+    identifiers keep their spelling. Exception: the release titles in
+    `CHANGELOG.md`, which match the tag messages.
+  - Line breaks: the docs synced to the wiki (`wiki/`, `README.md`,
+    `ARCHITECTURE.md`, `RUNBOOK.md`, `SERVICES.md`) keep one paragraph per
+    line; every other Markdown file is wrapped at about 78 columns
+    (`CHANGELOG.md` bullets stay on one line, see the `release` skill).
+  - Zephyros' site is the *remote network*, its counterpart the *home
+    network*. No other names or nicknames for either.
 
 ## Secrets
 
