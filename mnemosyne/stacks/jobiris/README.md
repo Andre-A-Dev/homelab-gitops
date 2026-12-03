@@ -149,6 +149,7 @@ Caddy site:
 ```caddy
 jobiris.home {
   tls internal
+  import lan_only
   reverse_proxy jobiris-board:8042 {
     flush_interval -1
     transport http {

@@ -40,7 +40,7 @@ These three scripts form a single workflow and share the same flag style.
 |---|---|
 | `--force` | Ignore change detection — back up all services unconditionally |
 | `--dry-run` | Show what would run, write nothing |
-| `--only=<service>` | Back up a single service (vaultwarden, caddy, calibre, calibre-web, kosync, syncthing, aegis, gitea, nextcloud, grafana, prometheus, stacks) |
+| `--only=<service>` | Back up a single service (vaultwarden, caddy, calibre, calibre-web, kosync, syncthing, aegis, gitea, ghost, nextcloud, immich, grafana, jobiris, gitea-runner, exporters, pi-configs, stacks) |
 | `--overwrite` | Replace today's backup if it already exists |
 | `--retention=<days>` | Override the default 14-day retention |
 | `--no-cleanup` | Skip the retention pruning step |
@@ -56,8 +56,8 @@ if no successful backup is seen within 25 hours.
 Checks: archive readability (`tar -tzf`), Vaultwarden SQLite `PRAGMA integrity_check`,
 Nextcloud MariaDB dump header, disk space on both SSDs. Follows `.SKIPPED`
 markers to the referenced older archive. `--quick` skips `tar -tzf` and only
-checks file existence — used in the automated post-backup cron. Writes
-`backup_verify.prom`.
+checks file existence, for a fast check by hand; `verify-backup.timer` runs
+the full check at 04:00. Writes `backup_verify.prom`.
 
 **`restore-services.sh`** — interactive TUI restore
 

@@ -123,16 +123,10 @@ cat /var/lib/node_exporter/textfile_collector/fan.prom
 
 2. If the exporter runs in a Docker container on Mnemosyne, add it to the `monitoring` network in its `docker-compose.yml`. Prometheus resolves container names via the shared network -- no IP address needed.
 
-3. Reload Prometheus config without restart:
+3. Commit and push. The deploy handler force-recreates `prometheus` (and runs `up -d` for new exporter containers). `prometheus.yml` and the alert files are single-file bind mounts, so `/-/reload` would re-read the old file (inode swap, see [[Caddy]], "Why a recreate"). By hand:
 
 ```bash
-curl -X POST http://localhost:9090/-/reload
-```
-
-Or restart the stack if the change includes new containers:
-
-```bash
-cd ~/stacks/monitoring && docker compose up -d
+cd ~/stacks/monitoring && docker compose up -d --force-recreate prometheus
 ```
 
 4. Verify the target is scraped:
@@ -281,8 +275,8 @@ for t in data['data']['activeTargets']:
 # Check firing alerts
 curl -s http://localhost:9090/api/v1/alerts | python3 -m json.tool
 
-# Reload Prometheus config (no restart needed)
-curl -X POST http://localhost:9090/-/reload
+# Apply a changed prometheus.yml or alert file by hand (single-file mounts: a reload reads the old file)
+cd ~/stacks/monitoring && docker compose up -d --force-recreate prometheus
 
 # Check Alertmanager firing alerts
 curl -s http://localhost:9093/api/v2/alerts | python3 -m json.tool

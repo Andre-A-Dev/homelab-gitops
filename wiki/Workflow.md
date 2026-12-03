@@ -148,6 +148,8 @@ nano ~/stacks/gitea-runner/.env
 docker compose up -d
 docker logs gitea-act-runner -f
 # Expected: "Runner registered successfully."
+# Registration writes .runner (the runner's credential) as 644
+sudo chmod 600 /mnt/codex/gitea/runner/.runner
 ```
 
 The registration token is single-use. After the first start the runner stores its auth state in `.runner`. If that file is deleted, a new token must be generated.
@@ -214,10 +216,10 @@ The handler sees a new `docker-compose.yml` and starts the stack. If the compose
 
 ## Commit conventions
 
-Conventional Commits. Subject in German imperative, body in English explaining *why*:
+Conventional Commits. Subject in English imperative, body in English explaining *why*:
 
 ```
-feat(caddy): Health-Check-Route ergänzen
+feat(caddy): Add a health check route
 
 Blackbox exporter needs an unauthenticated endpoint to probe.
 ```

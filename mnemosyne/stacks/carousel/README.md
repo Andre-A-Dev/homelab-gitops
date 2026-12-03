@@ -113,6 +113,7 @@ Caddyfile block:
 ```
 carousel.home {
     tls internal
+    import lan_only
     reverse_proxy carousel:5000
 }
 ```

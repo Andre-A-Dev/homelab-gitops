@@ -192,13 +192,12 @@ If using Gmail: a regular password is rejected. Enable 2FA and generate an App P
 
 When apticron sends a mail or Diun sends a push notification, apply updates manually:
 
-**System packages:**
+**System packages:** with `system-update`, in the monthly window or right away for a security fix ([[Update-Strategy]]). A plain `apt dist-upgrade` writes no `system_update.prom`, so `SystemUpdateOverdue` and `RebootPending` would not see the run.
 
 ```bash
-sudo apt update
-apt list --upgradable 2>/dev/null   # review what changes
-sudo apt dist-upgrade -y            # dist-upgrade resolves new dependencies; upgrade skips them
-sudo reboot                         # required after kernel updates
+system-update --dry-run   # what is coming
+system-update
+sudo reboot               # only if it reports "Reboot required"
 ```
 
 **Docker images:** follow the update window in [[Update-Strategy]] -- which tag may move on its own, how to verify, and when it is safe to prune old images.

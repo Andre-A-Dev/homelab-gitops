@@ -37,6 +37,7 @@ docker logs caddy --tail 20
 ```
 service.home {
   tls internal
+  import lan_only
   reverse_proxy <container-name>:<internal-port>
 }
 ```
@@ -144,7 +145,7 @@ Full integrity check (opens every archive, runs SQLite and MariaDB checks):
 sudo /usr/local/bin/verify-backup.sh
 ```
 
-Quick check — existence and size only, skips `tar -tzf` (faster, used by cron):
+Quick check — existence and size only, skips `tar -tzf` (faster; the nightly `verify-backup.timer` runs the full check):
 
 ```bash
 sudo /usr/local/bin/verify-backup.sh --quick
@@ -850,7 +851,9 @@ Use the Immich web UI: **Administration → Jobs → Smart Search / Face Detecti
 ### Check Immich database
 
 ```bash
-docker exec -it immich-postgres psql -U postgres immich -c "\dt"
+cd ~/stacks/immich
+set -a; . ./.env; set +a                     # DB_USERNAME, DB_DATABASE_NAME
+docker exec -it immich-db psql -U "$DB_USERNAME" -d "$DB_DATABASE_NAME" -c "\dt"
 ```
 
 ---

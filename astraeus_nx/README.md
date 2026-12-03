@@ -12,19 +12,23 @@ make `.home` domains trusted in browsers:
 ```bash
 # Export the cert from the running Caddy container on Mnemosyne
 ssh mnemosyne "docker exec caddy cat /data/caddy/pki/authorities/local/root.crt" \
-  > ~/caddy-local-ca.crt
+  > ~/caddy-root.crt
 
-# Add to system trust store
-sudo trust anchor --store ~/caddy-local-ca.crt
+# Add to system trust store. One file name per root: the Mnemosyne and
+# Zephyros roots share their subject, so `trust anchor --store` would collide
+sudo install -m 644 ~/caddy-root.crt /etc/ca-certificates/trust-source/anchors/caddy-mnemosyne.crt
 sudo update-ca-trust
 ```
+
+The Zephyros root, needed when the workstation is on the remote network:
+`wiki/Caddy.md`, "Import per platform".
 
 Electron apps (VSCodium, Bitwarden desktop) ignore the system CA and need a
 separate NSS database entry:
 
 ```bash
 certutil -d sql:$HOME/.pki/nssdb \
-  -A -t "CT,," -n "Caddy Local CA" -i ~/caddy-local-ca.crt
+  -A -t "CT,," -n "Caddy Local CA" -i ~/caddy-root.crt
 ```
 
 Run this for each user profile that runs Electron apps.

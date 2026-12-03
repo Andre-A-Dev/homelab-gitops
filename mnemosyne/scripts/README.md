@@ -45,8 +45,10 @@ HDD via USB, ext4). Run by `backup-services.timer` at 02:00.
 --retention=<days>   Override default 14-day retention
 ```
 
-Services: `vaultwarden`, `caddy`, `calibre`, `calibre-web`, `kosync`,
-`syncthing`, `aegis`, `gitea`, `nextcloud`, `grafana`, `prometheus`, `stacks`
+Services (`VALID_SERVICES` in the script): `vaultwarden`, `caddy`, `calibre`,
+`calibre-web`, `kosync`, `syncthing`, `aegis`, `gitea`, `ghost`, `nextcloud`,
+`immich`, `grafana`, `jobiris`, `gitea-runner`, `exporters`, `pi-configs`,
+`stacks`
 
 Change detection uses `find -newer <timestamp>`. Unchanged services are skipped
 and leave a `.SKIPPED` marker pointing to the last real archive — introduced
@@ -76,8 +78,9 @@ Verifies the most recent backup (or `--date=YYYY-MM-DD` for a specific one).
 
 Checks: archive readability, Vaultwarden SQLite `PRAGMA integrity_check`,
 Nextcloud MariaDB dump header, disk usage on `/mnt/backup` and `/mnt/codex`.
-Follows `.SKIPPED` markers to older snapshots. `--quick` is used in the
-automated post-backup cron run. Writes `backup_verify.prom`.
+Follows `.SKIPPED` markers to older snapshots. `verify-backup.timer` runs the
+full check at 04:00; `--quick` is for a fast check by hand. Writes
+`backup_verify.prom`.
 
 ### `restore-services.sh`
 
@@ -204,22 +207,20 @@ is sent as an HTTP header through the environment, never in the clone URL.
 
 ---
 
-## Crontab reference
+## Schedules
 
-```cron
-# Nightly backup at 02:00
-0 2 * * * root /usr/local/bin/backup-services.sh >> /var/log/backup-services.log 2>&1
+systemd timers in `../systemd/` run the scheduled jobs; check them with
+`systemctl list-timers`.
 
-# Verify backup at 03:00 (after backup completes)
-0 3 * * * root /usr/local/bin/verify-backup.sh --quick >> /var/log/backup-services.log 2>&1
+| Timer | When | Runs |
+|---|---|---|
+| `backup/backup-services.timer` | daily 02:00 | `backup-services.sh`; a clean run starts `restic-offsite.service` |
+| `backup/verify-backup.timer` | daily 04:00 | `verify-backup.sh`, full check (no `--quick`) |
+| `restic/restic-maintenance.timer` | Sundays 05:00 | `restic-maintenance.sh` |
+| `restic/restic-offsite.timer` | daily 06:00 | `restic-offsite.sh`, fallback for a missed trigger |
+| `drift-check.timer` | daily 06:30 | `drift_check.py` |
+| `fan-metrics.timer` | every 30 s | `fan-metrics.sh` |
+| `container-update-metrics.timer` | 5 min after boot, then every 24 h | `container-update-metrics.sh` |
 
-# Tailscale metrics every 5 minutes
-*/5 * * * * root /usr/local/bin/tailscale-metrics.sh
-```
-
-Fan and container-update metrics are handled by systemd timers in
-`../systemd/` rather than cron. Offsite backup and maintenance also run via
-systemd timers, not cron: `restic-offsite.timer` (daily 06:00 fallback — the
-primary trigger is `backup-services.sh` on success) and
-`restic-maintenance.timer` (Sundays 05:00). Check them with
-`systemctl list-timers | grep restic`.
+Only `tailscale-metrics.sh` still runs from root's cron, twice a minute: one
+entry as is, one behind `sleep 30 &&` (`journalctl -t CRON` shows both).

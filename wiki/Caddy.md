@@ -64,6 +64,7 @@ No `tls` directive needed -- Caddy requests a Let's Encrypt certificate automati
 ```caddy
 vault.home {
   tls internal
+  import lan_only
   reverse_proxy vaultwarden:80 {
     header_up X-Real-IP {remote_host}
   }
@@ -77,6 +78,7 @@ Vaultwarden logs the client IP, not Caddy's internal IP.
 ```caddy
 viessmann.home {
   tls internal
+  import lan_only
   reverse_proxy http://192.168.1.13:8081 {
     header_up Authorization "Bearer {env.VIESSMANN_API_TOKEN}"
   }
@@ -90,6 +92,7 @@ The token lives in Caddy's `.env`, never in the browser or in Grafana panel HTML
 ```caddy
 jobiris.home {
   tls internal
+  import lan_only
   reverse_proxy jobiris-board:8042 {
     flush_interval -1
     transport http {
@@ -118,6 +121,7 @@ jobiris.home {
 ```caddy
 service.home {
   tls internal
+  import lan_only
   reverse_proxy <container-name>:<port>
 }
 ```
@@ -281,11 +285,8 @@ The `header_up Host` is required -- Mnemosyne's Caddy matches the virtual host b
 # Validate the Caddyfile without applying
 docker exec caddy caddy validate --config /etc/caddy/Caddyfile
 
-# Check which certificates are managed
-docker exec caddy caddy list-modules
-
-# View certificate info
-docker exec caddy caddy environ
+# Certificates Caddy manages (one directory per issuer and site)
+docker exec caddy find /data/caddy/certificates -name '*.crt'
 
 # Caddy logs
 docker compose -f ~/stacks/caddy/docker-compose.yml logs -f --tail 50
