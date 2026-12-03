@@ -1002,6 +1002,26 @@ def system_uptime() -> float:
         return math.inf
 
 
+# Seconds since boot at each start-up step, logged once with the first frame:
+# what keeps the panel on the still splash frame between Plymouth quitting
+# and the first frame.
+STARTUP: dict[str, float] = {}
+
+
+def startup_mark(step: str) -> None:
+    STARTUP[step] = system_uptime()
+
+
+def process_started() -> float:
+    """Seconds since boot at which this process started (/proc/self/stat,
+    field 22, in clock ticks); infinite where /proc is missing."""
+    try:
+        fields = Path("/proc/self/stat").read_text().rsplit(")", 1)[1].split()
+        return int(fields[19]) / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        return math.inf
+
+
 def shift_offset(minute: int, px: int) -> tuple[int, int]:
     """Pixel shift against LCD image retention: one of eight points on a
     circle of radius px, a different one each minute, jumping across the
@@ -1113,9 +1133,11 @@ class App:
                                  fullscreen=backend == "kmsdrm")
             self.renderer = Renderer(self.window, vsync=True)
             self.texture = Texture(self.renderer, size, streaming=True)
+        startup_mark("display")
         pygame.mouse.set_visible(backend == "window")
         self.painter = Painter(self.surface, Theme(config),
                                parse_duration(config.get("animation.flip"), 0.6))
+        startup_mark("fonts")
         self.clock = pygame.time.Clock()
         self.fps = int(config.get("display.animation_fps", 30))
         # Against image retention on the LCD: the frame steps to another
@@ -1218,6 +1240,7 @@ class App:
 
         signal.signal(signal.SIGTERM, lambda *_: self.stop())
         signal.signal(signal.SIGINT, lambda *_: self.stop())
+        startup_mark("ready")
 
     def stop(self) -> None:
         self.running = False
@@ -1582,7 +1605,9 @@ class App:
                     if drawn is None:
                         # How long the panel stayed dark after power-on
                         # (firmware time before the kernel not included).
-                        LOG.info("first frame %.1f s after system boot", system_uptime())
+                        startup_mark("first frame")
+                        LOG.info("start-up, seconds since boot: %s",
+                                 ", ".join(f"{step} {at:.1f}" for step, at in STARTUP.items()))
                     drawn, next_frame = key, now + IDLE_FRAME_S
                 still = self.animating(now)
                 if debug:
@@ -1696,6 +1721,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--snapshot", metavar="DIR", type=Path,
                         help="render every screen to DIR as an image and exit")
     args = parser.parse_args(argv)
+    STARTUP["process"] = process_started()
+    startup_mark("imports")              # pygame, yaml and sources are loaded by now
     logging.basicConfig(level=os.environ.get("DESK_DISPLAY_LOG", "INFO"),
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
