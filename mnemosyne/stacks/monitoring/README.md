@@ -81,7 +81,7 @@ recreates).
 
 | Container | Host path | Contents |
 |---|---|---|
-| `prometheus` | `/mnt/codex/prometheus` | TSDB (Prometheus default retention, 15 days) |
+| `prometheus` | `/mnt/codex/prometheus` | TSDB, 365 days or 100 GB, whichever comes first (`storage.tsdb.retention` in `prometheus.yml`); not backed up |
 | `alertmanager` | `/mnt/codex/alertmanager` | Alert state |
 | `grafana` | `/mnt/codex/grafana` | Dashboards, users, datasource config |
 | `loki` | `/mnt/codex/loki` | Log store |

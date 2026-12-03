@@ -182,10 +182,10 @@ Re-vendor Leaflet if needed: `npm pack leaflet@1.9.4` then copy
 
 ## Two things worth knowing
 
-**Prometheus retention.** Prometheus defaults to ~15 days of storage. Weather is
-worth comparing over months. The temperature/humidity series are low-cardinality
-and cheap — raise `--storage.tsdb.retention.time` (e.g. `2y`) on the Prometheus
-container rather than reaching for a separate time-series DB.
+**Prometheus retention.** Weather is worth comparing over months, and the
+temperature/humidity series are low-cardinality and cheap. Prometheus keeps
+365 days (`storage.tsdb.retention` in `prometheus.yml`); longer comparisons
+mean raising that, not reaching for a separate time-series DB.
 
 **Cloud tether.** Shelly reads locally, but Netatmo and Tado both depend on
 their
