@@ -120,7 +120,14 @@ the router (same class of restriction as the Midea AC exporter).
 cd ~/stacks/aether
 docker network ls | grep monitoring   # confirm the network name matches docker-compose.yml
 docker compose up -d --build
-docker exec caddy caddy reload --config /etc/caddy/Caddyfile   # Caddyfile block already present
+```
+
+The `weather.home` block is already in the Caddyfile. If Caddy has not been
+recreated since that block was added, recreate it now; a reload would keep the
+old Caddyfile inode:
+
+```bash
+cd ~/stacks/caddy && docker compose up -d --force-recreate caddy
 ```
 
 Then add the `weather.home` → `192.168.1.10` record in Pi-hole (**Local DNS →

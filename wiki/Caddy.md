@@ -9,7 +9,6 @@ Caddy is the reverse proxy for all services on Mnemosyne and the secondary proxy
 - **Automatic TLS** -- no manual certificate management, no Certbot cron jobs
 - **Internal CA** -- issues trusted certificates for `.home` domains without self-signed warnings, after a one-time root certificate import per client
 - **Minimal config** -- adding a service is a three-line block; no YAML anchors, no label-based magic
-- **In-place reload** -- config changes take effect without restarting containers or dropping connections
 
 ---
 
