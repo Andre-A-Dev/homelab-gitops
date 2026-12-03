@@ -587,6 +587,12 @@ class Frame:
     wlan: str | None = None      # "WLAN -66 dBm", only while no data comes
     clock_tap: bool = False      # a tap on the clock opens the focus dialog
 
+    @property
+    def stale(self) -> bool:
+        """No homelab data within stale_after: hosts, alerts and the overall
+        status are unknown, not their last value."""
+        return self.state_age > self.stale_after
+
 
 class FlipClock:
     """HH MM as four split-flap cards.
@@ -729,8 +735,9 @@ class Painter:
             self._mids[font] = round(sum(middles) / len(middles))
         return self._mids[font]
 
-    def dot(self, colour, center, radius: int = 9) -> None:
-        pygame.draw.circle(self.s, colour, center, radius)
+    def dot(self, colour, center, radius: int = 9, ring: bool = False) -> None:
+        """ring: an unknown state (no data), unlike a grey dot (off)."""
+        pygame.draw.circle(self.s, colour, center, radius, width=3 if ring else 0)
 
     def co2_colour(self, ppm: float | None, f: Frame):
         if ppm is None:
@@ -840,29 +847,34 @@ class Painter:
         for row in rows:
             self.hit(row, ("open", "trends"))
 
-        title, stale = "Indoor", False
-        updated = reading(indoor, "updated")
-        if updated is not None:
-            age = f.wall.timestamp() - updated
-            if age > f.climate_stale_after:
-                title, stale = f"Indoor · {age_text(age)} old", True
-        elif indoor:
-            title, stale = "Indoor · age unknown", True
-        box = self.card(rows[0], title, self.t.warning if stale else None)
+        box = self.card(rows[0], *self.climate_title("Indoor", indoor, f))
         self.measure(box.x, box.centery - 28, fmt(reading(indoor, "temperature_c")), "°C",
                      f"{fmt(reading(indoor, 'humidity_pct'), 0)} %")
 
         ppm = state.co2()
         colour = self.co2_colour(ppm, f)
-        box = self.card(rows[1], "CO₂")
+        # CO2 comes from the indoor module, so it is as old as that reading.
+        box = self.card(rows[1], *self.climate_title("CO₂", indoor, f))
         hint = "wind" if ppm is not None and ppm >= f.co2_critical else None
         value = self.measure(box.x + 34, box.centery - 28, fmt(ppm, 0), "ppm",
                              hint_icon=hint, hint_colour=colour)
         self.dot(colour, (box.x + 10, value.centery + 4), 10)
 
-        box = self.card(rows[2], "Outdoor")
+        box = self.card(rows[2], *self.climate_title("Outdoor", outdoor, f))
         self.measure(box.x, box.centery - 28, fmt(reading(outdoor, "temperature_c")), "°C",
                      f"{fmt(reading(outdoor, 'humidity_pct'), 0)} %")
+
+    def climate_title(self, name: str, module: dict, f: Frame) -> tuple[str, Any]:
+        """Card title and its colour: the age of the module's own reading
+        past climate_stale_after, in the warning colour."""
+        updated = reading(module, "updated")
+        if updated is not None:
+            age = f.wall.timestamp() - updated
+            if age > f.climate_stale_after:
+                return f"{name} · {age_text(age)} old", self.t.warning
+        elif module:
+            return f"{name} · age unknown", self.t.warning
+        return name, None
 
     def measure(self, x: int, y: int, value: str, unit: str,
                 extra: str | None = None, hint_icon: str | None = None,
@@ -971,22 +983,31 @@ class Painter:
 
     def homelab(self, state: State, f: Frame, top: int) -> None:
         half = (self.width - 128 - 32) // 2
-        box = self.card(pygame.Rect(64, top, half, self.content_bottom - top), "Hosts")
+        # Without fresh data the last states are unknown, not still true:
+        # grey rings, and the card titles say how old the last copy is.
+        note, title_colour = "", None
+        if f.stale:
+            note, title_colour = f" · {age_text(f.state_age)} old", self.t.warning
+        box = self.card(pygame.Rect(64, top, half, self.content_bottom - top),
+                        "Hosts" + note, title_colour)
         rows = max(1, box.h // 56)
         for i, host in enumerate(state.hosts):
             column, row = divmod(i, rows)
             x, y = box.x + column * (box.w // 2), box.y + row * 56
-            self.dot(self.t.status(host.get("state", "")), (x + 10, y + 20))
+            colour = self.t.muted if f.stale else self.t.status(host.get("state", ""))
+            self.dot(colour, (x + 10, y + 20), ring=f.stale)
             self.text("host", host.get("name", "?"), self.t.text, (x + 34, y),
                       max_width=box.w // 2 - 44)
 
         box = self.card(pygame.Rect(96 + half, top, half, self.content_bottom - top),
-                        "Alerts")
+                        "Alerts" + note, title_colour)
         if not state.alerts:
-            self.text("host", "No active alerts", self.t.muted, box.topleft)
+            self.text("host", "No data" if f.stale else "No active alerts", self.t.muted,
+                      box.topleft)
         for i, alert in enumerate(state.alerts[:max(1, box.h // 92)]):
             y = box.y + i * 92
-            self.dot(self.t.status(alert.get("severity", "")), (box.x + 10, y + 22))
+            colour = self.t.muted if f.stale else self.t.status(alert.get("severity", ""))
+            self.dot(colour, (box.x + 10, y + 22), ring=f.stale)
             self.text("host", alert.get("name", "?"), self.t.text, (box.x + 34, y),
                       max_width=box.w - 34)
             self.text("label", alert.get("summary") or alert.get("instance", ""),
@@ -1292,7 +1313,10 @@ class Painter:
         t = self.t
         critical = [a for a in state.alerts if a.get("severity") == "critical"]
         active = critical + [a for a in state.alerts if a not in critical]
-        rows = [(f"Active · {len(active)}", alert, True) for alert in active]
+        firing = f"Active · {len(active)}"
+        if f.stale:
+            firing += f" · {age_text(f.state_age)} old"
+        rows = [(firing, alert, True) for alert in active]
         rows += [(self.feed_day(item["at"], f.wall), item, False) for item in state.feed]
         if not rows:
             self.text("event", "All systems ok · nothing new", t.muted,
@@ -1376,14 +1400,17 @@ class Painter:
             self.text("label", "Waiting for data", self.t.muted, (96, y))
             return
         alerts = state.alerts
-        if alerts:
+        if f.stale:
+            summary = "Status unknown"
+        elif alerts:
             critical = sum(a.get("severity") == "critical" for a in alerts)
             summary = f"{len(alerts)} alert{'s' if len(alerts) > 1 else ''}"
             if critical:
                 summary += f" · {critical} critical"
         else:
             summary = "All systems ok"
-        self.dot(self.t.status(state.overall), (74, y + self.text_mid("label")))
+        colour = self.t.muted if f.stale else self.t.status(state.overall)
+        self.dot(colour, (74, y + self.text_mid("label")), ring=f.stale)
         left = self.text("label", summary, self.t.muted, (96, y))
         new = sum(1 for item in state.feed if item.get("at", 0) > f.feed_read_at)
         if new:
@@ -1394,7 +1421,7 @@ class Painter:
         # Data health on the right: the homelab part, then each calendar
         # that failed for longer than calendar_stale_after or never loaded.
         notes = []
-        if f.state_age > f.stale_after:
+        if f.stale:
             # With the WLAN: when it is gone, Prometheus cannot see Eos either.
             notes.append(f"No data for {age_text(f.state_age)}"
                          + (f" · {f.wlan}" if f.wlan else ""))
@@ -3104,11 +3131,13 @@ class App:
             p.peek(state, frame)
         elif self.mode == FOCUS:
             p.focus_screen(frame, self.focus_glow)
-            critical = state.first_critical()
+            critical = None if frame.stale else state.first_critical()
             if critical:
                 p.banner(critical)        # as on STANDBY, which FOCUS stands in for
         elif self.mode not in (NIGHT, DARK):
-            critical = state.first_critical()
+            # A banner from old data would claim an alert still fires; ntfy
+            # carries alerts, the footer says that data is missing.
+            critical = None if frame.stale else state.first_critical()
             top = 104 if critical else 64
             pages = state.pages()
             if self.page >= len(pages):
@@ -3513,6 +3542,9 @@ def snapshot(app: App, out_dir: Path) -> int:
         ("night-peek-evening", NIGHT_PEEK, 0, evening, fresh(base, evening), 0, None),
         ("active-critical", ACTIVE, 0, day, critical(fresh(base, day)), 0, None),
         ("standby-stale", STANDBY, 0, day, stale(fresh(base, day)), 300, None),
+        # No homelab data for 7 min while a critical alert was firing: no
+        # banner, grey rings, card titles with the age.
+        ("active-homelab-stale", ACTIVE, 1, day, critical(fresh(base, day)), 420, None),
         ("flip-early", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.5)),
         ("flip-late", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.85)),
     ]

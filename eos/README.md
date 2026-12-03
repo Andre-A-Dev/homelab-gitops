@@ -47,7 +47,12 @@ rack-display collector stays the rack panel's alone.
 A failed refresh keeps the last good copy: homelab and climate as one block
 (the footer then says "No data for N min · WLAN -66 dBm", or "WLAN down":
 with the WLAN gone Prometheus cannot see Eos either, so the panel says
-why), each calendar on its own (the
+why). Past `source.stale_after` hosts and alerts count as unknown, not as
+their last state: grey rings instead of status dots, "Hosts · 7 min old" and
+"Alerts · 7 min old" as card titles, "Status unknown" in the footer, and no
+critical banner (ntfy carries alerts). Climate and heating keep their last
+values and judge the age of their own readings. Each calendar keeps its
+copy on its own (the
 footer says "Work calendar 2 h old" past `source.calendar_stale_after`, or
 "Work calendar: no data" if it never loaded).
 
