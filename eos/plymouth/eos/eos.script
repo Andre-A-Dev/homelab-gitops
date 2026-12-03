@@ -1,0 +1,142 @@
+# Eos boot splash, Plymouth script theme: the start of the desk client's boot
+# screen before the client runs. Three soft glows drift on the cycles of
+# Painter.GLOWS in desk_client.py, "eos" sits where the client draws it, a
+# hairline line shows Plymouth's boot progress and one status line names the
+# last boot step systemd reported, so a hang shows where it hangs. Images:
+# render_assets.py. Setup and test: eos/README.md, "Boot splash".
+
+Window.SetBackgroundTopColor(0.078, 0.086, 0.102);      # theme.bg #14161A
+Window.SetBackgroundBottomColor(0.078, 0.086, 0.102);
+
+wx = Window.GetX();
+wy = Window.GetY();
+ww = Window.GetWidth();
+wh = Window.GetHeight();
+scale = ww / 320;              # the client draws its glows on a 320x180 canvas
+tau = 2 * 3.14159;
+
+#----------------------------------------- Glows -----------------------------
+
+# Centre on the canvas, drift periods x and y, breathing period (s), phase:
+# Painter.GLOWS. The client breathes the size; here the opacity, which is
+# cheap: scaling an image every frame is not.
+spec[0].x = 80;  spec[0].y = 130; spec[0].px = 11;  spec[0].py = 13;  spec[0].pb = 9;    spec[0].ph = 0;
+spec[1].x = 235; spec[1].y = 50;  spec[1].px = 13;  spec[1].py = 7.5; spec[1].pb = 11;   spec[1].ph = 2.1;
+spec[2].x = 165; spec[2].y = 150; spec[2].px = 8.5; spec[2].py = 10;  spec[2].pb = 12.5; spec[2].ph = 4.2;
+
+image = Image("glow1.png");
+glow[0].image = image.Scale(image.GetWidth() * scale, image.GetHeight() * scale);
+image = Image("glow2.png");
+glow[1].image = image.Scale(image.GetWidth() * scale, image.GetHeight() * scale);
+image = Image("glow3.png");
+glow[2].image = image.Scale(image.GetWidth() * scale, image.GetHeight() * scale);
+for (i = 0; i < 3; i++)
+  {
+    glow[i].sprite = Sprite(glow[i].image);
+    glow[i].sprite.SetZ(i);
+  }
+
+#----------------------------------------- Wordmark --------------------------
+
+# Centred at half height minus 10, as Painter.wordmark.
+mark.image = Image("wordmark.png");
+mark.sprite = Sprite(mark.image);
+mark.sprite.SetPosition(wx + ww / 2 - mark.image.GetWidth() / 2,
+                        wy + wh / 2 - 10 - mark.image.GetHeight() / 2, 10);
+mark.sprite.SetOpacity(0);
+
+#----------------------------------------- Progress line ---------------------
+
+track.image = Image("line-track.png");
+track.width = 360;
+track.x = wx + ww / 2 - track.width / 2;
+track.y = wy + wh / 2 + 52;
+track.sprite = Sprite(track.image.Scale(track.width, track.image.GetHeight()));
+track.sprite.SetPosition(track.x, track.y, 10);
+
+fill.image = Image("line-fill.png");
+fill.width = 0;
+fill.sprite = Sprite();
+fill.sprite.SetPosition(track.x, track.y, 11);
+
+fun progress_callback (duration, progress)
+  {
+    width = Math.Int(track.width * progress);
+    if (width < 1)
+      width = 1;
+    if (width != global.fill.width)
+      {
+        global.fill.width = width;
+        fill.sprite.SetImage(fill.image.Scale(width, fill.image.GetHeight()));
+      }
+  }
+
+Plymouth.SetBootProgressFunction(progress_callback);
+
+#----------------------------------------- Status line -----------------------
+
+# Units systemd reports while starting them, mapped to a few steps. Units
+# not listed keep the last step on screen.
+label["systemd-remount-fs.service"] = Image("status-storage.png");
+label["systemd-udev-trigger.service"] = Image("status-devices.png");
+label["NetworkManager.service"] = Image("status-network.png");
+label["NetworkManager-wait-online.service"] = Image("status-wlan.png");
+label["tailscaled.service"] = Image("status-tailscale.png");
+label["systemd-user-sessions.service"] = Image("status-display.png");
+
+status.sprite = Sprite();
+status.y = track.y + 20;
+
+fun show_status (image)
+  {
+    status.sprite.SetImage(image);
+    status.sprite.SetPosition(wx + ww / 2 - image.GetWidth() / 2, status.y, 10);
+  }
+
+show_status(Image("status-starting.png"));
+
+fun status_callback (text)
+  {
+    if (label[text])
+      show_status(label[text]);
+  }
+
+Plymouth.SetUpdateStatusFunction(status_callback);
+
+#----------------------------------------- Motion ----------------------------
+
+frame = 0;
+
+fun refresh_callback ()
+  {
+    global.frame++;
+    t = global.frame / 50;                 # refresh runs at 50 Hz
+    for (i = 0; i < 3; i++)
+      {
+        cx = spec[i].x + 30 * Math.Sin(tau * t / spec[i].px + spec[i].ph);
+        cy = spec[i].y + 18 * Math.Cos(tau * t / spec[i].py + spec[i].ph);
+        glow[i].sprite.SetX(wx + cx * scale - glow[i].image.GetWidth() / 2);
+        glow[i].sprite.SetY(wy + cy * scale - glow[i].image.GetHeight() / 2);
+        glow[i].sprite.SetOpacity(0.92 + 0.08 * Math.Sin(tau * t / spec[i].pb + spec[i].ph));
+      }
+    opacity = t / 0.8;                     # wordmark fades in over 0.8 s
+    if (opacity > 1)
+      opacity = 1;
+    mark.sprite.SetOpacity(opacity);
+  }
+
+Plymouth.SetRefreshFunction(refresh_callback);
+
+#----------------------------------------- Quit ------------------------------
+
+# plymouth quit --retain-splash keeps the last frame until the desk client
+# draws. Without progress and status it matches the client's first frame.
+fun quit_callback ()
+  {
+    track.sprite.SetOpacity(0);
+    fill.sprite.SetOpacity(0);
+    status.sprite.SetOpacity(0);
+    mark.sprite.SetOpacity(1);
+  }
+
+Plymouth.SetQuitFunction(quit_callback);

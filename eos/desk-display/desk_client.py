@@ -305,6 +305,16 @@ class Backlight:
     def emulated(self) -> bool:
         return self.device is None
 
+    def current(self) -> float:
+        """The level the panel has right now, e.g. lit for Plymouth's splash
+        at boot. 0 when emulated or unreadable."""
+        if self.device is None or self.max <= 0:
+            return 0.0
+        try:
+            return int((self.device / "brightness").read_text()) / self.max
+        except (OSError, ValueError):
+            return 0.0
+
     def set(self, level: float) -> None:
         if level == self.level:
             return
@@ -957,6 +967,33 @@ IDLE_FRAME_S = 1.0
 IDLE_POLL_HZ = 20
 
 
+PLYMOUTH_PID = Path("/run/plymouth/pid")
+# eos-panel off leaves this; the unit does not start while it exists.
+PANEL_OFF = Path.home() / ".config" / "desk-display.off"
+
+
+def wait_for_plymouth(limit: float = 30.0) -> None:
+    """At boot Plymouth's splash holds the panel until plymouth-quit runs
+    at the end of the boot; opening it before then fails. Waits for
+    plymouthd to exit, at most limit seconds."""
+    start = time.monotonic()
+    while time.monotonic() - start < limit:
+        try:
+            pid = int(PLYMOUTH_PID.read_text().split()[0])
+        except (OSError, ValueError, IndexError):
+            break                         # no splash running
+        try:
+            os.kill(pid, 0)
+        except PermissionError:
+            pass                          # alive: plymouthd runs as root
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    waited = time.monotonic() - start
+    if waited >= 0.1:
+        LOG.info("waited %.1f s for Plymouth to hand over the panel", waited)
+
+
 def system_uptime() -> float:
     """Seconds since the system booted; infinite where /proc is missing."""
     try:
@@ -1070,6 +1107,8 @@ class App:
             from pygame._sdl2.video import Renderer, Texture, Window
             # Linear filtering when the real-size preview scales the frame.
             os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")
+            if backend == "kmsdrm":
+                wait_for_plymouth()
             self.window = Window(caption, size=window_size,
                                  fullscreen=backend == "kmsdrm")
             self.renderer = Renderer(self.window, vsync=True)
@@ -1125,6 +1164,9 @@ class App:
             NIGHT_PEEK: float(config.get("brightness.night_peek", 0.05)),
             BOOT: float(config.get("brightness.boot", 0.4)),
         }
+        # Left on the panel when the client stops (unless switched off):
+        # systemd-backlight restores it at boot, for Plymouth's splash.
+        self.splash_level = float(config.get("brightness.splash", 0.15))
         self.backlight = Backlight(
             find_backlight(config.get("backlight.device", "auto"))
             if backend == "kmsdrm" else None)
@@ -1169,6 +1211,10 @@ class App:
         if (os.environ.get("DESK_DISPLAY_BOOT") == "1"
                 or system_uptime() < parse_duration(config.get("boot.within"), 120.0)):
             self.mode = BOOT
+        # Plymouth's splash already lit the panel and showed glows and the
+        # wordmark: the intro carries on from there instead of from dark.
+        self.boot_start_level = self.backlight.current() if self.mode == BOOT else 0.0
+        self.splash_shown = self.boot_start_level > 0.0
 
         signal.signal(signal.SIGTERM, lambda *_: self.stop())
         signal.signal(signal.SIGINT, lambda *_: self.stop())
@@ -1431,7 +1477,8 @@ class App:
         intro, hand = self.boot_intro_s, self.boot_reveal_s
         if intro > 0:
             skeleton = min(1.0, max(0.0, (since - intro) / hand)) if hand > 0 else float(since >= intro)
-            mark = min(min(1.0, since / (0.4 * intro)), 1.0 - skeleton)
+            fade_in = 1.0 if self.splash_shown else min(1.0, since / (0.4 * intro))
+            mark = min(fade_in, 1.0 - skeleton)
         else:
             skeleton, mark = 1.0, 0.0
         for part in BOOT_PARTS:
@@ -1467,7 +1514,9 @@ class App:
             # The panel comes up from dark (eos/udev/) with the intro.
             rise_s = self.boot_intro_s or self.boot_reveal_s or 0.5
             rise = min(1.0, (now - self.entered_at) / rise_s)
-            self.level, self.level_at = target * (1 - (1 - rise) ** 3), now
+            start = self.boot_start_level           # 0, or the splash's level
+            self.level = start + (target - start) * (1 - (1 - rise) ** 3)
+            self.level_at = now
             return self.level
         if self.level is None:
             self.level = target
@@ -1546,10 +1595,10 @@ class App:
                 fps = min(self.fps, BOOT_FPS) if self.mode == BOOT else self.fps
                 self.clock.tick(fps if still else IDLE_POLL_HZ)
         finally:
-            # Leave the panel dark: systemd-backlight saves this level at
-            # shutdown and restores it at boot (eos/udev/), so Eos stays dark
-            # until the client runs again, also after a power cut.
-            self.backlight.set(0.0)
+            # systemd-backlight saves this level at shutdown and restores it at
+            # boot (eos/udev/), also after a power cut: the splash level, so
+            # Plymouth's splash shows; dark when the panel is switched off.
+            self.backlight.set(0.0 if PANEL_OFF.exists() else self.splash_level)
             pygame.quit()
 
 

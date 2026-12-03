@@ -305,6 +305,7 @@ case "$HOST" in
       python3-pygame python3-yaml python3-icalendar # desk_client.py, sources.py
       libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri # SDL KMSDRM needs EGL/GLES; pygame does not pull them in
       fonts-ibm-plex fontconfig        # fontconfig brings fc-match, which the client resolves fonts with
+      plymouth                         # boot splash, eos/plymouth/
     )
     LINKS=(
       "shared/scripts/system-update.sh|/usr/local/bin/system-update"
@@ -317,7 +318,14 @@ case "$HOST" in
       "eos/journald/50-persistent.conf|/etc/systemd/journald.conf.d/50-persistent.conf"
       "eos/udev/90-desk-backlight.rules|/etc/udev/rules.d/90-desk-backlight.rules"   # dark boot, applies from the next boot
       "eos/timesyncd/50-eos-retry.conf|/etc/systemd/timesyncd.conf.d/50-eos-retry.conf"   # NTP soon after WLAN at boot
+      "eos/plymouth/plymouthd.conf|/etc/plymouth/plymouthd.conf"   # then sudo update-initramfs -u
+      "eos/systemd/plymouth-quit.service.d/retain-splash.conf|/etc/systemd/system/plymouth-quit.service.d/retain-splash.conf"
     )
+    # Plymouth theme, one copy per file: the initramfs takes copies, so a
+    # link into the home directory would be empty there.
+    for theme_file in "$REPO_ROOT"/eos/plymouth/eos/*; do
+      COPIES+=("eos/plymouth/eos/${theme_file##*/}|/usr/share/plymouth/themes/eos/${theme_file##*/}")
+    done
     EXECUTABLES=(
       "/usr/bin/tailscale|Tailscale apt repo (pkgs.tailscale.com), then tailscale up"
     )
@@ -357,7 +365,10 @@ case "$HOST" in
       "dtoverlay=vc4-kms-dsi-ili9881-7inch,rotation=90"
     )
     CMDLINE_FILE=/boot/firmware/cmdline.txt
-    CMDLINE_TOKENS=(quiet loglevel=3 logo.nologo vt.global_cursor_default=0)
+    # splash starts Plymouth; console=serial0 is on the line too, and without
+    # ignore-serial-consoles Plymouth falls back to plain text.
+    CMDLINE_TOKENS=(quiet loglevel=3 logo.nologo vt.global_cursor_default=0
+                    splash plymouth.ignore-serial-consoles)
     USER_CRON=(
       "gitea-pull.sh|*/15 * * * * $HOME/bin/gitea-pull.sh"
       "hc-ping.com|Healthchecks ping, URL in Healthchecks.io"

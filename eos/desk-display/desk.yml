@@ -87,6 +87,10 @@ brightness:
   night_peek: 0.05
   # Boot screen, reached at the end of the intro.
   boot: 0.4
+  # Left on the panel when the client stops; systemd-backlight restores it
+  # at the next boot, so Plymouth's splash shows (also after a power cut,
+  # also at night). eos-panel off leaves 0 instead.
+  splash: 0.15
 
 boot:
   # The boot screen shows only if the client starts within this time of the

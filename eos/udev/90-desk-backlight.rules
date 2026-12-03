@@ -1,8 +1,9 @@
-# Dark from power-on until the desk client fades the panel in.
+# Boot brightness exactly as the desk client left it.
 #
 # systemd-backlight restores the brightness saved at the last clean shutdown,
-# but clamps it to at least 1 (of 31) by default. The client leaves the panel
-# at 0 when it stops, so 0 is what gets saved; this lets it be restored as is.
-# After a power cut the saved value is still the last clean shutdown's 0.
+# but clamps it to at least 1 (of 31) by default. The client leaves the
+# splash level when it stops (Plymouth's splash shows at boot), or 0 when the
+# panel is switched off; this lets 0 be restored as is, so a switched-off
+# panel stays dark. After a power cut the last clean shutdown's value holds.
 # Copied to /etc/udev/rules.d/ (host-setup.sh); applies from the next boot.
 SUBSYSTEM=="backlight", KERNEL=="panel_backlight@1", ENV{ID_BACKLIGHT_CLAMP}="0"

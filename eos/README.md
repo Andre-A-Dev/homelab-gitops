@@ -362,15 +362,53 @@ Still open:
   `node-exporter`, not `ephemeral`: `NodeDown` fires after 5 minutes),
   Talos host dot (`rack-display/hosts.yml`).
 - Backlight during boot: `systemd-backlight` restores the level saved at
-  the last clean shutdown (clamped to at least 1 of 31), so boot brightness
-  was whatever the client last had. Now the client leaves the panel at 0
-  when it stops, and `eos/udev/90-desk-backlight.rules` turns the clamp off
-  (`ID_BACKLIGHT_CLAMP=0`), so Eos boots dark, also after a power cut. To
-  confirm after the next reboot: no "too low; increasing" line from
-  `systemd-backlight` in `journalctl -b`, and the saved file in
-  `/var/lib/systemd/backlight/` holds 0. If the client does not start, the
-  console stays dark too: `echo 20 > /sys/class/backlight/panel_backlight@1/brightness`
-  over SSH (group `video`).
+  the last clean shutdown (clamped to at least 1 of 31 by default). The
+  client leaves `brightness.splash` (15 %) when it stops, or 0 when the
+  panel is switched off (`eos-panel off`), and
+  `eos/udev/90-desk-backlight.rules` turns the clamp off
+  (`ID_BACKLIGHT_CLAMP=0`): Eos boots at 15 % for the splash, or dark when
+  switched off, also after a power cut (then also at night, for the ~12 s
+  until the client goes to night mode; accepted 2026-11-24). Before the
+  splash (2026-11-20 to 24) it booted dark, ~20 s without a sign of life.
+  If the client does not start, the panel shows the retained splash or the
+  empty console: `eos-panel off` over SSH darkens it.
+
+### Boot splash
+
+Plymouth (`eos/plymouth/`, a script theme) shows the start of the desk
+client's boot screen from early boot on: the same three glows, drifting on
+the cycles of `Painter.GLOWS`, and "eos" where the client draws it, plus a
+hairline progress line (Plymouth's estimate from the last boot) and one
+status line. systemd reports every unit it starts to Plymouth;
+`eos.script` maps a few to steps ("Checking storage", "Starting network",
+"Connecting to WLAN", "Starting Tailscale", "Starting display"), so a hang
+shows where it hangs. Esc with a keyboard switches to the full boot log.
+
+At the end of the boot `plymouth quit --retain-splash` (drop-in in
+`eos/systemd/plymouth-quit.service.d/`) leaves the last frame, without
+progress and status, on the panel. The client waits for plymouthd to exit
+(`wait_for_plymouth`, it holds the panel until then), finds the backlight
+already lit and carries on with glows and wordmark instead of rising from
+dark. The glows jump a little at the hand-over: Plymouth counts its own
+time.
+
+Images: `render_assets.py` renders them from the client's theme and fonts
+(`.venv/bin/python3 eos/plymouth/render_assets.py`, then commit). The
+initramfs holds a copy of the theme, so after changing anything under
+`eos/plymouth/`: copy the files (`host-setup.sh` lists them), then
+`sudo update-initramfs -u`. Kernel command line: `splash
+plymouth.ignore-serial-consoles` (with `console=serial0` on the line,
+Plymouth would fall back to text otherwise).
+
+Test without a reboot, client stopped (`eos-panel off`), as root:
+
+```bash
+echo 5 > /sys/class/backlight/panel_backlight@1/brightness
+plymouthd --debug --debug-file=/tmp/plymouth.log && plymouth show-splash
+plymouth update --status=NetworkManager-wait-online.service   # status line
+plymouth quit --retain-splash
+grep -iE "script|error" /tmp/plymouth.log | tail
+```
 - Time zone: `timedatectl` must say `Europe/Berlin`; Raspberry Pi OS does
   not set it on its own (on Eos it does, set in the Imager; 2026-11-20). Night mode and every calendar time (`to_local`)
   follow the system zone.
