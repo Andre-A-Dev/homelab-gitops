@@ -116,7 +116,8 @@ focus:
   # 5 min steps up to 2 h, starting at the duration last started (kept in
   # ~/.local/state/desk-display/focus_last), the first time at this one.
   # While it runs, the focus screen stands in for STANDBY. By day its end
-  # pulses the backlight and holds "Focus done" until a tap; at night and
+  # pulses the backlight and the focus screen (without glow) holds "Focus
+  # done", then the minutes since, until a tap; at night and
   # while DARK it ends without light. A running timer is kept in
   # ~/.local/state/desk-display/focus_running and picked up again after a
   # client restart (a deploy), once the clock is synced.

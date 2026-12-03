@@ -17,7 +17,8 @@ Screens:
     DARK        moon in the ACTIVE footer: black, backlight 0, until the
                 next tap, which wakes as from STANDBY or NIGHT
     FOCUS       STANDBY while a focus timer runs: the minutes left, large,
-                over the drifting glow, at its own brightness
+                over the drifting glow, at its own brightness; after the
+                end by day, until a tap, the minutes since, without glow
 
 A critical alert shows as a banner on STANDBY, FOCUS and ACTIVE, never at
 night.
@@ -1932,7 +1933,8 @@ class Painter:
                         t.accent, ("close",), colour=t.bg, border=False)
 
     def focus_done(self, total: float, finished: datetime, wall: datetime) -> None:
-        """A focus timer ended by day: held until the next tap (App.tap).
+        """A focus timer ended by day in ACTIVE: held until the next tap
+        (App.tap); at rest FOCUS shows it (focus_finished).
         From a minute on the title says how long ago: Eos has no speaker,
         an end nobody saw shows how far past it is."""
         t = self.t
@@ -1971,6 +1973,27 @@ class Painter:
             minutes = math.ceil((soon[0] - f.wall).total_seconds() / 60)
             self.text("date", f"In {minutes} min  ·  {soon[2].get('title') or 'Event'}",
                       t.warning, (mid, bar.bottom + 40), "midtop", max_width=self.width - 256)
+        self.text("date", f"{f.wall:%H:%M}", t.muted, (64, self.height - 72))
+
+    def focus_finished(self, f: Frame, total: float, finished: datetime) -> None:
+        """FOCUS after a timer ended by day, until a tap: the focus screen's
+        layout without the glow (a plain ground at one frame a second, as
+        it may stand for hours). In the first minute a check, then the
+        minutes since the end, "+7": Eos has no speaker, an end nobody saw
+        shows from across the room how far past it is. The bar stays full."""
+        t, mid = self.t, self.width // 2
+        over = max(0, int((f.wall - finished).total_seconds() // 60))
+        if over:
+            big = self.text("clock_peek", f"+{over}", t.text,
+                            (mid, self.height // 2 - 70), "center")
+            note = f"min over  ·  ended {finished:%H:%M}  ·  {duration_label(total)}"
+        else:
+            check = self.icon("check", 160, t.accent)
+            big = self.s.blit(check, check.get_rect(center=(mid, self.height // 2 - 70)))
+            note = f"Focus done  ·  {duration_label(total)}  ·  ended {finished:%H:%M}"
+        line = self.text("date", note, t.muted, (mid, big.bottom - 4), "midtop")
+        bar = pygame.Rect(mid - 240, line.bottom + 28, 480, 4)
+        pygame.draw.rect(self.s, t.accent, bar, border_radius=2)
         self.text("date", f"{f.wall:%H:%M}", t.muted, (64, self.height - 72))
 
     GLOW_RADIUS = 72
@@ -2821,8 +2844,9 @@ class App:
             if self.mode == ACTIVE and now - self.last_input < self.active_timeout:
                 return ACTIVE
             return NIGHT
-        # At rest by day: STANDBY, or FOCUS while a focus timer runs.
-        rest = FOCUS if self.focus else STANDBY
+        # At rest by day: STANDBY, or FOCUS while a focus timer runs or its
+        # end waits for a tap.
+        rest = FOCUS if self.focus or self.focus_done else STANDBY
         if self.mode in (NIGHT, NIGHT_PEEK, STANDBY, FOCUS):
             return rest                   # also the morning
         if self.mode == ACTIVE and now - self.last_input >= self.active_timeout:
@@ -2833,8 +2857,8 @@ class App:
 
     def tap(self, now: float, pos: tuple[int, int] | None = None) -> None:
         if self.focus_done:
-            # Closes the "Focus done" panel; on STANDBY it wakes as well,
-            # in ACTIVE it does nothing else (no button under the panel).
+            # Ends "Focus done": on FOCUS it wakes as well, in ACTIVE (the
+            # panel) it does nothing else (no button under the panel).
             self.focus_done = None
             if self.mode == ACTIVE:
                 return
@@ -2984,11 +3008,11 @@ class App:
             LOG.info("focus timer: %s done%s", duration_label(end - start),
                      ", quietly (night or dark)" if quiet else "")
             if not quiet:
+                # FOCUS stays and shows the end (Painter.focus_finished); in
+                # ACTIVE a panel shows over the page.
                 self.focus_done = (now, end - start, wall)
                 if self.overlay and self.overlay != "busy":
-                    self.open_overlay(None, now)   # the panel shows over the page
-            if self.mode == FOCUS:
-                self.transition(STANDBY, now)      # the pulses start from there
+                    self.open_overlay(None, now)
         if quiet:
             self.focus_done = None        # the night began before anyone tapped
 
@@ -3007,7 +3031,7 @@ class App:
         return None
 
     def focus_pulsing(self, now: float) -> bool:
-        return (self.focus_done is not None and self.mode in (STANDBY, ACTIVE)
+        return (self.focus_done is not None and self.mode in (FOCUS, ACTIVE)
                 and now - self.focus_done[0] < FOCUS_PULSES * FOCUS_PULSE_S)
 
     def change_settings(self, values: dict, now: float) -> None:
@@ -3290,6 +3314,11 @@ class App:
             self.boot_frame(now, state, frame)
         elif self.mode == NIGHT_PEEK:
             p.peek(state, frame)
+        elif self.mode == FOCUS and self.focus_done:
+            p.focus_finished(frame, self.focus_done[1], self.focus_done[2])
+            critical = None if frame.stale else state.first_critical()
+            if critical:
+                p.banner(critical)
         elif self.mode == FOCUS:
             soon = state.first_timed(frame.wall, frame.wall + timedelta(seconds=self.focus_lead),
                                      self.focus_calendars)
@@ -3770,8 +3799,9 @@ def snapshot(app: App, out_dir: Path) -> int:
     # Focus timer: 25 min with 16.5 left on the focus screen (with and
     # without a critical alert, and with the mock's "Design review" at 13:00
     # coming up) and on the home page, the dialog without and with a running
-    # timer, running into that event or into the night, and "Focus done"
-    # after the pulses and 7 min later. focus.calendars as in desk.yml.
+    # timer, running into that event or into the night, and the end on the
+    # focus screen after the pulses and 7 min later (in ACTIVE: the panel).
+    # focus.calendars as in desk.yml.
     running = (now - 510.0, now + 990.0)
     noon = datetime(2026, 11, 16, 12, 40)
     for name, mode, overlay, focus, done, wall, pick in (
@@ -3784,9 +3814,10 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("focus-choose-event", ACTIVE, "focus", None, None, noon, 1500.0),
             ("focus-choose-night", ACTIVE, "focus", None, None, day, 5400.0),
             ("focus-running", ACTIVE, "focus", running, None, day, 1500.0),
-            ("standby-focus-done", STANDBY, None, None, (now - 60.0, 1500.0, day),
-             day, 1500.0),
-            ("standby-focus-done-late", STANDBY, None, None,
+            ("focus-done", FOCUS, None, None, (now - 60.0, 1500.0, day), day, 1500.0),
+            ("focus-done-late", FOCUS, None, None,
+             (now - 420.0, 1500.0, day - timedelta(minutes=7)), day, 1500.0),
+            ("active-focus-done-late", ACTIVE, None, None,
              (now - 420.0, 1500.0, day - timedelta(minutes=7)), day, 1500.0)):
         app.mode, app.page, app.level = mode, 0, None
         app.overlay, app.focus, app.focus_done = overlay, focus, done

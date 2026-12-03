@@ -71,7 +71,7 @@ Screens:
 | `NIGHT`      | `night.start` to `night.end`        | 0          |
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
 | `DARK`       | moon in the `ACTIVE` footer, until the next tap | 0 |
-| `FOCUS`      | instead of `STANDBY` while a focus timer runs | 30 %   |
+| `FOCUS`      | instead of `STANDBY` while a focus timer runs, and after its end by day until a tap | 30 %   |
 | `BOOT`       | client start within `boot.within` of a system boot, not at night | 0 → 40 % |
 
 `BOOT` in four steps: three soft glows (`theme.boot_glow_1..3`, deep teal
@@ -694,19 +694,25 @@ page of `ACTIVE` a teal bar under the clock shrinks with the time left
 and the date line ends in "· 17 min" (without "Focus": the longest date
 ran into the climate column with it).
 
-The end, by day: `FOCUS` gives way to `STANDBY`, and the backlight pulses
-three times (1.2 s each; on `STANDBY` up to the active level, in `ACTIVE`
-down to the standby level),
-then "Focus done" with the duration and end time holds over the page until
-the next tap or swipe. That tap does nothing else in `ACTIVE`; on
-`STANDBY` it wakes as usual. Eos has no speaker, so a timer nobody looks at
-goes unnoticed: meant for focus at the desk, not as a kitchen timer. At
-night (also in an `ACTIVE` opened from the peek, which offers no timer) and
-in `DARK` it ends without light; at night start `FOCUS` gives way to
-`NIGHT` like `STANDBY` (the timer counts on), and the night also clears a
-"Focus done" left standing. From one minute after the end its title
-says how long ago ("Focus done · 7 min ago"): without a speaker an end
-nobody saw at least shows how far past it is.
+The end, by day: the backlight pulses three times (1.2 s each; on `FOCUS`
+up to the active level, in `ACTIVE` down to the standby level), then the
+end holds until the next tap. On `FOCUS` the focus screen stays and shows
+it in its own layout, without the glow (a plain ground at one frame a
+second: it may stand for hours, the glow would cost ~10 % of a core all
+that time): in the first minute a check and "Focus done · 25 min · ended
+14:10", then the minutes since the end in the light face, "+7", with
+"min over · ended 14:10 · 25 min", and the bar full. Without a speaker an
+end nobody saw at least shows from across the room how far past it is.
+The tap opens `ACTIVE` as usual, and `ACTIVE` timing out returns to
+`STANDBY`. In `ACTIVE` (in use when the timer ends) "Focus done" shows as
+a panel over the page instead, from one minute on with how long ago
+("Focus done · 7 min ago"), until the next tap or swipe, which does
+nothing else; `ACTIVE` timing out first leads to the focus screen's end.
+Eos has no speaker, so a timer nobody looks at goes unnoticed: meant for
+focus at the desk, not as a kitchen timer. At night (also in an `ACTIVE`
+opened from the peek, which offers no timer) and in `DARK` it ends
+without light; at night start `FOCUS` gives way to `NIGHT` like `STANDBY`
+(the timer counts on), and the night also clears an end left standing.
 
 The timer counts on the monotonic clock. A running one is kept as start
 and end in Unix seconds in `~/.local/state/desk-display/focus_running`
