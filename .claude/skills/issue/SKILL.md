@@ -69,17 +69,26 @@ before starting: In progress comes first.
    board review, step 3): flag what is already done or overtaken. For an
    In progress card, also what is left: the last `Refs #<n>` commit and
    the last comment.
-3. Show two tables, In progress above Next, each ordered as in the board
-   review, step 3: number, title, priority, milestone, due date, rough
-   size, user step yes or no, result of the check (for In progress: what
-   is left).
-4. Ask the user per card: start (In progress: resume), back to Next
-   (column 2) or Backlog (column 1), or leave where it is. A card step 2
-   shows as done gets `/issue done #<n>` proposed instead; only `done`
-   closes. Propose the card moves as one list; each move goes through
-   `ask`.
-5. Exactly one issue gets started or resumed. Several picked: ask which
-   comes first, the others stay where they are. Continue with mode `#<n>`
+3. Always show two tables as text first, In progress above Next, each
+   ordered as in the board review, step 3: number, title, priority,
+   milestone, due date, rough size, user step yes or no, result of the
+   check (for In progress: what is left). The dialog in step 5 never
+   replaces them.
+4. Below the tables, propose the card moves the check suggests as one
+   list, each with its reason: a card step 2 shows as done gets
+   `/issue done #<n>` (only `done` closes); an overtaken or stale card
+   goes to Backlog (column 1), an In progress card that waits goes back
+   to Next (column 2). No question per card: each move goes through
+   `ask`, where the user can reject it.
+5. Ask which issue to start with exactly one `AskUserQuestion` call
+   holding one single-select question, never as a plain-text question.
+   Options: up to 4 cards, In progress before Next in table order, the
+   recommended one first with "(Recommended)"; label `#<n> Resume` or
+   `#<n> Start`, description the title plus one line from the check, so
+   the question stands on its own. Cards shown as done are no option;
+   further cards are reached via "Other", which also takes extra moves.
+6. Exactly one issue gets started or resumed; the others stay where they
+   are unless a move from step 4 was confirmed. Continue with mode `#<n>`
    from step 1 for it; its full state check replaces the cheap one. A
    resumed card is already in In progress: skip the move in its step 5.
 
@@ -201,6 +210,7 @@ VERALTETE NOTIZEN
 ```
 
 For the board review, replace STAND with the sections of step 2 and end
-with the candidates. For `next`, STAND is the table of step 3 with the
-user's decisions; the started issue then follows the `#<n>` report. End
+with the candidates. For `next`, STAND is the tables of step 3, then the
+moves of step 4 and the picked issue; the started issue then follows the
+`#<n>` report. End
 with the commit proposal when the repo changed.
