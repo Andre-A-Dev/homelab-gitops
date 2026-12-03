@@ -202,6 +202,14 @@ while IFS=$'\t' read -r stack compose recreate build note unmapped reload; do
             log error event=config_error stack="$stack"
             FAILED+=("$stack")
             ;;
+        missing-source)
+            # Never `up -d` here: Docker would create the missing source as an
+            # empty root-owned directory. The plan's stderr names the paths.
+            # A re-run of the job is a noop (checkout already at the SHA).
+            log error event=missing_bind_source stack="$stack" \
+                msg="create the bind source(s) on the host, then apply the stack by hand"
+            FAILED+=("$stack")
+            ;;
         no-service-affected)
             log info event=nothing_to_restart stack="$stack"
             ;;

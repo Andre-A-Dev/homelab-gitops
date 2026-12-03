@@ -43,6 +43,7 @@ The `deploy` job in `validate.yml` signs the commit SHA with an HMAC and calls t
 | A file a service bind-mounts (`alerts.yml`, Caddyfile, Alertmanager template, ...) | `--force-recreate` of exactly the services mounting it. A reload would keep the old inode. |
 | A file in a service's build context (`Dockerfile`, app code) | `docker compose build` + recreate |
 | A file no running service mounts or builds from | Nothing; reported as `manual=<stack>:unmapped` |
+| Any of the above, while a bind source of a service about to be (re)created is missing on the host | Nothing for that stack; reported as `failed`. Docker would create the missing source as an empty root-owned directory: a host-local config file becomes a directory, a data path on an unmounted disk lands on the root filesystem. |
 | `gitea`, `gitea-runner` | Nothing; reported as `manual`. Recreating either kills the running deploy job. |
 | `mnemosyne/systemd/` | Nothing; reported as `manual=systemd` |
 | A stack directory without `docker-compose.yml` (removed stack) | Nothing; reported as `manual` |
@@ -260,6 +261,7 @@ docker logs gitea-act-runner --tail 50
 | `event=ff_failed` | Checkout on Mnemosyne diverged from `main` (edited on the host) | Inspect `git status` there; never edit versioned files on a server |
 | `event=sha_not_on_main` | Deploy called for a commit not on `main` | Re-run from a push to `main` |
 | `event=config_error` | `docker compose config` failed, e.g. a `${VAR:?}` missing in `.env` | Fix `.env` on the host, re-run the job |
+| `event=missing_bind_source` | A bind source of the stack does not exist on the host; the line before it names `service:path` | Create the file or directory (owner and mode as the service expects), then `docker compose up -d` in `~/stacks/<stack>` (`--force-recreate <service>` for a changed mount). Re-running the job is a noop: the checkout is already at the SHA. |
 | `event=verify_failed` | A touched container is restarting, exited or unhealthy | `docker compose logs` in that stack |
 | `manual=<stack>:unmapped` | Changed file reaches no container | Expected for files used outside containers; otherwise check the mount |
 | `unregistered runner` restart loop | `.runner` missing or corrupt | Delete `.runner`, generate a new token |

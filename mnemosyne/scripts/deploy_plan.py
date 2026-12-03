@@ -67,6 +67,24 @@ def inside(path, root):
     return path == root or path.startswith(root + os.sep)
 
 
+def missing(path):
+    """True if a bind source does not exist on this host.
+
+    Docker creates a missing source as an empty root-owned directory and
+    starts the container anyway: a host-local config file that never reached
+    the host, or a data path on a disk that is not mounted, silently becomes
+    a directory. PermissionError counts as present: the handler runs as the
+    login user, dockerd as root resolves the path regardless.
+    """
+    try:
+        os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except PermissionError:
+        return False
+    return False
+
+
 def emit(stack, compose_changed, recreate, build, note, unmapped=(), reload=()):
     print("\t".join([
         stack,
@@ -146,6 +164,26 @@ def plan_stack(stack, files):
     # A recreate (another changed mount, a rebuild) reads every file anew.
     reload -= recreate
     unmapped = [changed[f] for f in changed if f not in mapped]
+
+    # Checked only for the services `up -d` is about to (re)create: all
+    # startable ones when the compose file changed, else the recreate set.
+    services = config.get("services") or {}
+    started = (
+        {n for n, s in services.items() if not s.get("profiles")}
+        if compose_changed else recreate
+    )
+    absent = sorted(
+        f"{name}:{volume['source']}"
+        for name in started
+        for volume in services[name].get("volumes") or []
+        if volume.get("type") == "bind" and missing(volume["source"])
+    )
+    if absent:
+        print(f"{stack}: missing bind source(s), not deployed: {' '.join(absent)}",
+              file=sys.stderr)
+        emit(stack, compose_changed, recreate, build, "missing-source", unmapped, reload)
+        return False
+
     if compose_changed or recreate or build or reload:
         emit(stack, compose_changed, recreate, build, "deploy", unmapped, reload)
     else:
