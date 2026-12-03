@@ -36,12 +36,14 @@ LINKS=()            # repo path|target            (--apply creates missing ones)
 COPIES=()           # repo path|target            (compared byte for byte)
 EXECUTABLES=()      # path|how to install         (not from the default apt repos)
 PY_MODULES=()       # module|pip package
-UNITS=()            # unit|enabled or disabled
+UNITS=()            # unit|enabled, disabled or masked
 USER_UNITS=()       # unit|enabled or disabled   (systemctl --user)
 FILES=()            # path|hint                   (existence only, never read)
 GROUPS_NEEDED=()    # group of the login user
 BOOT_CONFIG=""
 BOOT_LINES=()       # exact line in $BOOT_CONFIG
+CMDLINE_FILE=""
+CMDLINE_TOKENS=()   # word on the kernel command line in $CMDLINE_FILE
 USER_CRON=()        # fixed string|crontab line to add
 ROOT_CRON=()        # fixed string|crontab line to add
 
@@ -323,6 +325,7 @@ case "$HOST" in
       "tailscaled.service|enabled"
       "webhook.service|enabled"
       "prometheus-node-exporter.service|enabled"
+      "getty@tty1.service|masked"      # no login text on the panel; Ctrl+Alt+F2 still gets one
     )
     USER_UNITS=(
       "desk-display.service|enabled"   # after the link above: systemctl --user daemon-reload
@@ -334,6 +337,7 @@ case "$HOST" in
       "$HOME/.config/desk-display.env|DESK_CALENDAR_* for the client, mode 600, eos/README.md"
       "/usr/local/share/ca-certificates/caddy-mnemosyne.crt|Caddy root CA, then sudo update-ca-certificates, eos/README.md"
       "/usr/lib/NetworkManager/system-connections/eos-wlan.nmconnection|WLAN profile as a read-only copy, eos/README.md"
+      "/etc/cloud/cloud-init.disabled|sudo touch /etc/cloud/cloud-init.disabled (only the Imager's first boot needs it; ~2.4 s before the desk client)"
       "/etc/msmtprc|credentials, wiki/Update-Notifications.md"
       "/etc/ssh/sshd_config.d/10-no-password.conf|RUNBOOK \"Disable SSH Password Login\""
       "/etc/system-update.conf|TEXTFILE_DIR=/var/lib/prometheus/node-exporter, as on Daidalos"
@@ -343,6 +347,17 @@ case "$HOST" in
       "/var/lib/prometheus/node-exporter|created by prometheus-node-exporter"
     )
     GROUPS_NEEDED=(video render input)  # manual client runs: backlight, DRM, touch
+    BOOT_CONFIG=/boot/firmware/config.txt
+    BOOT_LINES=(
+      # Touch Display 2 loaded explicitly instead of display_auto_detect=1,
+      # with the panel marked as turned: console and Plymouth come out
+      # landscape. Scanout stays portrait (vc4 cannot turn by 90), so the
+      # desk client still turns its frame itself (eos/README.md).
+      "display_auto_detect=0"
+      "dtoverlay=vc4-kms-dsi-ili9881-7inch,rotation=90"
+    )
+    CMDLINE_FILE=/boot/firmware/cmdline.txt
+    CMDLINE_TOKENS=(quiet loglevel=3 logo.nologo vt.global_cursor_default=0)
     USER_CRON=(
       "gitea-pull.sh|*/15 * * * * $HOME/bin/gitea-pull.sh"
       "hc-ping.com|Healthchecks ping, URL in Healthchecks.io"
@@ -499,6 +514,8 @@ check_units() {
       say OK "unit $unit $state"
     elif [ "$want" = enabled ]; then
       say WRONG "unit $unit $state, expected enabled" "sudo systemctl enable --now $unit"
+    elif [ "$want" = masked ]; then
+      say WRONG "unit $unit $state, expected masked" "sudo systemctl mask --now $unit"
     else
       say WRONG "unit $unit $state, expected disabled" "sudo systemctl disable --now $unit"
     fi
@@ -569,6 +586,24 @@ check_boot() {
   done
 }
 
+# The kernel command line is one line of words; each token must be one of them.
+check_cmdline() {
+  local token words
+  [ -n "$CMDLINE_FILE" ] || return 0
+  if [ ! -r "$CMDLINE_FILE" ]; then
+    say MISSING "cmdline $CMDLINE_FILE"
+    return 0
+  fi
+  words=" $(tr -s '[:space:]' ' ' < "$CMDLINE_FILE") "
+  for token in "${CMDLINE_TOKENS[@]}"; do
+    if [[ "$words" == *" $token "* ]]; then
+      say OK "cmdline $token"
+    else
+      say MISSING "cmdline $token" "append to the single line in $CMDLINE_FILE, then reboot"
+    fi
+  done
+}
+
 # check_cron <label> <crontab text> <entry>...
 check_cron() {
   local label="$1" tab="$2" entry
@@ -614,6 +649,7 @@ check_units
 check_files
 check_groups
 check_boot
+check_cmdline
 check_crontabs
 
 echo

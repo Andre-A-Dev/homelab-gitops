@@ -114,8 +114,9 @@ handler, silent when up to date. The handler's own lines go to
 Lists per host what a server needs from this repo and checks it: apt
 packages, links into the checkout, configs copied out of the repo, binaries
 built from source, pip modules, systemd units (enabled or deliberately
-disabled), host-local files that never enter the repo (existence only, never
-read), group membership, boot config lines and cron jobs. Use it on an empty
+disabled or masked), host-local files that never enter the repo (existence
+only, never read), group membership, boot config lines, kernel command line
+words and cron jobs. Use it on an empty
 host after `git clone`, and as a drift check on a running one.
 
 ```bash
