@@ -47,7 +47,14 @@ The handler writes `event=` lines per stack and one summary line per run:
   Actions run in Gitea; don't guess.
 - `result=noop`: a later run already deployed it; check that run instead.
 - `failed=`: report the `event=` lines of that stack (`config_error`,
-  `deploy_failed`, `unexpected_exit`) verbatim.
+  `deploy_failed`, `unexpected_exit`) verbatim. A host unit in `failed=`
+  (`rack-display-client.service`):
+  - `event=restart_failed unit=...`: `systemctl restart` was refused or
+    failed. "Interactive authentication required" means the polkit rule is
+    missing on Mnemosyne (`mnemosyne/README.md`, `polkit/`).
+  - `event=verify_failed unit=...`: the unit was restarted but is not
+    `active` or has a new main PID after the wait, i.e. it crashed. Check
+    `journalctl -u <unit>` since the deploy.
 - `manual=` entries and what they mean:
   - `gitea`, `gitea-runner`: never applied by the handler (recreating kills
     the running job). Manual `docker compose up -d` in `~/stacks/<n>`.
@@ -58,6 +65,10 @@ The handler writes `event=` lines per stack and one summary line per run:
   - `<stack>:inactive-leftovers`: containers of a profile-deactivated service
     still exist. Manual `docker compose rm -sf` in `~/stacks/<n>`.
   - `<stack>` with `reason=manual|no-compose`: name the stack and why.
+  - `<unit>` (e.g. `rack-display-client.service`), together with
+    `systemd`: files of a host unit (`HOST_UNITS` in `deploy_plan.py`)
+    changed in the same push as its unit file, so the handler did not
+    restart it. Manual `daemon-reload` + `restart` of that unit.
 
 Not deployed by anything, independent of the log: changed systemd units
 (`daemon-reload` + restart or `enable --now` on the host), `mnemosyne/docker/
@@ -65,7 +76,7 @@ daemon.json`, `.env`. A key added to `.env.example` needs a value in the
 host's `.env` before the service can use it: check the service logs for a
 missing-variable error.
 
-## 3. Containers of applied stacks
+## 3. Containers and host units of applied stacks
 
 ```
 ssh mnemosyne-ro 'sudo -n docker ps -a --filter label=com.docker.compose.project=<stack> --format "{{.Names}}\t{{.Status}}\t{{.Label \"com.docker.compose.service\"}}"'
@@ -80,6 +91,18 @@ ssh mnemosyne-ro 'sudo -n docker ps -a --filter label=com.docker.compose.project
   `ssh mnemosyne-ro 'sudo -n docker logs --since <deploy time> <container> 2>&1 | grep -iE "error|fatal|panic|fail" | tail -20'`.
   No match is fine; quote matches verbatim. Never dump full logs into the
   report (they can contain tokens).
+
+A host unit in `applied=` (`HOST_UNITS`, today only
+`rack-display-client.service`) was restarted after the checkout and
+verified by the handler. Confirm it is still up and was not restarted since:
+
+```
+ssh mnemosyne-ro 'systemctl show -p ActiveState,MainPID,ActiveEnterTimestamp,NRestarts <unit>'
+```
+
+`ActiveEnterTimestamp` must match the deploy time, `NRestarts=0`. Errors
+since then: `journalctl -u <unit> --since <deploy time>`. For the rack
+client, the panel's system page shows the running commit.
 
 ## 4. Other hosts
 
