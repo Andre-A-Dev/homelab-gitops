@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import gc
 import json
 import logging
 import math
@@ -854,6 +855,21 @@ def shift_offset(minute: int, px: int) -> tuple[int, int]:
     return round(px * math.cos(angle)), round(px * math.sin(angle))
 
 
+# DESK_DISPLAY_LOG=DEBUG: an animation frame later than this after the
+# previous one is logged with what may have held it up.
+SLOW_GAP_S = 0.030
+GC_TIME = [0.0, 0.0]                    # seconds collected since the last frame, start
+
+
+def gc_timer(phase: str, info: dict) -> None:
+    """gc.callbacks hook: sums the time Python's cyclic collector stops the
+    world (in any thread) between two frames."""
+    if phase == "start":
+        GC_TIME[1] = time.perf_counter()
+    else:
+        GC_TIME[0] += time.perf_counter() - GC_TIME[1]
+
+
 def frame_stats(stats: list | None, now: float, moving: bool) -> list | None:
     """DESK_DISPLAY_LOG=DEBUG: frames, rate and longest gap of each animation,
     i.e. what the panel really gets."""
@@ -1244,6 +1260,10 @@ class App:
         drawn = None                      # (mode, page, minute) of the last frame
         next_frame = 0.0
         stats = None
+        work = (0.0, 0.0)                 # render and present of the last frame
+        debug = LOG.isEnabledFor(logging.DEBUG)
+        if debug:
+            gc.callbacks.append(gc_timer)
         try:
             while self.running:
                 now = time.monotonic()
@@ -1257,10 +1277,20 @@ class App:
                 # it. Input, a new minute (the flip starts on time) and a mode
                 # change draw at once.
                 if moving or touched or key != drawn or now >= next_frame:
+                    if debug and moving and stats and now - stats[3] > SLOW_GAP_S:
+                        LOG.debug("slow frame: %.0f ms after the previous one (its "
+                                  "render %.0f ms, present %.0f ms), gc %.0f ms, "
+                                  "data fetched %.1f s ago", (now - stats[3]) * 1000,
+                                  work[0] * 1000, work[1] * 1000, GC_TIME[0] * 1000,
+                                  now - self.source.state.fetched_at)
+                    GC_TIME[0] = 0.0
+                    started = time.perf_counter()
                     self.render(now, wall)
+                    rendered = time.perf_counter()
                     self.present()
+                    work = (rendered - started, time.perf_counter() - rendered)
                     drawn, next_frame = key, now + IDLE_FRAME_S
-                if LOG.isEnabledFor(logging.DEBUG):
+                if debug:
                     stats = frame_stats(stats, now, moving)
                 # Input is polled at IDLE_POLL_HZ even at rest.
                 self.clock.tick(self.fps if self.animating(now) else IDLE_POLL_HZ)

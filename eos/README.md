@@ -76,7 +76,14 @@ on the CPU (`pygame.transform.rotate` 12 ms, full-frame copies and fills
 client now draws into a surface that the GPU turns, scales and shifts
 (`pygame._sdl2.video` renderer, vsync), and the page buffer is used only
 mid-slide. `DESK_DISPLAY_LOG=DEBUG` logs frames, rate and longest gap of
-every animation.
+every animation, and every animation frame more than 30 ms late with the
+previous frame's render and present time, the garbage collector's time in
+between and the age of the data (a fresh fetch points at the collector
+thread holding the GIL). Measured on Eos afterwards: an even 30 fps (gap
+34 ms) at `animation_fps: 30`; at 60 mostly 56–61 fps with the odd late
+frame (gap ~20 ms), hence 60. A rare ~50 ms stall occurs at either rate;
+not the idle loop's 50 ms poll (ruled out on a workstation), cause under
+measurement. Idle CPU fell from 34 % to ~6 % of a core.
 
 Image retention: the panel is an LCD (it has a backlight), so no OLED
 burn-in, but a static high-contrast layout ~16 h a day can leave a faint
