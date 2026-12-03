@@ -97,6 +97,25 @@ DESK_DISPLAY_NOW=2026-11-16T21:47 \
 .venv/bin/python3 eos/desk-display/desk_client.py
 ```
 
+Window size (`DESK_DISPLAY_PREVIEW`, independent of mock or live data):
+
+| Mode  | Window                                                        |
+|-------|---------------------------------------------------------------|
+| `dev` | default: the panel's 1280x720 pixels 1:1                       |
+| `real`| the panel's physical size (154.56 x 86.94 mm), to judge text and touch targets as on the desk |
+
+`real` draws at 1280x720 as always and scales the finished frame; clicks are
+mapped back to panel pixels. It needs this workstation's pixels per mm,
+desktop scaling included, which only a ruler gets right. Calibrate once:
+
+1. `DESK_DISPLAY_PREVIEW=real DESK_DISPLAY_BACKEND=window .venv/bin/python3 eos/desk-display/desk_client.py`
+   (without a value it assumes 96 dpi, 3.78 px/mm, and says so in the log).
+2. Measure the window's content width with a ruler (inside the frame), in mm.
+3. `set -Ux DESK_DISPLAY_PX_PER_MM (math "3.78 * 154.56 / <measured mm>")`.
+   A fish universal variable lives in this host's `fish_variables`, not in
+   the repo, so each workstation keeps its own value.
+4. Start again and check: the content is now 154.56 mm wide.
+
 `DESK_DISPLAY_NOW` starts the clock at the mock's moment so its calendar
 dates stay current; the clock keeps ticking. Also handy for night mode
 (`2026-11-16T22:59`). Leave it out to run on real time.

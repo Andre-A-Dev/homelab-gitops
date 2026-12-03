@@ -4,6 +4,9 @@
 display:
   width: 1280
   height: 720
+  # Physical active area, landscape (product data, 2026-11-16). Used only by
+  # the workstation's real-size preview (DESK_DISPLAY_PREVIEW=real).
+  active_area_mm: [154.56, 86.94]
   # "kmsdrm" on Eos, "window" on a workstation (or DESK_DISPLAY_BACKEND=window).
   backend: kmsdrm
   # Nothing animates, so a low rate only costs touch latency.

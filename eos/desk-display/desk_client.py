@@ -811,8 +811,31 @@ class App:
         size = (int(config.get("display.width", 1280)),
                 int(config.get("display.height", 720)))
         flags = pygame.FULLSCREEN if backend == "kmsdrm" else 0
-        self.surface = pygame.display.set_mode(size, flags)
-        pygame.display.set_caption("desk-display")
+        # Workstation preview. dev: the panel's pixels 1:1. real: the panel's
+        # physical size, so text and touch targets can be judged as on the
+        # desk. Everything is drawn at panel resolution either way; real only
+        # scales the finished frame into a smaller or larger window.
+        preview = os.environ.get("DESK_DISPLAY_PREVIEW", "dev")
+        window_size = size
+        caption = "desk-display"
+        if backend == "window" and preview == "real":
+            mm = config.get("display.active_area_mm") or [154.56, 86.94]
+            # Pixels per mm of this workstation's screen, desktop scaling
+            # included: calibrated with a ruler, see README. 3.78 = 96 dpi.
+            px_per_mm = float(os.environ.get("DESK_DISPLAY_PX_PER_MM", "3.78"))
+            window_size = (round(mm[0] * px_per_mm), round(mm[1] * px_per_mm))
+            caption = (f"desk-display, real size {mm[0]:g} x {mm[1]:g} mm "
+                       f"at {px_per_mm:g} px/mm")
+            if "DESK_DISPLAY_PX_PER_MM" not in os.environ:
+                LOG.warning("DESK_DISPLAY_PX_PER_MM unset, assuming 96 dpi: "
+                            "calibrate with a ruler (README)")
+        elif preview not in ("dev", "real"):
+            raise ValueError(f"DESK_DISPLAY_PREVIEW must be dev or real: {preview!r}")
+        self.window = pygame.display.set_mode(window_size, flags)
+        # Drawing target. Same object as the window unless real size scales.
+        self.surface = (self.window if window_size == size
+                        else pygame.Surface(size).convert())
+        pygame.display.set_caption(caption)
         pygame.mouse.set_visible(backend == "window")
         self.painter = Painter(self.surface, Theme(config),
                                parse_duration(config.get("animation.flip"), 0.6))
@@ -979,9 +1002,13 @@ class App:
                     self.transition(self.forced, now)
 
     def _event_pos(self, event) -> tuple[int, int]:
-        """FINGER events carry normalised coordinates, mouse events pixels."""
+        """FINGER events carry normalised coordinates, mouse events window
+        pixels, which real-size preview maps back to panel pixels."""
         if hasattr(event, "pos"):
-            return event.pos
+            x, y = event.pos
+            sx = self.surface.get_width() / self.window.get_width()
+            sy = self.surface.get_height() / self.window.get_height()
+            return int(x * sx), int(y * sy)
         return (int(getattr(event, "x", 0.5) * self.surface.get_width()),
                 int(getattr(event, "y", 0.5) * self.surface.get_height()))
 
@@ -1077,6 +1104,9 @@ class App:
                 self.source.poll(now)
                 self.transition(self.resolve(now, wall), now)
                 self.render(now, wall)
+                if self.window is not self.surface:
+                    pygame.transform.smoothscale(self.surface, self.window.get_size(),
+                                                 self.window)
                 pygame.display.flip()
                 # The flip needs a higher rate for its fraction of a second.
                 self.clock.tick(30 if self.animating(now) else self.fps)
