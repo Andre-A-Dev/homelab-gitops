@@ -91,7 +91,7 @@ Code changes (`app/`, `Dockerfile`, `requirements.txt`) need a manual
 3. Add the block from `snippets/Caddyfile.snippet`. Check the directive name
    against `docker exec caddy caddy version` (`basic_auth` from 2.8 on).
 4. Recreate Caddy with `docker compose up -d --force-recreate caddy`, not
-   `restart` (bind-mount inode swap).
+   `restart`: step 1 changed its environment, which `restart` does not apply.
 5. Pi-hole: local DNS record `galatea.home` → Mnemosyne.
 
 Confirm the token layer holds — a request that bypasses Caddy must fail:

@@ -148,7 +148,37 @@ services:
 cd ~/stacks/caddy && docker compose up -d --force-recreate caddy
 ```
 
-> **Do not use `caddy reload` or `docker compose restart`.** Editors save atomically (write new file + rename), which swaps the inode and breaks change detection. Only a recreate (`up -d --force-recreate`) reliably picks up the new file.
+> **Recreate, don't `caddy reload`.** Git and editors save atomically (write new file + rename), which swaps the inode; the running container keeps the old one, so a reload re-reads the old file. Details and the test: [Why a recreate](#why-a-recreate).
+
+### Why a recreate
+
+Verified on Mnemosyne on 2026-11-16:
+
+- Caddy runs without `--watch` (`pgrep -a caddy` → `caddy run --config /etc/caddy/Caddyfile --adapter caddyfile`). It reads the Caddyfile on start and on `caddy reload`, never on its own.
+- The Caddyfile is a single-file bind mount. After an atomic replace on the host, a test container with the same kind of mount saw:
+
+| Action | Container sees |
+|---|---|
+| none (running container, what `caddy reload` reads) | old file |
+| `docker restart` | new file |
+| recreate | new file |
+
+`restart` would pick up a Caddyfile change, but not a change to `.env` or `docker-compose.yml`. `up -d --force-recreate` covers all three and is what the deploy handler runs, so it is the one command the docs use. `--watch` would not help either: inside the container it watches the old inode.
+
+Re-run the test (throwaway container from the local `caddy:2` image, leaves the real Caddy alone):
+
+```bash
+d=$(mktemp -d) && echo old > "$d/f"
+sudo docker run -d --name inode-test -v "$d/f:/f:ro" caddy:2 sleep 300
+echo new > "$d/f.tmp" && mv "$d/f.tmp" "$d/f"     # atomic save, like git/editors
+echo "running:   $(sudo docker exec inode-test cat /f)"
+sudo docker restart inode-test >/dev/null
+echo "restart:   $(sudo docker exec inode-test cat /f)"
+sudo docker rm -f inode-test >/dev/null
+sudo docker run -d --name inode-test -v "$d/f:/f:ro" caddy:2 sleep 300 >/dev/null
+echo "recreate:  $(sudo docker exec inode-test cat /f)"
+sudo docker rm -f inode-test >/dev/null; rm -r "$d"
+```
 
 ---
 
@@ -271,7 +301,7 @@ docker network inspect caddy_proxy
 | Symptom | Cause | Fix |
 |---|---|---|
 | `.home` domain not trusted | Root CA not imported | Import `caddy-root.crt` on the client (see above) |
-| Config change not picked up after restart | Atomic save swapped the inode | Use `docker compose up -d --force-recreate caddy`, not `restart` |
+| Caddyfile change not picked up after `caddy reload` | Atomic save swapped the inode; the running container keeps the old one | `docker compose up -d --force-recreate caddy` |
 | `upstream dial error` | Service container not on `caddy_proxy` network | Add `caddy_proxy` to the service's `networks:` |
 | `no upstream` for a new service | Compose not restarted after adding network | `docker compose up -d` in the service stack |
 | Firefox on Android doesn't trust `.home` | Firefox uses own cert store | Use Brave or Chrome |

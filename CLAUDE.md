@@ -293,10 +293,12 @@ List explicitly what could not be verified and why.
 
 ## Known gotchas
 
-- **Recreate, don't restart:** git and editors replace files atomically (new
-  inode), so containers with bind-mounted config (Prometheus, Caddy) need
-  `up -d --force-recreate`; `restart`, `/-/reload` or `caddy reload` is not
-  enough. Env/config changes need `docker compose up -d`, plus `--build` when
+- **Recreate after config changes:** git and editors replace files atomically
+  (new inode); a running container with a single-file bind mount (Prometheus,
+  Caddy) keeps the old one, so `/-/reload` or `caddy reload` reloads the old
+  file. Use `up -d --force-recreate`: `restart` picks up the file but not env
+  or compose changes (test: wiki `Caddy.md`, "Why a recreate"). Env/config
+  changes need `docker compose up -d`, plus `--build` when
   `Dockerfile` or `app.py` changed. The Mnemosyne deploy handler does all of
   this per changed file; it matters for manual changes and for
   Boreas/Hephaestus.

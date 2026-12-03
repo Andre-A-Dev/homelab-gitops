@@ -26,18 +26,20 @@ docker exec caddy cat /data/caddy/pki/authorities/local/root.crt > caddy-local-c
 
 ## Reloading the Caddyfile
 
-Caddy normally detects Caddyfile changes via inode watch. **Editors that do
-atomic saves (VS Code, vim with `backupcopy=no`) swap the inode on write**,
-breaking change detection. `caddy reload` will not pick up the new file.
-
-Always use:
+Caddy runs without `--watch`: it reads the Caddyfile on start and on
+`caddy reload` only. **Git and editors that do atomic saves (VS Code, vim
+with `backupcopy=no`) swap the inode on write**, and the running container
+keeps seeing the old one, so `docker exec caddy caddy reload` reloads the old
+config. The deploy handler recreates Caddy on every Caddyfile change; by
+hand, use:
 
 ```bash
 docker compose up -d --force-recreate caddy
 ```
 
-Never use `docker compose restart` (does not re-read `env_file`) or
-`docker exec caddy caddy reload` after an atomic save.
+`docker compose restart` would pick up the Caddyfile, but not changes to
+`.env` or `docker-compose.yml`. Test and details: `wiki/Caddy.md`, "Why a
+recreate".
 
 ## Route reference
 

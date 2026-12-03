@@ -67,7 +67,7 @@ docker network ls | grep monitoring
 docker compose up -d --build
 
 # 3. Caddy: add the block from caddyfile-snippet.txt, then recreate the container
-#    (reload/restart keep the old inode of the bind-mounted Caddyfile)
+#    (a reload keeps the old inode of the bind-mounted Caddyfile)
 cd ~/stacks/caddy && docker compose up -d --force-recreate caddy
 
 # 4. Pi-hole: add Local DNS record  weather.home -> 192.168.1.10

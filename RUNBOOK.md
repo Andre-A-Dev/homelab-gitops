@@ -21,7 +21,7 @@ Nextcloud: update the whole stack at once (`docker compose pull && docker compos
 
 ## Reload Caddy Config
 
-Use after editing the Caddyfile. Editors, `git` and `sed -i` all replace the file (new file + rename), so the bind mount keeps pointing at the old inode — `caddy reload` and `restart` silently read the stale config. Recreate the container instead (`up -d --force-recreate`).
+Use after editing the Caddyfile. Editors, `git` and `sed -i` all replace the file (new file + rename), so the running container keeps pointing at the old inode — `caddy reload` silently reads the stale config. A `restart` would see the new file but not `.env` or compose changes. Recreate the container instead (`up -d --force-recreate`), as the deploy handler does. Test: wiki Caddy, "Why a recreate".
 
 ```bash
 cd ~/stacks/caddy && docker compose up -d --force-recreate caddy
