@@ -33,7 +33,7 @@ breaking change detection. `caddy reload` will not pick up the new file.
 Always use:
 
 ```bash
-docker compose down && docker compose up -d
+docker compose up -d --force-recreate caddy
 ```
 
 Never use `docker compose restart` (does not re-read `env_file`) or

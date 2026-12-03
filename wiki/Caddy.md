@@ -145,10 +145,10 @@ services:
 4. **Apply the Caddyfile change:**
 
 ```bash
-cd ~/stacks/caddy && docker compose down && docker compose up -d
+cd ~/stacks/caddy && docker compose up -d --force-recreate caddy
 ```
 
-> **Do not use `caddy reload` or `docker compose restart`.** Editors save atomically (write new file + rename), which swaps the inode and breaks change detection. Only `down && up` reliably picks up the new file.
+> **Do not use `caddy reload` or `docker compose restart`.** Editors save atomically (write new file + rename), which swaps the inode and breaks change detection. Only a recreate (`up -d --force-recreate`) reliably picks up the new file.
 
 ---
 
@@ -271,7 +271,7 @@ docker network inspect caddy_proxy
 | Symptom | Cause | Fix |
 |---|---|---|
 | `.home` domain not trusted | Root CA not imported | Import `caddy-root.crt` on the client (see above) |
-| Config change not picked up after restart | Atomic save swapped the inode | Use `docker compose down && up`, not `restart` |
+| Config change not picked up after restart | Atomic save swapped the inode | Use `docker compose up -d --force-recreate caddy`, not `restart` |
 | `upstream dial error` | Service container not on `caddy_proxy` network | Add `caddy_proxy` to the service's `networks:` |
 | `no upstream` for a new service | Compose not restarted after adding network | `docker compose up -d` in the service stack |
 | Firefox on Android doesn't trust `.home` | Firefox uses own cert store | Use Brave or Chrome |

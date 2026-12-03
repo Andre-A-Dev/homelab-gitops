@@ -90,7 +90,8 @@ Code changes (`app/`, `Dockerfile`, `requirements.txt`) need a manual
 2. Hash a password interactively: `docker exec -it caddy caddy hash-password`
 3. Add the block from `snippets/Caddyfile.snippet`. Check the directive name
    against `docker exec caddy caddy version` (`basic_auth` from 2.8 on).
-4. Recreate Caddy with `down && up`, not `restart` (bind-mount inode swap).
+4. Recreate Caddy with `docker compose up -d --force-recreate caddy`, not
+   `restart` (bind-mount inode swap).
 5. Pi-hole: local DNS record `galatea.home` → Mnemosyne.
 
 Confirm the token layer holds — a request that bypasses Caddy must fail:

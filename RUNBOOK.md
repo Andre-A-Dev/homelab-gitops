@@ -21,10 +21,10 @@ Nextcloud: update the whole stack at once (`docker compose pull && docker compos
 
 ## Reload Caddy Config
 
-Use after editing the Caddyfile. Editors, `git` and `sed -i` all replace the file (new file + rename), so the bind mount keeps pointing at the old inode — `caddy reload` and `restart` silently read the stale config. Recreate the container instead (`down` + `up -d`).
+Use after editing the Caddyfile. Editors, `git` and `sed -i` all replace the file (new file + rename), so the bind mount keeps pointing at the old inode — `caddy reload` and `restart` silently read the stale config. Recreate the container instead (`up -d --force-recreate`).
 
 ```bash
-cd ~/stacks/caddy && docker compose down && docker compose up -d
+cd ~/stacks/caddy && docker compose up -d --force-recreate caddy
 docker logs caddy --tail 20
 ```
 
@@ -51,10 +51,10 @@ networks:
 
 3. Add a DNS record in Pi-hole: **Local DNS → DNS Records** → `service.home` → `192.168.1.10`
 
-4. Restart Caddy:
+4. Recreate Caddy:
 
 ```bash
-cd ~/stacks/caddy && docker compose down && docker compose up -d
+cd ~/stacks/caddy && docker compose up -d --force-recreate caddy
 ```
 
 ---
