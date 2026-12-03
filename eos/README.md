@@ -175,10 +175,14 @@ calendar out.
 
 No `calendar` key shows "No calendar data"; an empty list "Nothing planned".
 
-The `week` page shows the next seven days from today (rolling, not Mon–Sun), all-
-day events first, today's finished events dimmed, titles wrapped to two
-lines, "+N more" when a day overflows. A month view was rejected: on 7" a
-day cell leaves room for dots, not titles.
+The `week` page shows the next seven days from today (rolling, not Mon–Sun)
+as an agenda in two columns: a header per day, one line per event (marker,
+time or "all day", title in 26 px), all-day events first, today's finished
+events dimmed, a free day in one line ("Sat 21 · free"). A day stays in one
+column if it fits; a longer one continues on the right under "(cont.)";
+what does not fit at all shows as "+N more". A grid of seven columns was
+tried first: at the real 7" size its 148 px columns left 2.4 mm text,
+unreadable at arm's length. A month view was rejected for the same reason.
 
 - `co2_ppm` of `0` means missing: the exporter reports 0 when the module has
   no value. The client shows "–".

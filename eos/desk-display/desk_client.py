@@ -344,8 +344,9 @@ class Theme:
             "title": self._font(sans, 30, bold=True),
             "host": self._font(sans, 30),
             "event": self._font(sans, 28),
-            "small": self._font(sans, 20),
-            "small_mono": self._font(mono, 18),
+            "agenda": self._font(sans, 26),
+            "agenda_day": self._font(sans, 24, bold=True),
+            "agenda_time": self._font(mono, 24),
             "banner": self._font(sans, 26, bold=True),
         }
 
@@ -606,86 +607,84 @@ class Painter:
                       (unit_rect.right + 28, unit_rect.bottom), "bottomleft")
         return rect
 
+    AGENDA_DAY_H, AGENDA_EVENT_H = 46, 38
+
     def week(self, state: State, f: Frame, top: int) -> None:
-        """The next seven days from today, one column each."""
-        today = datetime.combine(f.wall.date(), dtime())
+        """The next seven days from today as an agenda in two columns, one
+        line per event. A grid of seven 148 px columns left 2.4 mm text on
+        the 7" panel, unreadable at arm's length; this keeps 26 px titles."""
         if state.events() is None:
             self.text("event", "No calendar data", self.t.muted,
                       (self.width // 2, (top + self.content_bottom) // 2), "center")
             return
-        gap = 8
-        width = (self.width - 128 - 6 * gap) // 7
-        for i in range(7):
-            day = today + timedelta(days=i)
-            rect = pygame.Rect(64 + i * (width + gap), top, width,
-                               self.content_bottom - top)
-            is_today = i == 0
-            pygame.draw.rect(self.s, self.t.surface, rect, border_radius=10)
-            pygame.draw.rect(self.s, self.t.accent if is_today else self.t.hairline,
-                             rect, width=2 if is_today else 1, border_radius=10)
-            self.text("label", "Today" if is_today else f"{day:%a} {day.day}",
-                      self.t.accent if is_today else self.t.muted,
-                      (rect.x + 14, rect.y + 12))
-            self.day_column(state.on_day(day) or [], f,
-                            pygame.Rect(rect.x + 12, rect.y + 52,
-                                        rect.w - 20, rect.h - 64))
+        today = datetime.combine(f.wall.date(), dtime())
+        days = [(today + timedelta(days=i), i == 0,
+                 state.on_day(today + timedelta(days=i)) or []) for i in range(7)]
+        gap = 32
+        width = (self.width - 128 - gap) // 2
+        columns = [pygame.Rect(64 + c * (width + gap), top, width,
+                               self.content_bottom - top) for c in (0, 1)]
+        bottom = columns[0].bottom
+        day_h, event_h = self.AGENDA_DAY_H, self.AGENDA_EVENT_H
+        column, y, hidden = 0, top, 0
+        for i, (day, is_today, events) in enumerate(days):
+            block = day_h + len(events) * event_h
+            head = day_h + (event_h if events else 0)    # header plus first event
+            # Keep a day together: if it fits a column of its own, start it
+            # on the right instead of splitting it across the columns.
+            if y + block > bottom and column == 0 and (top + block <= bottom
+                                                       or y + head > bottom):
+                column, y = 1, top
+            elif y + head > bottom:
+                hidden = sum(len(d[2]) for d in days[i:])
+                break
+            self.agenda_day(columns[column], y, day, is_today, not events)
+            y += day_h
+            for k, item in enumerate(events):
+                if y + event_h > bottom:
+                    if column == 1:
+                        hidden = len(events) - k + sum(len(d[2]) for d in days[i + 1:])
+                        break
+                    # A day longer than a column: carry on with its header again.
+                    column, y = 1, top
+                    self.agenda_day(columns[1], y, day, is_today, False, cont=True)
+                    y += day_h
+                self.agenda_event(columns[column], y, item, f)
+                y += event_h
+            if hidden:
+                break
+        if hidden:
+            self.text("label", f"+{hidden} more", self.t.muted,
+                      (columns[1].x, min(y, bottom - 28)))
 
-    # Meeting titles are often codes without spaces ("Daily-ABC_SW_WG"). A word
-    # too wide for a line of its own may break after these, keeping the
-    # character on the line; one that fits stays whole ("stand-up").
-    _BREAK_AFTER = re.compile(r"[^_\-:/]+[_\-:/]*|[_\-:/]+")
+    def agenda_day(self, col: pygame.Rect, y: int, day: datetime,
+                   is_today: bool, free: bool, cont: bool = False) -> None:
+        name = "Today" if is_today else f"{day:%a} {day.day}"
+        if cont:
+            name += " (cont.)"
+        rect = self.text("agenda_day", name, self.t.accent if is_today else self.t.muted,
+                         (col.x, y + 8))
+        if free:
+            rect = self.text("agenda", "·  free", self.t.muted,
+                             (rect.right + 14, rect.centery), "midleft")
+        pygame.draw.line(self.s, self.t.hairline, (rect.right + 14, rect.centery),
+                         (col.right, rect.centery))
 
-    def wrap(self, font: str, value: str, width: int, max_lines: int = 2) -> list[str]:
-        """Wrap at spaces, inside an overlong word after _ - : /. The rest
-        goes into the last line, which text() truncates."""
-        face = self.t.fonts[font]
-        # (piece, glue): glue is " " before the first piece of a word.
-        pieces = [(piece, " " if i == 0 else "")
-                  for word in value.split()
-                  for i, piece in enumerate(
-                      self._BREAK_AFTER.findall(word)
-                      if face.size(word)[0] > width else [word])]
-        if not pieces:
-            return [""]
-        lines: list[str] = []
-        line = pieces[0][0]
-        for piece, glue in pieces[1:]:
-            candidate = f"{line}{glue}{piece}"
-            if len(lines) < max_lines - 1 and face.size(candidate)[0] > width:
-                lines.append(line)
-                line = piece
-            else:
-                line = candidate
-        lines.append(line)
-        return lines
-
-    def day_column(self, events: list, f: Frame, box: pygame.Rect) -> None:
-        line = 22
-        y = box.y
-        for n, (start, end, event) in enumerate(events):
-            all_day = bool(event.get("all_day"))
-            title = self.wrap("small", event.get("title", "?"), box.w - 12)
-            height = (0 if all_day else line) + len(title) * line + 10
-            if y + height > box.bottom:
-                self.text("small", f"+{len(events) - n} more", self.t.muted,
-                          (box.x, box.bottom - 24))
-                return
-            # Today's events that are over stay visible, but step back.
-            done = end <= f.wall
-            colour = (self.t.cal_work if event.get("calendar") == "work"
-                      else self.t.cal_private)
-            pygame.draw.rect(self.s, colour, (box.x, y + 3, 4, height - 12),
-                             border_radius=2)
-            text_y = y + 2
-            if not all_day:
-                self.text("small_mono", f"{start:%H:%M}", self.t.muted,
-                          (box.x + 12, text_y))
-                text_y += line
-            for row in title:
-                self.text("small", row, self.t.muted if done else self.t.text,
-                          (box.x + 12, text_y), max_width=box.w - 12)
-                text_y += line
-            y += height
+    def agenda_event(self, col: pygame.Rect, y: int, item: tuple, f: Frame) -> None:
+        start, end, event = item
+        colour = (self.t.cal_work if event.get("calendar") == "work"
+                  else self.t.cal_private)
+        pygame.draw.rect(self.s, colour, (col.x, y + 6, 4, 26), border_radius=2)
+        # Today's events that are over stay visible, but step back.
+        done = end <= f.wall
+        if event.get("all_day"):
+            self.text("label", "all day", self.t.muted, (col.x + 16, y + 19), "midleft")
+        else:
+            self.text("agenda_time", f"{start:%H:%M}", self.t.muted,
+                      (col.x + 16, y + 19), "midleft")
+        x = col.x + 112
+        self.text("agenda", event.get("title", "?"), self.t.muted if done else self.t.text,
+                  (x, y + 19), "midleft", max_width=col.right - x)
 
     def homelab(self, state: State, f: Frame, top: int) -> None:
         half = (self.width - 128 - 32) // 2
