@@ -8,7 +8,8 @@ mock_state.json for development).
 
 Screens:
     STANDBY     clock, date, room climate, homelab status line. Dimmed.
-    ACTIVE      full brightness, pages switched by horizontal swipe
+    ACTIVE      full brightness, pages switched by horizontal swipe; a tap
+                on "Next" opens the week, any tap closes it
     NIGHT       black, backlight 0, no alerts (ntfy covers the night)
     NIGHT_PEEK  touch during NIGHT: clock and climate, minimal, then NIGHT
 
@@ -66,7 +67,7 @@ BOOT_PARTS = ("clock", "date", "calendar", "climate0", "climate1", "climate2", "
 # one after the other.
 BOOT_STAGGER = {"date": 0.1, "climate1": 0.12, "climate2": 0.24, "footer": 0.3}
 BOOT_FPS = 30                       # the glow drifts slowly; 60 would only cost
-PAGES = ("home", "week", "homelab")
+PAGES = ("home", "homelab")
 
 
 # --------------------------------------------------------------------------
@@ -607,6 +608,7 @@ class Painter:
         calendar = pygame.Rect(64, date.bottom + 24, 640,
                                self.content_bottom - date.bottom - 24)
         self.calendar(state, f, calendar)
+        self.hit(calendar, ("open", "week"))
         self.climate(state, f, pygame.Rect(
             736, top, self.width - 64 - 736, self.content_bottom - top))
         self.parts.update(
@@ -688,7 +690,7 @@ class Painter:
 
     def week(self, state: State, f: Frame, top: int) -> None:
         """The next seven days from today as an agenda in two columns, one
-        line per event. A grid of seven 148 px columns left 2.4 mm text on
+        line per event; opened by a tap on "Next". A grid of seven 148 px columns left 2.4 mm text on
         the 7" panel, unreadable at arm's length; this keeps 26 px titles."""
         if state.events() is None:
             self.text("event", "No calendar data", self.t.muted,
@@ -1443,8 +1445,8 @@ class App:
         }
         self.settings = load_settings(SETTINGS_PATH, self.defaults)
         self.apply_settings()
-        # Options page and power dialog, ACTIVE only: None, "options",
-        # "power" (choose), "confirm", "busy" (command sent) or "failed".
+        # Overlays, ACTIVE only: None, "week", "options", "power" (choose),
+        # "confirm", "busy" (command sent) or "failed".
         self.backend = backend
         self.overlay: str | None = None
         self.overlay_at = 0.0
@@ -1647,12 +1649,12 @@ class App:
     def press(self, pos: tuple[int, int], now: float) -> None:
         """A tap in ACTIVE: whatever the last frame drew there (Painter.hits),
         else nothing but the reset timeout. A tap beside the power dialog
-        cancels it."""
+        cancels it; any tap on the week closes it."""
         for rect, action in reversed(self.painter.hits):
             if rect.collidepoint(pos):
                 self.act(action, now)
                 return
-        if self.overlay in ("power", "confirm", "failed"):
+        if self.overlay in ("week", "power", "confirm", "failed"):
             self.open_overlay(None, now)
 
     def open_overlay(self, overlay: str | None, now: float) -> None:
@@ -1857,6 +1859,8 @@ class App:
             critical = state.first_critical()
             top = 104 if critical else 64
             page = PAGES[self.page] if self.mode == ACTIVE else "home"
+            if self.mode == ACTIVE and self.overlay == "week":
+                page = "week"
             if self.slide:
                 # Mid-slide the page goes to its own buffer, so it can move
                 # while footer, banner and pager stay put. Otherwise straight
@@ -1873,7 +1877,7 @@ class App:
             p.footer(state, frame, icons=icons)
             if critical:
                 p.banner(critical)
-            if self.mode == ACTIVE:
+            if self.mode == ACTIVE and self.overlay != "week":
                 p.pager(self.page)
             if icons:
                 p.footer_icons()
@@ -2087,8 +2091,7 @@ def snapshot(app: App, out_dir: Path) -> int:
     scenarios = [
         ("standby", STANDBY, 0, day, fresh(base, day), 0, None),
         ("active-home", ACTIVE, 0, day, fresh(base, day), 0, None),
-        ("active-week", ACTIVE, 1, day, fresh(base, day), 0, None),
-        ("active-homelab", ACTIVE, 2, day, fresh(base, day), 0, None),
+        ("active-homelab", ACTIVE, 1, day, fresh(base, day), 0, None),
         ("night-peek", NIGHT_PEEK, 0, night, fresh(base, night), 0, None),
         ("active-critical", ACTIVE, 0, day, critical(fresh(base, day)), 0, None),
         ("standby-stale", STANDBY, 0, day, stale(fresh(base, day)), 300, None),
@@ -2122,8 +2125,9 @@ def snapshot(app: App, out_dir: Path) -> int:
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)
-    # Options page and the two steps of the power dialog.
-    for name, overlay, action in (("options", "options", None),
+    # Week, options page and the two steps of the power dialog.
+    for name, overlay, action in (("active-week", "week", None),
+                                  ("options", "options", None),
                                   ("power-choose", "power", None),
                                   ("power-confirm", "confirm", "shutdown")):
         app.mode, app.page, app.level = ACTIVE, 0, None

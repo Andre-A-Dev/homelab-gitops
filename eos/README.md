@@ -49,7 +49,7 @@ Screens:
 | Screen       | When                                | Brightness |
 |--------------|-------------------------------------|------------|
 | `STANDBY`    | daytime, after `timeouts.active`    | 15 %       |
-| `ACTIVE`     | touch; pages `home`, `week`, `homelab` | 100 %   |
+| `ACTIVE`     | touch; pages `home`, `homelab`      | 100 %      |
 | `NIGHT`      | `night.start` to `night.end`        | 0          |
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
 | `BOOT`       | client start within `boot.within` of a system boot, not at night | 0 → 40 % |
@@ -113,7 +113,7 @@ ghost. The frame steps to another of eight offsets within `display.shift_px`
 Text size rule, for reading from the desk (~50 cm) on the real panel
 (8.28 px/mm): anything that carries information is at least 28 px, a cap
 height of ~2.4 mm or ~16 arcmin, the usual ergonomic minimum for screen
-text. Only the week page's titles and times stay at 26 px, so a column
+text. Only the week's titles and times stay at 26 px, so a column
 keeps ~14 lines. Sizes live in `Theme`; check new screens with
 `DESK_DISPLAY_PREVIEW=real`.
 
@@ -231,9 +231,10 @@ No `calendar` key shows "No calendar data"; an empty list "Nothing planned".
 successful fetch, `null` until the first one. The footer warns from it (see
 above); without the key there is no calendar warning.
 
-The `week` page shows the next seven days from today (rolling, not Mon–Sun)
-as an agenda in two columns: a header per day, one line per event (marker,
-time or "all day", title in 26 px), all-day events first, today's finished
+A tap on the "Next" card in `ACTIVE` opens the week; any tap closes it,
+swiping is off while it is open, and `STANDBY` closes it too. It shows the
+next seven days from today (rolling, not Mon–Sun) as an agenda in two
+columns: a header per day, one line per event (marker, time or "all day", title in 26 px), all-day events first, today's finished
 events dimmed, a free day in one line ("Sat 21 · free"). A day stays in one
 column if it fits; a longer one continues on the right under "(cont.)";
 what does not fit at all shows as "+N more", or, when only free days are
