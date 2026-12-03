@@ -72,6 +72,7 @@ All scripts write atomically: output goes to a `.tmp` file first, then `mv` repl
 | `desk_display.prom` | Eos | Desk client | Every 60 s |
 | `network_quality.prom` | The host running the test | `network-quality.sh` | By hand |
 | `network_health.prom` | Every server | `network-health` (`shared/README.md`) | `network-health.timer`, every 5 min |
+| `gitea_pull.prom` | Boreas, Hephaestus, Zephyros, Daidalos, Eos | `gitea-pull.sh` (`shared/README.md`) | User cron, every 15 min |
 
 Daidalos and Eos run the Debian `prometheus-node-exporter` package, which reads `/var/lib/prometheus/node-exporter` instead.
 
@@ -172,13 +173,14 @@ Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashb
 
 ## Alert rules
 
-73 rules in 13 groups, all evaluated by Prometheus. The rule names, expressions and thresholds live only in the rule files.
+75 rules in 14 groups, all evaluated by Prometheus. The rule names, expressions and thresholds live only in the rule files.
 
 | File | Group | Covers | Rules |
 |---|---|---|---|
 | `alerts.yml` | `meta` | `Watchdog` (dead man's switch), failing Alertmanager notifications | 2 |
 | `alerts.yml` | `system` | Disk space (root, `/mnt/codex`, `/mnt/vault`), memory, CPU, `NodeDown`, `ExporterDown`, missing data mounts | 9 |
 | `alerts.yml` | `system-update` | Update overdue or failed, failed units, reboot pending, `UpdateWindowToday` reminder | 5 |
+| `alerts.yml` | `pull-deploy` | Pull-deploy hosts: no successful `git pull` for an hour, checkout with local commits or edits | 2 |
 | `alerts.yml` | `uptime` | Blackbox probes: `ServiceDown`, slow responses | 2 |
 | `alerts.yml` | `containers` | Docker healthcheck failing for 15 minutes (`ContainerUnhealthy`) | 1 |
 | `alerts.yml` | `pihole` | Pi-hole Exporter without data, high block rate | 2 |

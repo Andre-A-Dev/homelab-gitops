@@ -115,7 +115,7 @@ case "$HOST" in
       "/var/log/system-update.log|shared/README.md, Installation"
       "/etc/apticron/apticron.local.conf|recipients, wiki/Update-Notifications.md"
       "/var/log/webhook-handler.log|written by gitea-webhook-handler.sh as the login user"
-      "/var/lib/node_exporter/textfile_collector|sudo mkdir -p /var/lib/node_exporter/textfile_collector"
+      "/var/lib/node_exporter/textfile_collector|sudo mkdir -p, then group of the login user and mode 2775 for gitea-pull.sh (shared/README.md)"
       "/boot/firmware/overlays/tft35a.dtbo|overlay of the 3.5\" TFT driver"
       "/etc/ssh/sshd_config.d/10-no-password.conf|RUNBOOK \"Disable SSH Password Login\""
     )
@@ -187,7 +187,7 @@ case "$HOST" in
       "/var/log/system-update.log|shared/README.md, Installation"
       "/etc/apticron/apticron.local.conf|recipients, wiki/Update-Notifications.md"
       "/var/log/webhook-handler.log|written by gitea-webhook-handler.sh as the login user"
-      "/var/lib/node_exporter/textfile_collector|sudo mkdir -p /var/lib/node_exporter/textfile_collector"
+      "/var/lib/node_exporter/textfile_collector|sudo mkdir -p, then group of the login user and mode 2775 for gitea-pull.sh (shared/README.md)"
     )
     GROUPS_NEEDED=(docker)
     USER_CRON=(
@@ -254,7 +254,7 @@ case "$HOST" in
       "/var/log/system-update.log|shared/README.md, Installation"
       "/etc/apticron/apticron.local.conf|recipients, wiki/Update-Notifications.md"
       "/var/log/webhook-handler.log|written by gitea-webhook-handler.sh as the login user"
-      "/var/lib/node_exporter/textfile_collector|sudo mkdir -p /var/lib/node_exporter/textfile_collector"
+      "/var/lib/node_exporter/textfile_collector|sudo mkdir -p, then group of the login user and mode 2775 for gitea-pull.sh (shared/README.md)"
     )
     GROUPS_NEEDED=(docker)
     USER_CRON=(
@@ -310,7 +310,7 @@ case "$HOST" in
       "/var/log/system-update.log|shared/README.md, Installation"
       "/etc/apticron/apticron.local.conf|recipients, wiki/Update-Notifications.md"
       "/var/log/webhook-handler.log|written by gitea-webhook-handler.sh as the login user"
-      "/var/lib/prometheus/node-exporter|created by prometheus-node-exporter"
+      "/var/lib/prometheus/node-exporter|created by prometheus-node-exporter; group of the login user and mode 2775 for gitea-pull.sh (shared/README.md)"
     )
     USER_CRON=(
       "gitea-pull.sh|*/15 * * * * $HOME/bin/gitea-pull.sh"
@@ -385,7 +385,7 @@ case "$HOST" in
       "/var/log/system-update.log|shared/README.md, Installation"
       "/etc/apticron/apticron.local.conf|recipients, wiki/Update-Notifications.md"
       "/var/log/webhook-handler.log|written by gitea-webhook-handler.sh as the login user"
-      "/var/lib/prometheus/node-exporter|created by prometheus-node-exporter"
+      "/var/lib/prometheus/node-exporter|created by prometheus-node-exporter; group of the login user and mode 2775 for gitea-pull.sh (shared/README.md)"
     )
     GROUPS_NEEDED=(video render input   # manual client runs: backlight, DRM, touch
                    eos-power)           # power dialog (eos/polkit/); reboot after adding

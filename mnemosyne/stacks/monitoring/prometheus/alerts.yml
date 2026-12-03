@@ -223,6 +223,35 @@ groups:
       summary: "{{ $labels.instance }}: reboot pending for more than 3 days"
       description: "system-update reported a kernel or core library update and the host has not rebooted since. Reboot outside the backup window (02:00-04:30)."
 
+# -- Pull deploy -------------------------------------------------------------
+# gitea-pull.sh (cron, every 15 minutes) on Boreas, Hephaestus, Zephyros,
+# Daidalos and Eos writes gitea_pull.prom on every run. Mnemosyne deploys
+# through its own handler and is not covered. A host that never wrote the file
+# has no series and cannot fire: check the metric when setting up a host.
+- name: pull-deploy
+  rules:
+
+  # Four missed runs. Covers a failing fetch or pull, a handler that exits
+  # non-zero and a cron job that stopped (the timestamp no longer moves).
+  - alert: GitPullFailing
+    expr: time() - gitea_pull_last_success_timestamp_seconds > 3600
+    labels:
+      severity: warning
+    annotations:
+      summary: "{{ $labels.instance }}: no successful git pull for {{ $value | humanizeDuration }}"
+      description: "Check `journalctl -t gitea-pull` and /var/log/webhook-handler.log on {{ $labels.instance }}. A quiet journal means the cron job no longer runs or cannot write the textfile directory."
+
+  # A local commit is rebased under every pull and never reaches the repo; a
+  # local edit blocks the next pull that touches the same file.
+  - alert: RepoCheckoutDrift
+    expr: gitea_pull_commits_ahead > 0 or gitea_pull_local_changes > 0
+    for: 1h
+    labels:
+      severity: warning
+    annotations:
+      summary: "{{ $labels.instance }}: checkout differs from upstream"
+      description: "Run `git status` and `git log @{u}..` in ~/homelab-infra on {{ $labels.instance }}. Make the change on a workstation and push it, then discard it on the host."
+
 # -- Service Uptime ----------------------------------------------------------
 - name: uptime
   rules:

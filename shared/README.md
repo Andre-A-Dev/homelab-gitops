@@ -120,6 +120,30 @@ Logs to syslog (`logger`, tag `gitea-pull`) — only on error or when it ran the
 handler, silent when up to date. The handler's own lines go to
 `/var/log/webhook-handler.log` as a `Cron fallback` block.
 
+Every run writes `gitea_pull.prom` to the Node Exporter textfile directory
+(`/var/lib/node_exporter/textfile_collector`, on Daidalos and Eos
+`/var/lib/prometheus/node-exporter`):
+
+| Metric | Meaning |
+|--------|---------|
+| `gitea_pull_last_success_timestamp_seconds` | Last run whose fetch and pull succeeded and left `HEAD` containing upstream |
+| `gitea_pull_commits_ahead` | Local commits that are not upstream (rebased under every pull) |
+| `gitea_pull_local_changes` | Tracked files with uncommitted changes |
+
+`GitPullFailing` fires after an hour without a success, `RepoCheckoutDrift`
+after an hour with local commits or changes (`alerts.yml`, group
+`pull-deploy`). The script runs as the login user, so the directory must be
+writable for its group; once per host:
+
+```bash
+sudo chgrp "$USER" <textfile directory>
+sudo chmod 2775 <textfile directory>
+```
+
+On Daidalos and Eos check after a `prometheus-node-exporter` upgrade that
+the directory kept the group (`ls -ld`); otherwise `GitPullFailing` fires and
+the journal shows `cannot write`.
+
 ---
 
 ## host-setup.sh
