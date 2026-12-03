@@ -571,6 +571,10 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   `options brcmfmac roamoff=1 feature_disable=0x2282000` (same name, so it
   replaces the shipped file) keeps the Pi on WPA2. In the repo:
   `eos/modprobe/rpi-brcmfmac.conf`.
+- WLAN power save is off: brcmfmac turns it on, and the sleeping radio made
+  every sparse packet wait for it to wake up.
+  `/etc/NetworkManager/conf.d/50-wifi-powersave-off.conf`, shared with
+  Hephaestus: `shared/networkmanager/`. Check: `iw dev wlan0 get power_save`.
 -  Journal: Pi OS ships `Storage=volatile`;
   `/etc/systemd/journald.conf.d/50-persistent.conf`
   (`Storage=persistent`, `SystemMaxUse=100M`) keeps the previous boot. In the

@@ -11,6 +11,7 @@ uses it (or run from the checkout where noted).
 | `ssh/` | sshd drop-in that turns off password login, `claude-ro` keys (RUNBOOK) |
 | `webhook/` | `hooks.json` template for the pull webhook on the Pis and Daidalos |
 | `systemd/` | Units used on more than one server (`network-health.{service,timer}`), copied to `/etc/systemd/system/` |
+| `networkmanager/` | `50-wifi-powersave-off.conf`: WLAN power save off on the WLAN Pis (Eos, Hephaestus), copied to `/etc/NetworkManager/conf.d/` |
 | `compose-profiles.yml` | Allowed Compose profiles per host, enforced by CI |
 
 ---

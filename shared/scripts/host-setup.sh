@@ -84,6 +84,7 @@ case "$HOST" in
       "hephaestus/systemd/viessmann-api.service|/etc/systemd/system/viessmann-api.service"
       "hephaestus/systemd/hephaestus-display.service|/etc/systemd/system/hephaestus-display.service"
       "hephaestus/systemd/hephaestus-oled.service|/etc/systemd/system/hephaestus-oled.service"
+      "shared/networkmanager/50-wifi-powersave-off.conf|/etc/NetworkManager/conf.d/50-wifi-powersave-off.conf"   # then sudo iw dev wlan0 set power_save off
       "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
       "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
       "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
@@ -345,6 +346,7 @@ case "$HOST" in
       "eos/polkit/50-eos-power.rules|/etc/polkit-1/rules.d/50-eos-power.rules"   # power dialog, group eos-power
       "eos/scripts/wlan-watchdog.sh|/usr/local/sbin/eos-wlan-watchdog"   # copy: runs as root
       "eos/systemd/eos-wlan-watchdog.service|/etc/systemd/system/eos-wlan-watchdog.service"   # then sudo systemctl daemon-reload
+      "shared/networkmanager/50-wifi-powersave-off.conf|/etc/NetworkManager/conf.d/50-wifi-powersave-off.conf"   # then sudo iw dev wlan0 set power_save off
       "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
       "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
       "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
