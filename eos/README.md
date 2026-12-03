@@ -1,16 +1,17 @@
 # Eos
 
-Planned node: desk display in the office, which is also the bedroom. Clock
-and room climate at rest, the homelab on touch, dark at night.
+Desk display in the office, which is also the bedroom. Clock and room
+climate at rest, the homelab on touch, dark at night.
 
-Status: **phase 1a** done, hardware ordered, phase 1c (calendar) built. Eos
-collects its own data; nothing on Mnemosyne serves it. Kept out of the
-public mirror (`scripts/config/.publicignore`).
-Since the hardware arrived (2026-11-20) Eos is a regular node in the repo
-(`CLAUDE.md` node table, update order, server prompt); this directory itself
-stays out of the public mirror for now.
+Status: **phase 1** done (2026-11-25): client, calendar and the device in
+its printed case, running on WLAN with the boot splash; the options page
+and power dialog from phase 2 are built too. Eos collects its own data;
+nothing on Mnemosyne serves it. Since the hardware arrived (2026-11-20) Eos
+is a regular node in the repo (`CLAUDE.md` node table, update order, server
+prompt); this directory itself stays out of the public mirror for now
+(`scripts/config/.publicignore`).
 
-| Part     | Plan                                                     |
+| Part     | Hardware                                                 |
 |----------|----------------------------------------------------------|
 | Computer | Raspberry Pi 4, 2 GB, passively cooled                   |
 | Panel    | Raspberry Pi Touch Display 2, 7", landscape 1280x720, DSI |
