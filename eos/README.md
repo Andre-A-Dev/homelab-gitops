@@ -94,8 +94,8 @@ unless `ACTIVE` was opened from the peek on purpose.
 The clock on `STANDBY`/`ACTIVE` is a split-flap display: a changed digit
 flips. `NIGHT_PEEK` keeps a plain clock: no lit card surfaces at night.
 
-`NIGHT_PEEK`, centred on pure black in warm amber (`theme_night`, no blue;
-the clock gives ~40 % of the light of the old grey one): the clock in
+`NIGHT_PEEK`, centred on pure black in warm amber (`theme_night`, no blue,
+dimmer than the old grey): the clock in
 IBM Plex Sans Light, 200 px (thin strokes, tabular figures, so it does not
 move), below it the moon's phase drawn as seen from the northern
 hemisphere (mean synodic month, off by up to half a day) beside room
@@ -126,71 +126,45 @@ see-through over it, as the boot skeleton's. It never stops: it drifts at
 30 fps until `ACTIVE` times out, the page itself is drawn once a second
 and at `animation_fps` while anything on it moves. Mid-slide both pages
 are drawn anew over the standing glow: a copy of the outgoing frame
-carried its glow along, and the glow's left and right edges met as a seam
-(up to 19 RGB steps). The glow lowers the contrast of text over it, see
+carried its glow along, and the glow's left and right edges met as a
+visible seam. The glow lowers the contrast of text over it, see
 the comment at `display.active_glow`.
 
 The glow is its own GPU layer (`App.glow_layer`), here and on the focus
 screen: its 320×180 canvas goes up as a small texture the GPU scales to
 the panel, the page is drawn onto a transparent surface and uploaded only
 when it changed, and between page frames the loop only redraws and
-uploads the canvas. Before (until 2026-11-25) every glow frame scaled the
-canvas up on the CPU and uploaded the whole frame: on Eos a frame took
-23.5 ms (glow 11.2, of which the upscale 7.5; pygame's `smoothscale` has
-no SIMD on ARM, backend `GENERIC`), `ACTIVE` used 72–82 % of a core, the
-focus screen at ~9 fps 23 %. Layered, on Eos (2026-11-25, `/proc/<pid>/stat`
-ticks): `ACTIVE` 21 % (35 s untouched), the focus screen 10.6 % (4 min),
-Eos at 50–54 °C in an 18 °C room; the GPU's linear filter also makes the
-glow look a little softer. Not layered: while an overlay fades
-(`compose_reveal` blends whole frames; the first one is put together on
-the CPU once, `frame_copy`), under the power and focus dialogs and "Focus
-done" (pygame blends the dialog's shade over the layer's half-transparent
-text edges only roughly, up to 34 levels too bright), on the boot and
-power screens, and without a renderer (headless, `--snapshot`): there the
-glow is in the frame as before. Layered and CPU frames of the same scene,
-both read back from SDL's renderer: mean difference under 0.5 of 255,
-99 % of pixels within 6; only text edges on the see-through cards differ
-by up to 20 (the same rough blending, invisible at three times the size).
-A `Texture` made by size has no alpha in pygame (XRGB, blend mode none):
-the page layer's is made from an alpha surface.
+uploads the canvas: scaling the canvas up on the CPU (pygame's
+`smoothscale` has no SIMD on ARM) kept most of a core busy. The GPU's
+linear filter also makes the glow look a little softer. Not layered:
+while an overlay fades (`compose_reveal` blends whole frames; the first
+one is put together on the CPU once, `frame_copy`), under the power and
+focus dialogs and "Focus done" (pygame blends the dialog's shade over the
+layer's half-transparent text edges only roughly), on the boot and power
+screens, and without a renderer (headless, `--snapshot`): there the glow
+is in the frame as before. A `Texture` made by size has no alpha in
+pygame (XRGB, blend mode none): the page layer's is made from an alpha
+surface.
 
-The client's metrics (see "Metrics") then showed where `ACTIVE` still
-went (2026-11-26, 60 s): 10.7 of 13.6 s CPU in the glow frames, 5.1 ms to
-draw the canvas and 1.1 ms to present each. Most of the 5.1 ms was
-scaling the three glows to their breathing size every frame; each whole
-pixel size is now scaled once and kept (103 sizes, 19 MB per palette; on
-AstraeusNX 0.35 → 0.12 ms, frames pixel for pixel alike). On Eos a glow
-frame now takes 2.8 ms to draw (was 5.1) and 1.3 ms to present; what
-remains is filling the canvas and blending the three glows. The frame
-texture of the CPU path is made from the frame surface instead of as a
-streaming texture by size: present of a frame at rest on `STANDBY` fell
-from 13.3 to 8.3 ms, `STANDBY` from 4.1 to 3.8 % of a core (both
-2026-11-26, ~6 min each). The page layer of the same size goes up in
-3.6–5 ms; the rest of the gap is probably the format (XRGB against
-ARGB), not tried: the CPU path draws on an XRGB surface.
+Each glow is scaled to every whole pixel size of its breathing once and
+kept (103 sizes, ~19 MB per palette), not every frame. The frame texture
+of the CPU path is made from the frame surface, not as a streaming
+texture by size: it presents faster. Measurements behind these choices:
+vault note `Eos_Performance.md`.
 
 CO₂ colours: below 1000 ppm ok, below 1400 warning, above critical plus
 a wind icon (ventilate).
 
-Frame cost on the Pi 4 (cProfile, 2026-11-20): 37 ms with the frame turned
-on the CPU (`pygame.transform.rotate` 12 ms, full-frame copies and fills
-10 ms, upload and flip 7 ms), so at most ~27 fps and uneven swipes. The
-client now draws into a surface that the GPU turns, scales and shifts
-(`pygame._sdl2.video` renderer, vsync), and the page buffer is used only
-mid-slide. `DESK_DISPLAY_LOG=DEBUG` logs frames, rate and longest gap of
-every animation, and every animation frame more than 30 ms late with the
+The client draws into a surface that the GPU turns, scales and shifts
+(`pygame._sdl2.video` renderer, vsync): turned on the CPU, the Pi 4
+stayed below 30 fps with uneven swipes. The page buffer is used only
+mid-slide. `animation_fps` is 60: Eos holds it with the odd late frame.
+`DESK_DISPLAY_LOG=DEBUG` logs frames, rate and longest gap of every
+animation, and every animation frame more than 30 ms late with the
 previous frame's render and present time, the garbage collector's time in
 between and the age of the data (a fresh fetch points at the collector
-thread holding the GIL). Measured on Eos afterwards: an even 30 fps (gap
-34 ms) at `animation_fps: 30`; at 60 mostly 56–61 fps with the odd late
-frame (gap ~20 ms), hence 60. The ~50 ms "stalls" in those logs were no
-stalls: the animation had ended, the loop waited at the 20 Hz idle poll and
-the next touch was counted into the same animation (render + present
-11–19 ms, gc 0, any data age); the stats now end an animation there. Real
-late frames: ~3 a minute of swiping at 30–35 ms, render ~15 ms plus present
-~17 ms, each just before a 15 s data fetch. Idle CPU fell from 34 % to ~6 %
-of a core. The glow behind the `ACTIVE` pages then took 72–82 % at
-30 fps; since 2026-11-25 it is its own GPU layer, see above.
+thread holding the GIL). An animation's stats end with it: the wait at
+the 20 Hz idle poll after it is no stall.
 
 Image retention: the panel is an LCD (it has a backlight), so no OLED
 burn-in, but a static high-contrast layout ~16 h a day can leave a faint
@@ -686,10 +660,8 @@ shows under the bar in amber, "In 8 min · Design review", whether or not
 the timer ends before it. Its own
 brightness (`brightness.focus`, 30 %, on the options page): at the standby
 level the glow all but vanishes. The glow is a GPU layer as behind the
-`ACTIVE` pages and drifts at `focus.glow_fps` (10; 9.2 in the loop on
-AstraeusNX), the page beneath the minutes is drawn once a second; input
-is polled at 20 Hz. On Eos the focus screen took 23 % of a core before
-the layer, 10.6 % with it (2026-11-25). On the `home`
+`ACTIVE` pages and drifts at `focus.glow_fps` (10), the page beneath the
+minutes is drawn once a second; input is polled at 20 Hz. On the `home`
 page of `ACTIVE` a teal bar under the clock shrinks with the time left
 and the date line ends in "· 17 min" (without "Focus": the longest date
 ran into the climate column with it).
@@ -698,8 +670,8 @@ The end, by day: the backlight pulses three times (1.2 s each; on `FOCUS`
 up to the active level, in `ACTIVE` down to the standby level), then the
 end holds until the next tap. On `FOCUS` the focus screen stays and shows
 it in its own layout, without the glow (a plain ground at one frame a
-second: it may stand for hours, the glow would cost ~10 % of a core all
-that time): in the first minute a check and "Focus done · 25 min · ended
+second: it may stand for hours, and the glow is most of the focus
+screen's CPU): in the first minute a check and "Focus done · 25 min · ended
 14:10", then the minutes since the end in the light face, "+7", with
 "min over · ended 14:10 · 25 min", and the bar full. Without a speaker an
 end nobody saw at least shows from across the room how far past it is.
@@ -791,10 +763,9 @@ fetch), leaves `desk-display.ready` in its runtime directory
 `plymouth-quit` waits for that marker, at most 15 s, then quits with
 `--retain-splash`: the last frame, without progress and status, stays until
 the client draws. The client finds the backlight already lit and carries on
-with glows and wordmark instead of rising from dark. Measured on 2026-11-25
-before the hand-over: Plymouth quit at 12.5 s, the client started at 13.2 s
-(imports 1.5 s, `pygame.init()` and display 2.2 s, fonts 0.4 s) and drew at
-17.5 s, 5 s of still splash. The glows jump a little at the hand-over:
+with glows and wordmark instead of rising from dark. Without the
+hand-over the splash stood still for seconds between Plymouth quitting
+and the client's first frame. The glows jump a little at the hand-over:
 Plymouth counts its own time. The log line `start-up, seconds since boot`
 gives each step.
 
