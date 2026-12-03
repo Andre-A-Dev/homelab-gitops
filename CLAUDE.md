@@ -145,6 +145,18 @@ print. Read-only `GET`s for verification are fine.
     (`CHANGELOG.md` bullets stay on one line, see the `release` skill).
   - Zephyros' site is the *remote network*, its counterpart the *home
     network*. No other names or nicknames for either.
+  - Spelling: British English with Oxford `-ize` (colour, behaviour,
+    centre, trade-off; organize, sanitizer). Identifiers and fixed terms
+    keep theirs (CSS `color`, CI artifacts).
+  - Terms: WLAN, not WiFi or Wi-Fi. Products by their name in prose (Node
+    Exporter, Blackbox Exporter, JobIris); containers, services and jobs
+    as identifiers in backticks (`node-exporter`, `jobiris`).
+  - Repo name: `homelab-infra` is this repo, also in the vault.
+    `homelab-gitops` only where the public mirror itself is meant: the
+    README title, banner and badge, "About this repository", the mirror
+    skills and tooling. The export does not rename it, on purpose: a rule
+    would rewrite the paths `mirror-review` and the mirror checkout's
+    settings rely on.
 
 ## Secrets
 
