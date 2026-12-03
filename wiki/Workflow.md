@@ -14,7 +14,7 @@ flowchart TD
     V -- "success" --> P["job deploy\n(needs: validate)"]
     P --> H["webhook :9000 on Mnemosyne\ndeploy-handler.sh"]
     H --> X["fast-forward to the\nvalidated SHA"]
-    X --> G["per-file plan:\nup -d / force-recreate / build"]
+    X --> G["per-file plan:\nup -d / force-recreate / build / reload"]
     G --> Y["verify touched containers\nresult=ok / failed"]
     B --> W["Gitea repo webhook\nBoreas, Hephaestus, Zephyros, Daidalos, Eos"]
     W --> Z["git pull +\nhost-specific actions"]
@@ -41,6 +41,7 @@ The `deploy` job in `validate.yml` signs the commit SHA with an HMAC and calls t
 |---|---|
 | `docker-compose.yml` of a stack | `docker compose up -d` for that stack — this also starts a new stack |
 | A file a service bind-mounts (`alerts.yml`, Caddyfile, Alertmanager template, ...) | `--force-recreate` of exactly the services mounting it. A reload would keep the old inode. |
+| A file in a directory Prometheus mounts (`prometheus/`) | `POST /-/reload` instead of a recreate (`RELOAD` in `deploy_plan.py`): the directory mount shows the new file at once. A recreate when the compose file changed too. |
 | A file in a service's build context (`Dockerfile`, app code) | `docker compose build` + recreate |
 | A file no running service mounts or builds from | Nothing; reported as `manual=<stack>:unmapped` |
 | Any of the above, while a bind source of a service about to be (re)created is missing on the host | Nothing for that stack; reported as `failed`. Docker would create the missing source as an empty root-owned directory: a host-local config file becomes a directory, a data path on an unmounted disk lands on the root filesystem. |
@@ -176,9 +177,11 @@ Set the `.env` value **before** pushing. The handler runs `up -d` right after va
 ### Add a stack
 
 ```bash
-# 1. On Mnemosyne: create the directory and its .env before the push
+# 1. On Mnemosyne: create the directory, its .env and every bind source
+#    that is not in the repo (data paths, host-local files) before the push
 mkdir -p ~/stacks/<new-stack>
 nano ~/stacks/<new-stack>/.env
+mkdir -p /mnt/codex/<new-stack>
 
 # 2. In the repo: docker-compose.yml + .env.example, then push
 git add mnemosyne/stacks/<new-stack>/
@@ -187,7 +190,7 @@ git commit
 git push
 ```
 
-The handler sees a new `docker-compose.yml` and starts the stack. If the compose file uses `env_file: .env` or `${VAR:?}` and the `.env` is missing, `docker compose config` fails and the deploy turns red; a plain `${VAR}` would start with an empty value instead.
+The handler sees a new `docker-compose.yml` and starts the stack. If the compose file uses `env_file: .env` or `${VAR:?}` and the `.env` is missing, `docker compose config` fails and the deploy turns red; a plain `${VAR}` would start with an empty value instead. A missing bind source turns the deploy red as well (`event=missing_bind_source`) instead of letting Docker create it as a root-owned directory. The same holds for a mount added to an existing stack.
 
 ---
 
@@ -260,7 +263,7 @@ docker logs gitea-act-runner --tail 50
 | `deploy` red: "hook answered, but the handler produced no result line" | Wrong `DEPLOY_HOOK_SECRET` or hook id | Compare the Actions secret with `/etc/webhook/mnemosyne.env` |
 | `event=ff_failed` | Checkout on Mnemosyne diverged from `main` (edited on the host) | Inspect `git status` there; never edit versioned files on a server |
 | `event=sha_not_on_main` | Deploy called for a commit not on `main` | Re-run from a push to `main` |
-| `event=config_error` | `docker compose config` failed, e.g. a `${VAR:?}` missing in `.env` | Fix `.env` on the host, re-run the job |
+| `event=config_error` | `docker compose config` failed, e.g. a `${VAR:?}` missing in `.env` | Fix `.env` on the host, then `docker compose up -d` in `~/stacks/<stack>` (`--force-recreate <service>` for a changed mount). Re-running the job is a noop: the checkout is already at the SHA. |
 | `event=missing_bind_source` | A bind source of the stack does not exist on the host; the line before it names `service:path` | Create the file or directory (owner and mode as the service expects), then `docker compose up -d` in `~/stacks/<stack>` (`--force-recreate <service>` for a changed mount). Re-running the job is a noop: the checkout is already at the SHA. |
 | `event=verify_failed` | A touched container is restarting, exited or unhealthy | `docker compose logs` in that stack |
 | `manual=<stack>:unmapped` | Changed file reaches no container | Expected for files used outside containers; otherwise check the mount |
