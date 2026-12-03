@@ -88,7 +88,7 @@ HEATING_MODE_NAMES = {0: "Hot water only", 1: "Permanently reduced",
                       2: "Permanently normal", 3: "Heating + hot water", 4: "Off"}
 HEATING_MODES = (1, 2, 3)
 # Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
-# page, on a climate card, on the alert summary or banner, on the options
+# page, on a climate card, on the pill or banner, on the options
 # page's system figures) and closed by any tap.
 DETAILS = ("week", "rooms", "trends", "notifications", "system")
 
@@ -1612,10 +1612,11 @@ class Painter:
         "deploy": "deploy", "update": "update", "household": "washer"}
 
     def notifications(self, state: State, f: Frame, top: int) -> None:
-        """Notification centre, opened by a tap on the alert summary or the
-        banner: what fires now, critical first, then the feed of the last
-        days, newest first, under a header per day. A teal dot marks what is
-        new since the centre was last opened; what does not fit is counted."""
+        """Notification centre, opened by the pill (a pull or a tap) or a
+        tap on the critical banner: what fires now, critical first, then the
+        feed of the last days, newest first, under a header per day. A teal
+        dot marks what is new since the centre was last opened; what does
+        not fit is counted."""
         t = self.t
         critical = [a for a in state.alerts if a.get("severity") == "critical"]
         active = critical + [a for a in state.alerts if a not in critical]
@@ -1733,11 +1734,10 @@ class Painter:
             image = self.icon("wlan_off", 36, self.t.warning)
             left = left.union(self.s.blit(image, image.get_rect(midleft=(x, mid))))
             x = left.right + 12
-        # What is new the pill at the top shows (App.draw_pill).
+        # Display only: the pill at the top opens the centre and shows what
+        # is new (App.draw_pill), one way in instead of two.
         if summary:
             left = left.union(self.text("label", summary, self.t.muted, (x, y)))
-        if alerts or state.feed:
-            self.hit(left.union(pygame.Rect(64, y, 0, left.h)), ("open", "notifications"))
         # Data health on the right: the homelab part, then each calendar
         # that failed for longer than calendar_stale_after or never loaded.
         notes = []

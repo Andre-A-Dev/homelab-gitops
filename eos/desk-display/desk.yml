@@ -80,7 +80,7 @@ source:
   gitea_refresh: 10m
 
 feed:
-  # Notification centre (tap on the alert summary or the banner): alerts as
+  # Notification centre (the pill at the top, or the banner): alerts as
   # Alertmanager sends them to ntfy (no silenced, muted or watchdog ones),
   # recorded while the client runs, plus backups, system updates and deploys
   # from Prometheus. Older entries drop out.

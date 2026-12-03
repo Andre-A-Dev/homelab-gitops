@@ -435,9 +435,9 @@ The notification centre is a shade over the page, like on a phone: a
 finger landing in the top 100 px and moving down pulls it, on `STANDBY`
 too (which wakes into `ACTIVE`); let go, it follows a flick, else it opens
 once past a third of the way. On the open centre a push up closes it the
-same way. A tap on the pill at the top, on the alert summary in the footer
-("2 alerts · 1 critical", or the dot alone) or on the critical banner slides
-it in, any tap slides it out. The pill is the shade's handle: grey in
+same way. A tap on the pill at the top or on the critical banner, which
+covers it, slides it in, any tap slides it out. The footer only shows
+the status, it opens nothing. The pill is the shade's handle: grey in
 `ACTIVE`, on `STANDBY` only while something is new (then in the accent
 colour, as in `ACTIVE`), at the shade's lower edge while it moves or is
 open, never over a critical banner. Taps while it slides are ignored. A new
