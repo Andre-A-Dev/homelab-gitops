@@ -256,12 +256,14 @@ animation:
   # Swipe: the new page slides in, footer and pager stay put.
   slide: 240ms
   # Opening a detail page or the options: the page fades in over the old
-  # one. The power dialog: the shade darkens, the panel fades in and grows
-  # from 96 %.
-  open: 220ms
+  # one, easing in and out (220 ms easing out looked like a cut).
+  open: 350ms
   # Closing any of them, and the power dialog's next step: the old frame
-  # fades out over the new one.
-  close: 150ms
+  # fades out over the new one, the same way.
+  close: 250ms
+  # The power dialog: the shade darkens, the panel fades in and grows
+  # from 96 %.
+  dialog: 220ms
   # Backlight ramps instead of jumping, like dawn and dusk: up when waking
   # (also to the 5 % of a night peek), down when dimming. Full-range times.
   wake: 250ms

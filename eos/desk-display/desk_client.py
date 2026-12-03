@@ -2185,8 +2185,9 @@ class App:
         # the brightness ramp, which only softens the step to 5 %.
         self.touch_s = parse_duration(config.get("animation.touch"), 0.4)
         self.slide_s = parse_duration(config.get("animation.slide"), 0.24)
-        self.open_s = parse_duration(config.get("animation.open"), 0.22)
-        self.close_s = parse_duration(config.get("animation.close"), 0.15)
+        self.open_s = parse_duration(config.get("animation.open"), 0.35)
+        self.close_s = parse_duration(config.get("animation.close"), 0.25)
+        self.dialog_s = parse_duration(config.get("animation.dialog"), 0.22)
         # (start, duration, style, frame left behind) while an overlay opens
         # or closes, see open_overlay and compose_reveal.
         self.reveal: tuple[float, float, str, pygame.Surface] | None = None
@@ -2404,7 +2405,7 @@ class App:
             # card was too restless, 2026-11-25), animation.close otherwise.
             # The surface still holds the last frame: the one to leave.
             if overlay == "power" and self.overlay is None:
-                style, span = "dialog", self.open_s
+                style, span = "dialog", self.dialog_s
             elif overlay in (*DETAILS, "options"):
                 style, span = "fade", self.open_s
             else:
@@ -2766,7 +2767,11 @@ class App:
             return
         e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
         if style == "fade":
-            before.set_alpha(round(255 * (1 - e)))
+            # Ease in and out: with the ease-out above two thirds of the fade
+            # were done in the first ~70 ms, 2-4 frames on the Pi, and it
+            # looked like a cut (2026-11-25).
+            s = t * t * (3 - 2 * t)
+            before.set_alpha(round(255 * (1 - s)))
             self.surface.blit(before, (0, 0))
             return
         # The dialog: shade darkens, panel fades in and grows a little.
