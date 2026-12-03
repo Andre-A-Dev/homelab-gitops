@@ -534,6 +534,11 @@ class Theme:
         "accent": "#D182B4", "touch": "#B77616",
         "boot_glow_1": "#543B1C", "boot_glow_2": "#57272F", "boot_glow_3": "#744839",
     }
+    # Standby contrast "high" (options page), on top of "dark" and
+    # "light_standby": every text in the text colour, titles too, on black;
+    # the cards keep only their hairline edge. Status and calendar colours
+    # stay. Own palettes, as the flip cards and other caches go by name.
+    HIGH_CONTRAST: ClassVar[dict[str, str]] = {"bg": "#000000", "surface": "#000000"}
 
     def __init__(self, config: Config):
         dark = {**self.DEFAULTS, **(config.get("theme") or {})}
@@ -545,6 +550,11 @@ class Theme:
                          for name, palette in (("dark", dark), ("light", light),
                                                ("night", night),
                                                ("light_standby", light_standby))}
+        for name in ("dark", "light_standby"):
+            base = self.palettes[name]
+            self.palettes[f"{name}_high"] = {
+                **base, "muted": base["text"], "accent": base["text"],
+                **{key: hex_to_rgb(value) for key, value in self.HIGH_CONTRAST.items()}}
         self.name = ""
         self.use("dark")
         sans = config.get("typography.sans", "IBM Plex Sans")
@@ -582,8 +592,8 @@ class Theme:
         }
 
     def use(self, name: str) -> None:
-        """Switch the colours to palette name ("dark", "light", "night" or
-        "light_standby")."""
+        """Switch the colours to palette name ("dark", "light", "night",
+        "light_standby", or "dark_high" and "light_standby_high")."""
         if name != self.name:
             for key, value in self.palettes[name].items():
                 setattr(self, key, value)
@@ -3966,8 +3976,11 @@ class App:
                  and self.settings["theme"] == "light")
         berry = (self.mode in (STANDBY, FOCUS, BOOT) and not self.night
                  and self.settings["theme"] == "light")
-        p.t.use("light" if light else "light_standby" if berry
-                else "night" if self.mode == NIGHT_PEEK else "dark")
+        palette = ("light" if light else "light_standby" if berry
+                   else "night" if self.mode == NIGHT_PEEK else "dark")
+        if self.mode == STANDBY and self.high_contrast:
+            palette += "_high"            # standby contrast "high", see Theme
+        p.t.use(palette)
         # Layered the page goes onto the transparent layer, the glow into
         # its canvas only (present puts them together).
         self.layered = p.layered = self.glow_layer() > 0
@@ -3982,13 +3995,7 @@ class App:
         if self.slide and (self.mode != ACTIVE
                            or now - self.slide[0] >= self.slide_s * (1 - self.slide[3])):
             self.slide = None
-        muted = p.t.muted
-        if self.mode == STANDBY and self.high_contrast:
-            p.t.muted = p.t.text          # standby contrast "high": no grey text
-        try:
-            self.draw_screen(now, state, frame)
-        finally:
-            p.t.muted = muted
+        self.draw_screen(now, state, frame)
         level = self.ramp_level(now)
         self.layer_visible = Painter.visible(level) if self.backlight.emulated else 1.0
         self.frame_share = self.backlight.frame_share(level)

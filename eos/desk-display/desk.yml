@@ -32,7 +32,9 @@ display:
   # Against LCD image retention the whole frame steps to another offset
   # within this many pixels every minute. 0 disables it.
   shift_px: 3
-  # "high" draws the grey (muted) texts in the text colour on STANDBY.
+  # "high" draws every text on STANDBY in the text colour, the grey (muted)
+  # ones and the card titles (accent) too, on black; cards keep only their
+  # edge. Not on the focus screen.
   # This, brightness.standby/active/night_peek and night.start/end are the
   # defaults of the options page; what is changed there lives on Eos in
   # ~/.config/desk-display/settings.yml and wins over this file.
