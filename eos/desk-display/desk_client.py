@@ -2469,6 +2469,28 @@ class Painter:
         pygame.draw.rect(self.s, self.t.hairline, panel, width=2, border_radius=18)
         return panel
 
+    # The page behind the notification centre: scaled down by SHADE_BLUR and
+    # up again, then SHADE_TINT (alpha) of bg over it. At 190 the muted feed
+    # lines keep 3.2:1 over the brightest spot, the blurred flip clock
+    # (5.4:1 on plain bg); at 180 they drop below 3:1. Below a blur of 40
+    # the clock's digits stay readable.
+    SHADE_TINT = 190
+    SHADE_BLUR = 40
+
+    def frosted(self, frame: pygame.Surface) -> pygame.Surface:
+        """The page behind the notification centre, blurred and tinted with
+        bg: scaled down (smoothscale averages every pixel on the way) and up
+        again (bilinear), the tint put on while small. Once per gesture, not
+        per frame: smoothscale has no SIMD on ARM."""
+        w, h = frame.get_size()
+        small = pygame.transform.smoothscale(frame, (w // self.SHADE_BLUR,
+                                                     h // self.SHADE_BLUR))
+        tint = pygame.Surface(small.get_size())
+        tint.fill(self.t.bg)
+        tint.set_alpha(self.SHADE_TINT)
+        small.blit(tint, (0, 0))
+        return pygame.transform.smoothscale(small, (w, h))
+
     def focus_dialog(self, pick: float, left: float | None, ends: datetime,
                      conflict: str | None) -> None:
         """Tap on the clock: a stepper (5 min steps, starting at the duration
@@ -3407,14 +3429,18 @@ class App:
         # The notification centre as a shade over the page: dragged by a
         # finger (edge and finger y where the drag began), then settling
         # open or closed (start, from, to, duration); its lower edge in
-        # pixels from the top. Drawn once per gesture into shade_buffer.
+        # pixels from the top. Drawn once per gesture into shade_buffer,
+        # transparent: it slides over shade_backdrop, which stays put.
         self.shade_s = parse_duration(config.get("animation.shade"), 0.3)
         self.shade_drag: tuple[float, int] | None = None
         self.shade_settle: tuple[float, float, float, float] | None = None
         self.shade_edge = 0.0
         self.shade_new_after = 0.0       # the teal dots on the shade, see start_shade
         self.shade_fresh = False         # shade_buffer must be drawn anew
-        self.shade_buffer = self.surface.copy()
+        self.shade_buffer = self.layer.copy()
+        # The page behind the centre, frosted (capture_backdrop): palette
+        # name and image, or None before the first time.
+        self.shade_backdrop: tuple[str, pygame.Surface] | None = None
         # Footer icons and pager fade under the shade (draw_faded).
         self.fade_layer = self.layer.copy()
         # The pill while a feed entry is unread (update_pill): its pulse and
@@ -3671,6 +3697,10 @@ class App:
             else:
                 style, span = "fade", self.close_s
             self.reveal = (now, span, style, self.frame_copy()) if span > 0 else None
+        if overlay == "notifications" and fade and overlay != self.overlay:
+            # Not slid in (from a detail page, or animation.shade 0): the
+            # centre frosts the frame it leaves.
+            self.capture_backdrop()
         self.overlay, self.overlay_at = overlay, now
         if overlay == "focus":
             self.focus_pick = self.focus_last     # a cancelled change is forgotten
@@ -3898,6 +3928,21 @@ class App:
         pygame.transform.smoothscale(self.painter.glow_canvas(), frame.get_size(), frame)
         frame.blit(self.layer, (0, 0))
         return frame
+
+    def capture_backdrop(self) -> None:
+        """The frame as drawn so far, page and glow, frosted for the
+        notification centre (Painter.frosted), in the palette it has."""
+        self.shade_backdrop = (self.painter.t.name, self.painter.frosted(self.frame_copy()))
+
+    def backdrop(self, height: int) -> None:
+        """The frosted page behind the centre over the frame's top height
+        rows; plain bg where the palette changed since (night, theme)."""
+        p = self.painter
+        area = pygame.Rect(0, 0, p.width, height)
+        if self.shade_backdrop is not None and self.shade_backdrop[0] == p.t.name:
+            p.s.blit(self.shade_backdrop[1], area, area)
+        else:
+            p.s.fill(p.t.bg, area)
 
     def act(self, action: tuple, now: float) -> None:
         kind = action[0]
@@ -4356,6 +4401,8 @@ class App:
                 # cost a few ms a frame on the Pi 4.
                 self.compose_page(state, frame, top, *motion)
             else:
+                if page == "notifications":
+                    self.backdrop(p.shade_bottom)
                 getattr(p, page)(state, frame, top)
             if self.mode == ACTIVE and self.overlay in DETAILS and self.overlay != "notifications":
                 # The system trends were opened from the options page: back there.
@@ -4496,18 +4543,22 @@ class App:
     def compose_shade(self, state: State, frame: Frame, top: int, edge: float) -> None:
         """The notification centre as a shade over the page, its lower edge
         at edge. Drawn once per gesture (shade_fresh), then only moved: the
-        page beneath and the glow are what costs a frame."""
+        page beneath and the glow are what costs a frame. Frosted glass: the
+        blurred page (captured with the gesture's first frame, the page
+        beneath already drawn) stays put, the centre's content slides."""
         p = self.painter
         if self.shade_fresh:
             self.shade_fresh = False
+            self.capture_backdrop()
             target, hits = p.s, len(p.hits)
             p.s = self.shade_buffer
-            self.shade_buffer.fill(p.t.bg)
+            self.shade_buffer.fill((0, 0, 0, 0))
             p.notifications(state, replace(frame, feed_new_after=self.shade_new_after), top)
             p.s = target
             del p.hits[hits:]
         e = round(edge)
         if e > 0:
+            self.backdrop(e)
             p.s.blit(self.shade_buffer, (0, 0),
                      pygame.Rect(0, p.shade_bottom - e, p.width, e))
             pygame.draw.line(p.s, p.t.hairline, (64, e), (p.width - 64, e))
@@ -4862,6 +4913,13 @@ def snapshot(app: App, out_dir: Path) -> int:
         progress["open"], progress["issues"], data["gitea"]["due"] = 0, [], []
         return data
 
+    def frost_home(wall: datetime) -> None:
+        """The open centre over the home page, as if pulled from there."""
+        overlay, app.overlay, app.page = app.overlay, None, 0
+        app.render(now, wall)
+        app.capture_backdrop()
+        app.overlay = overlay
+
     flip = app.painter.flip
     # After home, homelab and, in the mock's heating mode, heating.
     gitea_page = State(data=base).pages().index("gitea")
@@ -4949,6 +5007,8 @@ def snapshot(app: App, out_dir: Path) -> int:
         app.overlay, app.power_action = overlay, action
         app.source.state.data = data
         app.source.state.fetched_at = now
+        if overlay == "notifications":
+            frost_home(wall)
         app.render(now, wall)
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
@@ -5043,6 +5103,8 @@ def snapshot(app: App, out_dir: Path) -> int:
         app.source.state.data = data
         app.source.state.fetched_at = now
         flip.shown, flip.prev = None, ""
+        if overlay == "notifications":
+            frost_home(wall)
         app.render(now, wall)
         path = out_dir / f"light-{name}{suffix}"
         pygame.image.save(app.surface, str(path))
