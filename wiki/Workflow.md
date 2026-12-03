@@ -16,7 +16,7 @@ flowchart TD
     H --> X["fast-forward to the\nvalidated SHA"]
     X --> G["per-file plan:\nup -d / force-recreate / build"]
     G --> Y["verify touched containers\nresult=ok / failed"]
-    B --> W["Gitea repo webhook\nBoreas, Hephaestus, Zephyros, Daidalos"]
+    B --> W["Gitea repo webhook\nBoreas, Hephaestus, Zephyros, Daidalos, Eos"]
     W --> Z["git pull +\nhost-specific actions"]
 ```
 

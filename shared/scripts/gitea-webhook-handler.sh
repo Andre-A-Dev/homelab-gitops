@@ -97,6 +97,14 @@ case "$HOST" in
     # deploy. clusters/daidalos/ is reconciled by Flux, not by this handler.
     ;;
 
+  eos)
+    # Nothing to apply yet: the shared files are symlinks into the checkout
+    # and the desk client runs from it. Restarting the client on changes
+    # under eos/desk-display/ comes with its systemd unit; until then such a
+    # change needs a manual restart. eos/modprobe/ and eos/journald/ are
+    # copies (host-setup.sh): always a manual step.
+    ;;
+
   *)
     log "ERROR: no deploy logic for host '$HOST' - pulled, nothing restarted"
     exit 1

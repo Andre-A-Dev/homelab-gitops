@@ -28,7 +28,7 @@ services:
       # Egress allow list for webhooks and other outgoing requests ([webhook] key
       # is deprecated since v28). lax: public targets always pass, private ones
       # only if listed here - same behaviour as the old webhook-only setting.
-      - GITEA__security__ALLOWED_HOST_LIST=host.docker.internal,172.17.0.1,192.168.1.11,192.168.1.13,192.168.1.x,100.y.y.y
+      - GITEA__security__ALLOWED_HOST_LIST=host.docker.internal,172.17.0.1,192.168.1.11,192.168.1.13,192.168.1.x,100.y.y.y,192.168.1.x
       - GITEA__security__EGRESS_MODE=lax
       - GITEA__metrics__ENABLED=true
     volumes:
