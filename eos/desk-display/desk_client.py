@@ -840,6 +840,10 @@ class App:
         self.running = True
         if backend == "kmsdrm":
             os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")
+            # On the Pi 4 (Debian 13, SDL 2.32, Mesa 26) the default renderer
+            # left the primary plane black; only the cursor plane showed.
+            # The GLES2 renderer presents the frame (tested on Eos 2026-11-20).
+            os.environ.setdefault("SDL_RENDER_DRIVER", "opengles2")
         elif backend == "headless":
             os.environ["SDL_VIDEODRIVER"] = "dummy"
 

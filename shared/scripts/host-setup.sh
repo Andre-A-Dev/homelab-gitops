@@ -292,8 +292,53 @@ case "$HOST" in
       "hc-ping.com|Healthchecks ping, URL in Healthchecks.io"
     )
     ;;
+  eos)
+    # Desk display, Pi 4 on Raspberry Pi OS 64-bit, no Docker: eos/README.md.
+    APT_PACKAGES=(
+      git curl
+      webhook                          # Gitea repo webhook
+      apticron msmtp msmtp-mta         # wiki/Update-Notifications.md
+      prometheus-node-exporter prometheus-node-exporter-collectors
+      python3-pygame python3-yaml python3-icalendar # desk_client.py, sources.py
+      libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri # SDL KMSDRM needs EGL/GLES; pygame does not pull them in
+      fonts-ibm-plex fontconfig        # fontconfig brings fc-match, which the client resolves fonts with
+    )
+    LINKS=(
+      "shared/scripts/system-update.sh|/usr/local/bin/system-update"
+      "shared/scripts/gitea-pull.sh|$HOME/bin/gitea-pull.sh"
+      "shared/apticron/apticron.conf|/etc/apticron/apticron.conf"
+    )
+    COPIES=(
+      "eos/modprobe/rpi-brcmfmac.conf|/etc/modprobe.d/rpi-brcmfmac.conf"   # WLAN firmware hang, reboot after copying
+      "eos/journald/50-persistent.conf|/etc/systemd/journald.conf.d/50-persistent.conf"
+    )
+    EXECUTABLES=(
+      "/usr/bin/tailscale|Tailscale apt repo (pkgs.tailscale.com), then tailscale up"
+    )
+    UNITS=(
+      "tailscaled.service|enabled"
+      "webhook.service|enabled"
+      "prometheus-node-exporter.service|enabled"
+    )
+    FILES=(
+      "/etc/systemd/system/webhook.service|host-local unit, not in the repo"
+      "$REPO_ROOT/shared/webhook/hooks.json|only the gitea-pull hook, as on Daidalos"
+      "/etc/msmtprc|credentials, wiki/Update-Notifications.md"
+      "/etc/ssh/sshd_config.d/10-no-password.conf|RUNBOOK \"Disable SSH Password Login\""
+      "/etc/system-update.conf|TEXTFILE_DIR=/var/lib/prometheus/node-exporter, as on Daidalos"
+      "/var/log/system-update.log|shared/README.md, Installation"
+      "/etc/apticron/apticron.local.conf|recipients, wiki/Update-Notifications.md"
+      "/var/log/webhook-handler.log|written by gitea-webhook-handler.sh as the login user"
+      "/var/lib/prometheus/node-exporter|created by prometheus-node-exporter"
+    )
+    GROUPS_NEEDED=(video render input)  # manual client runs: backlight, DRM, touch
+    USER_CRON=(
+      "gitea-pull.sh|*/15 * * * * $HOME/bin/gitea-pull.sh"
+      "hc-ping.com|Healthchecks ping, URL in Healthchecks.io"
+    )
+    ;;
   *)
-    echo "No host branch for '$HOST' in $0 yet (configured: hephaestus, boreas, zephyros, daidalos)." >&2
+    echo "No host branch for '$HOST' in $0 yet (configured: hephaestus, boreas, zephyros, daidalos, eos)." >&2
     exit 2
     ;;
 esac

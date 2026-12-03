@@ -205,37 +205,61 @@ unreadable at arm's length. A month view was rejected for the same reason.
 - `updated` is the age of the Netatmo reading itself. Office, 7 days: p95
   22 min, max 42 min, hence `climate.stale_after: 45m`.
 
-## Open before the device
+## On the device (2026-11-20)
 
-- Rotation to landscape: the Touch Display 2 is natively portrait,
-  720x1280, and per the Raspberry Pi docs `rotate=` in `cmdline.txt` only
-  turns the text console. So the client draws landscape and rotates frame
-  and touch itself (`display.rotate`, kmsdrm only; tested for all four
-  angles with a dummy display). On the device: is it 90 or 270, and does
-  touch land where the finger is? Try `DESK_DISPLAY_ROTATE=270`.
-- Backlight sysfs device name and write permission (udev rule), and whether
-  level 0 is truly dark.
-- Does one tap arrive twice, as on the rack panel? (`input.debounce`)
+Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
+
+- Rotation: `display.rotate: 90` is right; touch lands under the finger.
+- Display: `card1-DSI-1` (vc4), 720x1280. SDL's KMSDRM needs Mesa's EGL/GLES
+  (`libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri`; pygame does not pull
+  them in) and `SDL_RENDER_DRIVER=opengles2`: with the default renderer only
+  the cursor plane showed, the frame stayed black. The client sets it.
+- Backlight: `/sys/class/backlight/panel_backlight@1`, levels 0–31, group
+  `video` may write it, no udev rule needed. Level 0 is dark.
+- Touch: Goodix capacitive on I²C (`event0`); taps arrive once.
+- Fonts: `fc-match` comes with `fontconfig`, not with `fonts-ibm-plex`.
+- WLAN: the Pi's brcmfmac firmware hung after a WPA3 (SAE) external-auth
+  failure while roaming between FritzBox and repeater ("Ext Auth request to
+  supplicant failed (-22)", then every scan failing with -52). Raspberry Pi's
+  own `rpi-brcmfmac.conf` misses the SAE_EXT bit (raspberrypi/linux #7634,
+  #7730); `/etc/modprobe.d/rpi-brcmfmac.conf` with
+  `options brcmfmac roamoff=1 feature_disable=0x2282000` (same name, so it
+  replaces the shipped file) keeps the Pi on WPA2. In the repo:
+  `eos/modprobe/rpi-brcmfmac.conf`.
+- Journal: Pi OS ships `Storage=volatile`; `/etc/systemd/journald.conf.d/50-persistent.conf`
+  (`Storage=persistent`, `SystemMaxUse=100M`) keeps the previous boot. In the
+  repo: `eos/journald/50-persistent.conf`.
+- Host setup: `shared/scripts/host-setup.sh` has an `eos` branch (packages,
+  links, both copies above, units, cron); run it on Eos as the login user.
+- One spontaneous reset during the first test: PM_RSTS `0x1000`, a real
+  power-on reset (supply gone), `get_throttled` `0x0` afterwards. Not seen
+  again; if it recurs, check the display's GPIO power lead (pins 2/6).
+
+Still open:
+
 - Standby contrast: is the grey (`muted`) text still readable at 15 %
   backlight (Next card times, date, footer)? If not, raise
   `brightness.standby` or use `text` instead of `muted` there.
+- Night screen needs a redesign (user, 2026-11-20).
 - Trust Caddy's internal root CA on Eos, otherwise the client cannot read
   `prometheus.home` and `alertmanager.home`.
 - `DESK_CALENDAR_PRIVATE_URL` / `DESK_CALENDAR_WORK_URL` /
   `DESK_CALENDAR_USER` / `DESK_CALENDAR_PASSWORD` in a root-owned
   `EnvironmentFile` (mode 600) for the client's systemd unit.
-- `icalendar` on Eos: check whether Raspberry Pi OS packages a recent enough
-  version (developed against 7.3.0), otherwise a venv with the pinned one.
+- `icalendar` on Eos: Debian ships 6.0.1 (`python3-icalendar`), developed
+  against 7.3.0. The calls used exist in 6.x; confirm with the first CalDAV
+  run on the device, a venv with the pinned version only if that fails.
 - Nextcloud reachable from Eos at `cloud.yourdomain.dedyn.io`. Works from
   AstraeusNX in the LAN (CalDAV test 2026-11-16); Eos sits in the same LAN.
-- Node setup: `claude-ro`, Node Exporter, scrape target, heartbeat alert,
-  pull deploy, systemd unit for the client.
+- Node setup: Node Exporter, scrape target, heartbeat alert, pull deploy
+  (webhook + cron), systemd unit for the client. Done: Tailscale, repo via
+  read-only deploy key, `claude-ro`, Healthchecks heartbeat in the crontab.
 - Backlight during boot: until the client runs, the panel sits at the
   kernel's default brightness, full at 3 a.m. after a power cut. Find a way
   to boot dark (overlay parameter or a udev rule writing `brightness` 0 on
   `add`) and check it at night.
 - Time zone: `timedatectl` must say `Europe/Berlin`; Raspberry Pi OS does
-  not set it on its own. Night mode and every calendar time (`to_local`)
+  not set it on its own (on Eos it does, set in the Imager; 2026-11-20). Night mode and every calendar time (`to_local`)
   follow the system zone.
 - Clock before NTP: the Pi 4 has no RTC, so after a power cut the time is
   the last saved one (`fake-hwclock`) until NTP syncs, and night mode can
