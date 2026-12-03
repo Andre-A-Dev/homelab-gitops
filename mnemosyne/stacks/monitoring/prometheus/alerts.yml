@@ -430,17 +430,22 @@ groups:
       summary: "{{ $labels.instance }}: smartctl reports code {{ $value }} for {{ $labels.device }}"
       description: "Low bits set — command, access or health failure, not just log entries."
 
-  # Coverage guard. Compares each host against its own 7-day maximum
-  # instead of a hardcoded number, so it survives adding a disk and still
-  # catches a disk silently dropping out of the scan.
+  # Coverage guard. Compares each host against its own fixed expected disk
+  # count. A rolling maximum would resolve by itself once a disk stays gone,
+  # so adding or removing a disk is a deliberate change of the number here.
+  # The last branch fires for a smartctl instance without an expected count:
+  # a new host gets its line in the same change.
   - alert: SmartctlCoverageDropped
-    expr: smartctl_devices < max_over_time(smartctl_devices[7d])
+    expr: |
+      smartctl_devices{instance="mnemosyne"} < 3
+      or smartctl_devices{instance="daidalos"} < 2
+      or (smartctl_devices unless smartctl_devices{instance=~"mnemosyne|daidalos"})
     for: 15m
     labels:
       severity: warning
     annotations:
       summary: "{{ $labels.instance }}: SMART coverage dropped to {{ $value }} device(s)"
-      description: "A disk disappeared from the scan. Check permissions, cabling, power."
+      description: "A disk disappeared from the scan, or this instance has no expected count in the rule yet. Check permissions, cabling, power."
 
   # Added 2026-10-18 after the two NVMe-in-USB enclosures on mnemosyne went
   # unmonitored for days: the auto-scan found them, but used "-d sat", and
