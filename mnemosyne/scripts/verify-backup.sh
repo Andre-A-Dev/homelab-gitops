@@ -505,8 +505,8 @@ echo ""
 
 # ── Disk space ─────────────────────────────────────────────────────────────────
 # Checks both the backup drive and the data drive. Warns at WARN_THRESHOLD%,
-# fails at CRIT_THRESHOLD%. The ntfy disk-space alert script runs separately
-# at 08:00 via cron — these checks are the quarterly manual verification.
+# fails at CRIT_THRESHOLD%. Continuous alerting on disk space is Prometheus'
+# job (DiskSpace*, DataDisk*, BackupDisk*); this is the daily snapshot.
 
 # ── Check coverage ─────────────────────────────────────────────────────────────
 # Cross-checks this script against backup-services.sh: every service declared

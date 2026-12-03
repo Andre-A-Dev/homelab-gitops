@@ -1,5 +1,5 @@
 [Unit]
-Description=Run Docker Container Update Metrics every 2 hours
+Description=Run Docker Container Update Metrics every 24 hours
 Requires=container-update-metrics.service
 
 [Timer]
