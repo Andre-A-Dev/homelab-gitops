@@ -66,6 +66,13 @@ one moves, 10 fps otherwise):
 CO₂ colours: below 1000 ppm ok, below 1400 warning, above critical plus
 "ventilate".
 
+Text size rule, for reading from the desk (~50 cm) on the real panel
+(8.28 px/mm): anything that carries information is at least 28 px, a cap
+height of ~2.4 mm or ~16 arcmin, the usual ergonomic minimum for screen
+text. Only the week page's titles and times stay at 26 px, so a column
+keeps ~14 lines. Sizes live in `Theme`; check new screens with
+`DESK_DISPLAY_PREVIEW=real`.
+
 ### Run on a workstation
 
 The system Python on AstraeusNX has no pygame; use the repo's `.venv`

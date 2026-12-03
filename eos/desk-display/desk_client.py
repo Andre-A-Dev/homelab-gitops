@@ -334,20 +334,25 @@ class Theme:
             setattr(self, name, hex_to_rgb(value))
         sans = config.get("typography.sans", "IBM Plex Sans")
         mono = config.get("typography.mono", "IBM Plex Mono")
+        # Sizes for the real panel (8.28 px/mm) read from the desk, ~50 cm:
+        # text that carries information is at least 28 px, a cap height of
+        # ~2.4 mm or ~16 arcmin, the usual ergonomic minimum for screen text.
+        # Exceptions: week titles (26 px, so a column keeps ~14 lines) and
+        # the mono times next to them.
         self.fonts = {
             "flip": self._font(sans, 180, bold=True),
             "clock_peek": self._font(mono, 150),
             "date": self._font(sans, 36),
             "value": self._font(mono, 56),
             "unit": self._font(sans, 28),
-            "label": self._font(sans, 24),
+            "label": self._font(sans, 28),
             "title": self._font(sans, 30, bold=True),
-            "host": self._font(sans, 30),
+            "host": self._font(sans, 34),
             "event": self._font(sans, 28),
             "agenda": self._font(sans, 26),
-            "agenda_day": self._font(sans, 24, bold=True),
-            "agenda_time": self._font(mono, 24),
-            "banner": self._font(sans, 26, bold=True),
+            "agenda_day": self._font(sans, 28, bold=True),
+            "agenda_time": self._font(mono, 26),
+            "banner": self._font(sans, 32, bold=True),
         }
 
     @staticmethod
@@ -556,15 +561,18 @@ class Painter:
         if not events:
             self.text("event", "Nothing planned", self.t.muted, box.topleft)
             return
+        # Title column from the widest "when" text, not a fixed offset: it
+        # moves with the font size.
+        title_x = box.x + 22 + self.t.fonts["label"].size("Tomorrow 00:00")[0] + 24
         for i, (start, end, event) in enumerate(events):
             y = box.y + i * 52
             colour = (self.t.cal_work if event.get("calendar") == "work"
                       else self.t.cal_private)
-            pygame.draw.rect(self.s, colour, (box.x, y + 2, 6, 32), border_radius=3)
+            pygame.draw.rect(self.s, colour, (box.x, y + 4, 6, 32), border_radius=3)
             self.text("label", when_text(start, end, bool(event.get("all_day")), f.wall),
-                      self.t.muted, (box.x + 22, y + 6))
+                      self.t.muted, (box.x + 22, y + 20), "midleft")
             self.text("event", event.get("title", "?"), self.t.text,
-                      (box.x + 232, y), max_width=box.right - box.x - 232)
+                      (title_x, y + 20), "midleft", max_width=box.right - title_x)
 
     def climate(self, state: State, f: Frame, area: pygame.Rect) -> None:
         indoor, outdoor = state.climate("indoor"), state.climate("outdoor")
@@ -682,7 +690,8 @@ class Painter:
         else:
             self.text("agenda_time", f"{start:%H:%M}", self.t.muted,
                       (col.x + 16, y + 19), "midleft")
-        x = col.x + 112
+        x = col.x + 16 + 18 + max(self.t.fonts["label"].size("all day")[0],
+                                  self.t.fonts["agenda_time"].size("00:00")[0])
         self.text("agenda", event.get("title", "?"), self.t.muted if done else self.t.text,
                   (x, y + 19), "midleft", max_width=col.right - x)
 
@@ -701,13 +710,13 @@ class Painter:
                         "Alerts")
         if not state.alerts:
             self.text("host", "No active alerts", self.t.muted, box.topleft)
-        for i, alert in enumerate(state.alerts[:max(1, box.h // 80)]):
-            y = box.y + i * 80
-            self.dot(self.t.status(alert.get("severity", "")), (box.x + 10, y + 20))
+        for i, alert in enumerate(state.alerts[:max(1, box.h // 92)]):
+            y = box.y + i * 92
+            self.dot(self.t.status(alert.get("severity", "")), (box.x + 10, y + 22))
             self.text("host", alert.get("name", "?"), self.t.text, (box.x + 34, y),
                       max_width=box.w - 34)
             self.text("label", alert.get("summary") or alert.get("instance", ""),
-                      self.t.muted, (box.x + 34, y + 40), max_width=box.w - 34)
+                      self.t.muted, (box.x + 34, y + 46), max_width=box.w - 34)
 
     # -- overlays -----------------------------------------------------------
 
