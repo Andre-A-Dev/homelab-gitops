@@ -620,8 +620,6 @@ class Renderer:
             self._text(value, "small_mono", t.text if ok else t.warning,
                        (170, y))
             y += 50
-        self._text("Buttons work on the panel only, never from the mirror.",
-                   "tiny", t.faint, (40, 340))
         pygame.draw.line(self.surface, t.hairline, (620, 32), (620, 368))
 
         self._text("Stay awake", "small", t.muted, (660, 36))
