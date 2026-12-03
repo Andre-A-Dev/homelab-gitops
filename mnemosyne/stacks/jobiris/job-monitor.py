@@ -48,7 +48,7 @@ PRUNABLE_STATUSES = ("Neu", "Archiviert")
 MANUAL_PROFILE = "manual"
 REQUEST_TIMEOUT = 30
 REQUEST_DELAY = 1.0  # seconds between API calls, be polite to a public service
-PAGE_SIZE = 50
+PAGE_SIZE = 250  # API maximum; only page 1 is fetched, search_jobs warns on truncation
 LOG_MAX_BYTES = 1_000_000  # 1 MB
 LOG_BACKUP_COUNT = 5
 
@@ -155,6 +155,7 @@ def init_db(db_path: Path) -> sqlite3.Connection:
             notes             TEXT,
             profile           TEXT,
             tag               TEXT,
+            search_term       TEXT,
             status            TEXT DEFAULT 'Neu',
             status_changed_at TEXT,
             applied_at        TEXT,
@@ -180,6 +181,7 @@ def init_db(db_path: Path) -> sqlite3.Connection:
         "applied_at":        "TEXT",
         "lat":               "REAL",
         "lon":               "REAL",
+        "search_term":       "TEXT",
     })
     return conn
 
@@ -199,9 +201,9 @@ def mark_seen(conn: sqlite3.Connection, job: dict, profile_name: str) -> None:
             (refnr, titel, arbeitgeber, ort, url, lat, lon,
              distance_home_km, distance_home, published_at,
              salary, salary_from, home_office,
-             ignore_match, notes, profile, tag,
+             ignore_match, notes, profile, tag, search_term,
              status, status_changed_at, applied_at, first_seen)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, NULL, ?)
         """,
         (
             job["refnr"],
@@ -220,6 +222,7 @@ def mark_seen(conn: sqlite3.Connection, job: dict, profile_name: str) -> None:
             job.get("_ignore_match"),
             profile_name,
             job.get("_tag", profile_name),
+            job.get("_search_term"),
             status,
             now,
             now,
@@ -310,7 +313,15 @@ def search_jobs(term: str, location: dict, defaults: dict, veroeffentlichtseit):
         log.warning("API request failed (term=%r, wo=%r): %s", term, location["wo"], exc)
         return None
 
-    return resp.json().get("ergebnisliste", [])
+    data = resp.json()
+    jobs = data.get("ergebnisliste", [])
+    total = data.get("maxErgebnisse")
+    if total is not None and total > len(jobs):
+        log.warning(
+            "Results truncated (term=%r, wo=%r): %d of %d fetched",
+            term, location["wo"], len(jobs), total,
+        )
+    return jobs
 
 
 def _location_name(location: dict) -> str:
@@ -574,6 +585,8 @@ def run(config: dict, conn: sqlite3.Connection, schedule: str, dry_run: bool) ->
                             continue
                         seen_this_run.add(job["refnr"])
                         job["_tag"] = tag
+                        # First term that found the job; later matches are deduped
+                        job["_search_term"] = term
 
                         # Employer ignore: check arbeitgeber against ignore_emp_terms
                         arbeitgeber_lower = job["arbeitgeber"].lower()

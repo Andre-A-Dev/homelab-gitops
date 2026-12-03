@@ -66,6 +66,10 @@ tail -f /mnt/vault/jobiris/jobiris.log
 sqlite3 /mnt/vault/jobiris/seen_jobs.db \
   "SELECT first_seen, titel, arbeitgeber, ort, salary, status FROM seen_jobs ORDER BY first_seen DESC LIMIT 10;"
 
+# Yield per search term (first term that found a job; NULL = before tracking)
+sqlite3 /mnt/vault/jobiris/seen_jobs.db \
+  "SELECT search_term, status, COUNT(*) FROM seen_jobs GROUP BY search_term, status ORDER BY search_term;"
+
 # Timer status
 systemctl list-timers | grep jobiris
 ```
@@ -173,7 +177,12 @@ Key quirks of the Jobsuche API v6 (reverse-engineered, undocumented):
 - City nested under `stellenlokationen[0].adresse.ort` (region suffix stripped).
 - Browser-like `User-Agent` required - default `python-requests` UA triggers
   403 when filter params are present.
-- `size` max 250; beyond-last-page returns HTTP 200 with empty list.
+- `size` max 250; beyond-last-page returns HTTP 200 with empty list. The
+  monitor fetches one page of 250 and logs a warning when `maxErgebnisse`
+  exceeds it.
+- **Job details** (used by the AI rating): v6 has no detail endpoint
+  (`pc/v6/jobs/<refnr>` → 403). `pc/v4/jobdetails/<base64(refnr)>` works and
+  returns the full text in `stellenangebotsBeschreibung` (tested 2026-11-24).
 - No hard rate limit observed; `X-API-BLOCKED: 0` header present.
 
 Full API reference: `BA_Jobsuche_API_v6.md`

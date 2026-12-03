@@ -22,6 +22,7 @@ Usage:
     python3 board.py
 """
 
+import base64
 import os
 import shlex
 import sqlite3
@@ -47,7 +48,9 @@ RATING_PROFILE_PATH = Path(os.environ.get(
 ))
 
 # BA API constants (same values as job-monitor.py)
-BA_API_BASE = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs"
+# Job detail endpoint: v6 has none (pc/v6/jobs/<refnr> returns 403); v4
+# jobdetails takes the base64-encoded refnr and returns the full description.
+BA_JOBDETAIL_BASE = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobdetails"
 BA_API_KEY  = "jobboerse-jobsuche"
 BA_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -1025,17 +1028,20 @@ def api_charts():
 
 def _fetch_job_detail(refnr: str) -> dict | None:
     """Fetch full job details from the BA API by reference number.
-    Returns a dict with the relevant text fields, or None on failure."""
+    Returns a dict with the relevant text fields, or None on failure.
+    A failure is logged: the rating then falls back to the board fields."""
     import requests as _req
+    encoded = base64.b64encode(refnr.encode("utf-8")).decode("ascii")
     try:
         r = _req.get(
-            f"{BA_API_BASE}/{refnr}",
+            f"{BA_JOBDETAIL_BASE}/{encoded}",
             headers={"X-API-Key": BA_API_KEY, "User-Agent": BA_USER_AGENT},
             timeout=15,
         )
         r.raise_for_status()
         return r.json()
-    except Exception:
+    except Exception as exc:
+        app.logger.warning("Job detail fetch failed for %s: %s", refnr, exc)
         return None
 
 
@@ -1076,14 +1082,10 @@ def _build_job_text(row: sqlite3.Row, detail: dict | None) -> str:
     # A description pasted in by hand wins over the BA detail endpoint
     if row["description"]:
         parts.append(f"\n--- Job description ---\n{row['description'][:3000]}")
-    # Append free-text fields from the detail endpoint when available
-    elif detail:
-        for key in ("stellenbeschreibung", "aufgaben", "qualifikationen",
-                    "wir_bieten", "beschreibung"):
-            value = detail.get(key, "")
-            if value:
-                parts.append(f"\n--- Job description ---\n{value[:3000]}")
-                break  # one description field is enough
+    # Append the description from the detail endpoint when available
+    elif detail and detail.get("stellenangebotsBeschreibung"):
+        value = detail["stellenangebotsBeschreibung"]
+        parts.append(f"\n--- Job description ---\n{value[:3000]}")
 
     return "\n".join(parts)
 
