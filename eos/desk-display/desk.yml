@@ -26,6 +26,10 @@ display:
   # defaults of the options page; what is changed there lives on Eos in
   # ~/.config/desk-display/settings.yml and wins over this file.
   standby_contrast: normal
+  # Colours of ACTIVE: "dark" (theme) or "light" (theme_light), for a room
+  # so bright that the dark one no longer reads. Standby, night, boot and
+  # the power screen always stay dark. Also on the options page.
+  active_theme: dark
 
 source:
   # Eos collects its own data in a background thread (sources.py):
@@ -171,6 +175,33 @@ theme:
   boot_glow_1: "#184648"
   boot_glow_2: "#28345C"
   boot_glow_3: "#225C58"
+
+theme_light:
+  # ACTIVE with display.active_theme "light". Same keys as theme except the
+  # boot glows (never shown light); a missing key falls back to the
+  # built-in light default. Checked 2026-11-25 (WCAG contrast): text and
+  # muted on bg and surface >= 5.5, accent and warning as text >= 4.9, bg on
+  # accent (selected segment) 5.0, banner and shutdown labels on critical
+  # >= 3.4 (bold 32 px).
+  bg: "#EEF0F3"
+  surface: "#FFFFFF"
+  hairline: "#C9CED5"
+  text: "#15181C"
+  muted: "#59616B"
+  accent: "#18736C"
+  ok: "#2F7D4E"
+  warning: "#925C00"
+  critical: "#C43A3A"
+  cal_private: "#18736C"
+  cal_work: "#4E5DA6"
+  heat: "#B35A1F"
+  # Same pair check as in theme, against bg: passes, tritan ΔE 9.0.
+  indoor: "#009083"
+  outdoor: "#6F5BD8"
+  # Darker than the card fill, so the options page's steppers still show
+  # on a white card; the top half the lighter one, as in theme.
+  flip_top: "#E2E5E9"
+  flip_bottom: "#D6DAE0"
 
 animation:
   # Every value: duration, 0 switches that animation off. The loop runs at

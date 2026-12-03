@@ -190,8 +190,9 @@ DESK_DISPLAY_STATE=file://$PWD/eos/desk-display/mock_state.json \
 .venv/bin/python3 eos/desk-display/desk_client.py --snapshot /tmp/desk
 ```
 
-Colours: all in `theme` in `desk.yml` (accent is teal); restart or
-re-render snapshots after a change.
+Colours: all in `theme` in `desk.yml` (accent is teal), the light
+palette of `ACTIVE` in `theme_light`; restart or re-render snapshots after
+a change. The snapshots render `ACTIVE` light too (`light-*`).
 
 Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans/Mono.
 
@@ -313,6 +314,7 @@ which show as dashed lines; the header names the peak ("max 3811 at
 line ends in its current value. The pair of line colours passed the
 dataviz palette check against `bg` (lightness, chroma, colour-blind and
 normal-vision separation, contrast); `accent` with `cal_work` failed it.
+The light pair (`theme_light`) passed the same check against its `bg`.
 Lines are 3 px, drawn at 2x and scaled down, cached per minute.
 
 A tap on the alert summary in the footer ("2 alerts · 1 critical") or on
@@ -478,9 +480,12 @@ no banner. It holds through the night window and the morning until the next
 tap or swipe, which wakes as from `STANDBY` (day: `ACTIVE`) or `NIGHT`
 (night: `NIGHT_PEEK`). Not persisted: a client restart starts as usual.
 
-Options page: brightness of standby, active and night peek (5 % steps, the
-panel shows a new level for 2 s), night start and end (15 min steps) and
-the standby contrast (`high`: no grey text on `STANDBY`). Every change
+Options page: the theme of `ACTIVE` (Dark / Light in the header; light is
+for a sunlit room where the dark one no longer reads, `STANDBY`, night,
+boot and the power screen stay dark), brightness of standby, active and
+night peek (5 % steps, the panel shows a new level for 2 s), night start
+and end (15 min steps) and the standby contrast (`high`: no grey text on
+`STANDBY`). Every change
 applies and saves at once to `~/.config/desk-display/settings.yml`, only
 the keys that differ from `desk.yml`, written safe against a power cut
 (temporary file, fsync, rename). A deploy never touches it; "Reset to

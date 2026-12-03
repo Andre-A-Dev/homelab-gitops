@@ -391,11 +391,26 @@ class Theme:
         # Boot screen: three soft glows drifting behind the skeleton layout.
         "boot_glow_1": "#184648", "boot_glow_2": "#28345C", "boot_glow_3": "#225C58",
     }
+    # Light palette for ACTIVE in a sunlit room (options page, "Light").
+    # No boot glows: boot screen and power screen always stay dark.
+    LIGHT_DEFAULTS: ClassVar[dict[str, str]] = {
+        "bg": "#EEF0F3", "surface": "#FFFFFF", "hairline": "#C9CED5",
+        "text": "#15181C", "muted": "#59616B",
+        "accent": "#18736C",
+        "ok": "#2F7D4E", "warning": "#925C00", "critical": "#C43A3A",
+        "cal_private": "#18736C", "cal_work": "#4E5DA6",
+        "heat": "#B35A1F",
+        "indoor": "#009083", "outdoor": "#6F5BD8",
+        "flip_top": "#E2E5E9", "flip_bottom": "#D6DAE0",
+    }
 
     def __init__(self, config: Config):
-        palette = {**self.DEFAULTS, **(config.get("theme") or {})}
-        for name, value in palette.items():
-            setattr(self, name, hex_to_rgb(value))
+        dark = {**self.DEFAULTS, **(config.get("theme") or {})}
+        light = {**dark, **self.LIGHT_DEFAULTS, **(config.get("theme_light") or {})}
+        self.palettes = {name: {key: hex_to_rgb(value) for key, value in palette.items()}
+                         for name, palette in (("dark", dark), ("light", light))}
+        self.name = ""
+        self.use("dark")
         sans = config.get("typography.sans", "IBM Plex Sans")
         mono = config.get("typography.mono", "IBM Plex Mono")
         # Sizes for the real panel (8.28 px/mm) read from the desk, ~50 cm:
@@ -426,6 +441,13 @@ class Theme:
             "button": self._font(sans, 32, bold=True),
             "stepper": self._font(mono, 44),
         }
+
+    def use(self, name: str) -> None:
+        """Switch the colours to palette name ("dark" or "light")."""
+        if name != self.name:
+            for key, value in self.palettes[name].items():
+                setattr(self, key, value)
+            self.name = name
 
     @staticmethod
     def _font(family: str, size: int, bold: bool = False) -> pygame.font.Font:
@@ -518,10 +540,17 @@ class FlipClock:
     def __init__(self, theme: Theme, duration: float):
         self.t = theme
         self.duration = duration
-        self.cards = {str(n): self._card(str(n)) for n in range(10)}
+        self._cards: dict[str, dict[str, pygame.Surface]] = {}   # per palette
         self.shown: str | None = None   # digits at rest, or flipping towards
         self.prev = ""                   # digits before the running flip
         self.started = 0.0
+
+    @property
+    def cards(self) -> dict[str, pygame.Surface]:
+        """The ten digit cards in the current palette, drawn on first use."""
+        if self.t.name not in self._cards:
+            self._cards[self.t.name] = {str(n): self._card(str(n)) for n in range(10)}
+        return self._cards[self.t.name]
 
     def _card(self, digit: str) -> pygame.Surface:
         w, h, half = self.CARD_W, self.CARD_H, self.CARD_H // 2
@@ -590,6 +619,7 @@ class Painter:
         self.t = theme
         self.flip = FlipClock(theme, flip_duration)
         self._glow: pygame.Surface | None = None
+        self._glow_colour: tuple | None = None
         self._glows: list[pygame.Surface] = []
         self._canvas: pygame.Surface | None = None
         self._skeletons: dict[tuple, pygame.Surface] = {}
@@ -1068,7 +1098,7 @@ class Painter:
 
         # The lines change only with the history or the minute: drawn at 2x
         # and scaled down (~10x the cost of the rest), so cached.
-        key = (t1, top, f.co2_warning, f.co2_critical)
+        key = (t1, top, f.co2_warning, f.co2_critical, t.name)
         if not (self._trends and self._trends[0] is history and self._trends[1] == key):
             layers = []
             for i, (rect, rows, *_) in enumerate(charts):
@@ -1455,13 +1485,17 @@ class Painter:
             self.hit(rect, ("set", key, option))
 
     def options(self, settings: dict, saved: bool) -> None:
-        """Settings page: brightness, night times, standby contrast. Every
-        change applies and saves at once (App.change_settings)."""
+        """Settings page: theme of ACTIVE, brightness, night times, standby
+        contrast. Every change applies and saves at once
+        (App.change_settings)."""
         t = self.t
         self.text("heading", "Settings", t.text, (64, 40))
         close = self.icon("close", 40, t.muted)
-        self.hit(self.s.blit(close, close.get_rect(center=(self.width - 64 - 20, 64))),
-                 ("close",))
+        close_rect = self.s.blit(close, close.get_rect(center=(self.width - 64 - 20, 64)))
+        self.hit(close_rect, ("close",))
+        # Theme in the header, clear of the close icon's 96 px tap area.
+        self.segmented(close_rect.centerx - self.HIT // 2 - 24, 64, "theme", THEMES,
+                       settings["theme"])
         box = self.card(pygame.Rect(64, 120, 640, 470), "Brightness")
         for i, (key, label) in enumerate((("standby", "Standby"), ("active", "Active"),
                                           ("night_peek", "Night peek"))):
@@ -1529,8 +1563,10 @@ class Painter:
     GLOW_RADIUS = 72
 
     def _glow_sprite(self) -> pygame.Surface:
-        """A soft accent-coloured spot, brightest in the middle. Drawn once."""
-        if self._glow is None:
+        """A soft accent-coloured spot, brightest in the middle. Drawn once
+        per palette."""
+        if self._glow is None or self._glow_colour != self.t.accent:
+            self._glow_colour = self.t.accent
             r = self.GLOW_RADIUS
             sprite = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
             for i in range(r, 0, -2):
@@ -1581,6 +1617,8 @@ SETTINGS_PATH = Path.home() / ".config" / "desk-display" / "settings.yml"
 SETTING_LEVELS = ("standby", "active", "night_peek")       # brightness, 0.05..1
 SETTING_TIMES = ("night_start", "night_end")                # "HH:MM"
 CONTRASTS = ("normal", "high")
+THEMES = ("dark", "light")                                  # ACTIVE only
+SETTING_CHOICES = {"contrast": CONTRASTS, "theme": THEMES}
 
 
 def load_settings(path: Path, defaults: dict) -> dict:
@@ -1599,7 +1637,7 @@ def load_settings(path: Path, defaults: dict) -> dict:
                 value = min(1.0, max(0.05, float(value)))
             elif key in SETTING_TIMES:
                 parse_clock(value)
-            elif key == "contrast" and value not in CONTRASTS:
+            elif key in SETTING_CHOICES and value not in SETTING_CHOICES[key]:
                 raise ValueError(value)
             elif key not in defaults:
                 raise KeyError(key)
@@ -1860,7 +1898,8 @@ class App:
         self.levels = {NIGHT: 0.0, DARK: 0.0, BOOT: float(config.get("brightness.boot", 0.4))}
         # What the options page changes: desk.yml gives the defaults,
         # SETTINGS_PATH what was changed on the panel (apply_settings fills
-        # levels, night times and the standby contrast).
+        # levels, night times and the standby contrast; render reads the
+        # theme).
         self.defaults = {
             "standby": float(config.get("brightness.standby", 0.15)),
             "active": float(config.get("brightness.active", 1.0)),
@@ -1868,6 +1907,7 @@ class App:
             "night_start": config.get("night.start", "23:00"),
             "night_end": config.get("night.end", "07:00"),
             "contrast": config.get("display.standby_contrast", "normal"),
+            "theme": config.get("display.active_theme", "dark"),
         }
         self.settings = load_settings(SETTINGS_PATH, self.defaults)
         self.apply_settings()
@@ -2268,6 +2308,11 @@ class App:
         p = self.painter
         p.hits.clear()                    # this frame's tap targets, see press()
         self.shift = shift_offset(int(wall.timestamp() // 60), self.shift_px)
+        # The light theme is for reading ACTIVE in a bright room; standby,
+        # night, boot and the power screen stay dark.
+        light = (self.mode == ACTIVE and self.overlay != "busy"
+                 and self.settings["theme"] == "light")
+        p.t.use("light" if light else "dark")
         self.surface.fill(p.t.bg if self.mode not in (NIGHT, DARK) else (0, 0, 0))
         if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
             self.slide = None
@@ -2594,6 +2639,31 @@ def snapshot(app: App, out_dir: Path) -> int:
         app.source.state.fetched_at = now
         app.render(now, wall)
         path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    # The light theme of ACTIVE (options page), not saved: pages, details,
+    # options and the critical banner, plus standby to show it stays dark.
+    app.settings["theme"] = "light"
+    for name, mode, page, overlay, action, wall, data in (
+            ("standby", STANDBY, 0, None, None, day, fresh(base, day)),
+            ("active-home", ACTIVE, 0, None, None, day, fresh(base, day)),
+            ("active-homelab", ACTIVE, 1, None, None, day, fresh(base, day)),
+            ("active-heating", ACTIVE, 2, None, None, day, fresh(base, day)),
+            ("active-critical", ACTIVE, 0, None, None, day, critical(fresh(base, day))),
+            ("active-stale", ACTIVE, 0, None, None, day, stale(fresh(base, day))),
+            ("active-week", ACTIVE, 0, "week", None, day, fresh(base, day)),
+            ("active-rooms", ACTIVE, 0, "rooms", None, day, fresh(base, day)),
+            ("active-trends", ACTIVE, 0, "trends", None, afternoon, fresh(base, afternoon)),
+            ("active-alerts", ACTIVE, 0, "alerts", None, day, critical(fresh(base, day))),
+            ("options", ACTIVE, 0, "options", None, day, fresh(base, day)),
+            ("power-confirm", ACTIVE, 0, "confirm", "shutdown", day, fresh(base, day))):
+        app.mode, app.page, app.level = mode, page, None
+        app.overlay, app.power_action = overlay, action
+        app.source.state.data = data
+        app.source.state.fetched_at = now
+        flip.shown, flip.prev = None, ""
+        app.render(now, wall)
+        path = out_dir / f"light-{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)
     pygame.quit()
