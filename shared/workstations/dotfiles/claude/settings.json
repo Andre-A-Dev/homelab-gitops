@@ -36,6 +36,7 @@
       "ssh hephaestus-ro *",
       "ssh daidalos-ro *",
       "ssh zephyros-ro *",
+      "ssh eos-ro *",
       "kubectl get *",
       "kubectl describe *",
       "kubectl logs *",
