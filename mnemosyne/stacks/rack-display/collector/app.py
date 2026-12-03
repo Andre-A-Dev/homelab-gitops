@@ -4,7 +4,6 @@
 Queries Prometheus and Alertmanager and serves one document:
 
     GET /state.json   everything the client needs to draw
-    GET /desk.json    the desk display on Eos: homelab summary plus climate
     GET /healthz
 
 No drawing, no Pillow, no fonts. The client owns every pixel, which is why
@@ -733,45 +732,11 @@ def fetch_network() -> dict:
 # builder
 # --------------------------------------------------------------------------
 
-# Netatmo exporter, verified against Prometheus 2026-11-16. "updated" is the
-# Unix time of the reading itself; the desk client judges its age.
-CLIMATE_MODULES = {"Office": "indoor", "Outdoor": "outdoor"}
-CLIMATE_METRICS = {
-    "netatmo_sensor_temperature_celsius": "temperature_c",
-    "netatmo_sensor_humidity_percent": "humidity_pct",
-    "netatmo_sensor_co2_ppm": "co2_ppm",
-    "netatmo_sensor_updated": "updated",
-}
-
-
-def fetch_climate() -> dict:
-    """Room and outdoor climate for the desk display, in one query.
-
-    Values are passed on as they come: a CO2 reading of 0 means "no value"
-    from the exporter, and the client treats it that way.
-    """
-    climate: dict[str, dict] = {key: {} for key in CLIMATE_MODULES.values()}
-    names = "|".join(CLIMATE_METRICS)
-    modules = "|".join(CLIMATE_MODULES)
-    for series in query(f'{{__name__=~"{names}",module=~"{modules}"}}'):
-        labels = series["metric"]
-        target = climate.get(CLIMATE_MODULES.get(labels.get("module"), ""))
-        field = CLIMATE_METRICS.get(labels.get("__name__"))
-        if target is None or field is None:
-            continue
-        try:
-            target[field] = float(series["value"][1])
-        except (TypeError, ValueError, KeyError):
-            continue
-    return climate
-
-
 class Builder:
     def __init__(self, config: dict, interval: float):
         self.config = config
         self.interval = interval
         self.state: dict = {}
-        self.desk: dict = {}
         self.lock = threading.Lock()
         # Alertmanager's startsAt says "firing since", which for a permanent
         # watchdog is days. What matters is when we last saw it, so track it
@@ -807,18 +772,8 @@ class Builder:
             "alert_history": fetch_alert_history(),
             "network": fetch_network(),
         }
-        # Desk display: a separate document, so the rack panel's state.json
-        # stays exactly what it was. Calendar follows in phase 1c.
-        desk = {
-            "generated_at": state["generated_at"],
-            "overall": overall,
-            "hosts": [{"name": h["name"], "state": h["state"]} for h in hosts],
-            "alerts": alerts,
-            "climate": fetch_climate(),
-        }
         with self.lock:
             self.state = state
-            self.desk = desk
 
     def loop(self) -> None:
         while True:
@@ -851,10 +806,6 @@ def make_handler(builder: Builder):
             elif path == "/state.json":
                 with builder.lock:
                     body = json.dumps(builder.state).encode()
-                self._send(body, "application/json")
-            elif path == "/desk.json":
-                with builder.lock:
-                    body = json.dumps(builder.desk).encode()
                 self._send(body, "application/json")
             else:
                 self._send(b"not found", "text/plain", 404)
