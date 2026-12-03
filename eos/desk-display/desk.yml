@@ -159,7 +159,7 @@ input:
   # ignored, the finger's own events count.
   # One physical tap may arrive twice (event device + mouse emulation), as
   # on the rack panel. Verify on the Touch Display 2 and drop it if not.
-  debounce: 350ms
+  debounce: 150ms
   # Horizontal travel that separates a swipe from a tap.
   swipe_px: 80
 
