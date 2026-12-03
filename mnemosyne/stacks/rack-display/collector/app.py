@@ -21,6 +21,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,12 @@ PROMETHEUS = os.environ.get("PROMETHEUS_URL", "http://prometheus:9090")
 ALERTMANAGER = os.environ.get("ALERTMANAGER_URL", "http://alertmanager:9093")
 HOSTS_FILE = Path(os.environ.get("HOSTS_FILE", "hosts.yml"))
 REFRESH = float(os.environ.get("REFRESH_SECONDS", "15"))
+# The notification feed: how far back it reaches, how often the backup
+# nights' range query runs (they change once a night; the rest of the
+# document is rebuilt every REFRESH), and where the alert log is kept.
+FEED_DAYS = int(os.environ.get("FEED_DAYS", "7"))
+FEED_REFRESH = float(os.environ.get("FEED_REFRESH_SECONDS", "300"))
+FEED_LOG = Path(os.environ.get("FEED_LOG", "/data/feed.json"))
 LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "9119"))
 
 # Verified against Prometheus 2026-09-10. Blocked statuses per the exporter's
@@ -92,6 +99,24 @@ def query_range(promql: str, minutes: int = 60, step: int = 300) -> list[dict]:
     return payload["data"]["result"]
 
 
+def range_or_none(promql: str, start: float, end: float,
+                  step: int) -> list[dict] | None:
+    """Range query over [start, end], None on failure: the feed keeps its
+    last good entries rather than going blank on one failed query."""
+    params = urllib.parse.urlencode({
+        "query": promql, "start": int(start), "end": int(end), "step": step,
+    })
+    try:
+        payload = _get(f"{PROMETHEUS}/api/v1/query_range?{params}", timeout=10)
+    except Exception as exc:
+        LOG.warning("range query failed (%s): %s", promql[:70], exc)
+        return None
+    if payload.get("status") != "success":
+        LOG.warning("range query rejected: %s", payload.get("error"))
+        return None
+    return payload["data"]["result"]
+
+
 def by_instance(promql: str) -> dict[str, float]:
     out: dict[str, float] = {}
     for series in query(promql):
@@ -112,6 +137,14 @@ def scalar(promql: str) -> float | None:
     try:
         return float(result[0]["value"][1])
     except (TypeError, ValueError, KeyError):
+        return None
+
+
+def _unix_time(value: str | None) -> float | None:
+    """Alertmanager's RFC 3339 time ("2026-11-19T09:46:23.085Z") or None."""
+    try:
+        return datetime.fromisoformat(value).timestamp() if value else None
+    except ValueError:
         return None
 
 
@@ -151,6 +184,9 @@ def fetch_alerts() -> tuple[list[dict], dict]:
             "instance": labels.get("instance", ""),
             "severity": labels.get("severity", "warning"),
             "summary": item.get("annotations", {}).get("summary", ""),
+            # For the feed's alert log (AlertLog.track).
+            "since": _unix_time(item.get("startsAt")),
+            "fingerprint": item.get("fingerprint", ""),
         })
     # Deterministic: severity first, then name and instance. Sorting by
     # severity alone left ties in whatever order Alertmanager happened to
@@ -657,6 +693,170 @@ def fetch_alert_history() -> dict:
     }
 
 
+# --------------------------------------------------------------------------
+# notification feed
+# --------------------------------------------------------------------------
+# Entries: {"at": Unix time, "kind", "title", "detail", "severity"}, plus
+# "start" for a resolved alert; newest first. The same shape as Eos' feed
+# (eos/desk-display/sources.py), deliberately a copy, not shared code (#43).
+# What fires now is not in it: that is "alerts" above.
+
+def write_atomic(path: Path, text: str) -> None:
+    """Temporary file, fsync, rename, fsync the directory: a power cut leaves
+    the old or the new file, never half of one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    with temporary.open("w", encoding="utf-8") as handle:
+        handle.write(text)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, path)
+    directory = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+class AlertLog:
+    """Alert firings for the feed, recorded from Alertmanager (fetch_alerts)
+    while the collector runs and kept in a file across restarts.
+
+    Alertmanager keeps no history. Prometheus' ALERTS does, but knows neither
+    silences nor mute intervals: Nextcloud's ServiceDown fires every night in
+    the backup window and would have been most of the feed. It carries no
+    summary either. The price: a firing that starts and ends while the
+    collector is down is missing, Mnemosyne's own outages first of all, and
+    a new log fills up over FEED_DAYS.
+    """
+
+    # While an alert fires, its "seen" is saved this often: after a restart
+    # it closes at the time it was last seen, not at the restart.
+    SAVE_FIRING = 300.0
+
+    def __init__(self, path: Path, span: float):
+        self.path, self.span = path, span
+        self.events: dict[str, dict] = {}
+        self.saved_at = 0.0
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.events = {event["key"]: event for event in stored["alerts"]}
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            LOG.warning("feed log %s unreadable, starting empty: %s", path, exc)
+
+    def track(self, alerts: list[dict], now: float) -> None:
+        """One Alertmanager poll: a new firing opens an event, one gone since
+        the last poll closes at the time it was last seen. Only for a poll
+        that reached Alertmanager: an empty list from a failed one would
+        close everything that fires."""
+        current, changed = set(), False
+        for alert in alerts:
+            # The fingerprint is the label set; a later firing of the same
+            # alert is a new event, told apart by its start.
+            key = f"{alert['fingerprint']}@{alert['since']}"
+            current.add(key)
+            event = self.events.get(key)
+            if event is None:
+                event = self.events[key] = {
+                    "key": key, "start": alert["since"] or now, "end": None,
+                    **{field: alert[field] for field in
+                       ("name", "instance", "severity", "summary")}}
+                changed = True
+            event["seen"] = now
+        for key, event in self.events.items():
+            if event["end"] is None and key not in current:
+                event["end"] = event.get("seen", now)
+                changed = True
+        for key in [key for key, event in self.events.items()
+                    if (event["end"] or now) < now - self.span]:
+            del self.events[key]
+            changed = True
+        firing = any(event["end"] is None for event in self.events.values())
+        if changed or (firing and now - self.saved_at > self.SAVE_FIRING):
+            self.saved_at = now
+            try:
+                write_atomic(self.path, json.dumps({"alerts": list(self.events.values())}))
+            except OSError as exc:
+                LOG.warning("feed log %s not saved: %s", self.path, exc)
+
+    def items(self) -> list[dict]:
+        """An alert is an entry once it is resolved: while it fires, it is
+        in "alerts". Info alerts never get here (fetch_alerts drops them)."""
+        return [{"at": event["end"], "start": event["start"], "kind": "alert",
+                 "title": f"{event['name']} resolved",
+                 "detail": " · ".join(part for part in
+                                      (event["instance"], event["summary"]) if part),
+                 "severity": event["severity"]}
+                for event in self.events.values() if event["end"] is not None]
+
+
+# Backups: hourly samples are enough, a run's timestamp gauge holds its
+# value until the next run, hours later. From Eos' sources.py (#43).
+FEED_STEP = 3600
+BACKUP_RUNS = (
+    ("backup_last_success_timestamp", "local"),
+    ("restic_offsite_last_success_timestamp", "offsite"),
+    ("backup_verify_last_run_timestamp", "verified"),
+    ("restic_maintenance_last_run_timestamp", "maintenance"),
+)
+# A run is fine when these read 0 at its first sample; otherwise its label.
+BACKUP_CHECKS = {
+    "backup_verify_last_run_timestamp":
+        (("backup_verify_exit_code", "backup_verify_fail_count"), "verify failed"),
+    "restic_maintenance_last_run_timestamp":
+        (("restic_maintenance_exit_code",), "maintenance failed"),
+}
+
+
+def _runs(samples: dict[float, float], start: float,
+          end: float) -> list[tuple[float, float]]:
+    """Each distinct value of a timestamp gauge inside [start, end] with the
+    first sample that showed it: [(run time, sample time)]."""
+    runs: dict[float, float] = {}
+    for at in sorted(samples):
+        if start <= samples[at] <= end:
+            runs.setdefault(samples[at], at)
+    return sorted(runs.items())
+
+
+def backup_events(start: float, end: float) -> list[dict] | None:
+    """One entry per night: every backup run of that date."""
+    names = [metric for metric, _ in BACKUP_RUNS]
+    names += [check for checks, _ in BACKUP_CHECKS.values() for check in checks]
+    result = range_or_none(f'{{__name__=~"{"|".join(names)}"}}', start, end, FEED_STEP)
+    if result is None:
+        return None
+    series = {item["metric"]["__name__"]:
+              {float(at): float(value) for at, value in item["values"]}
+              for item in result}
+    nights: dict[str, list[tuple[str, float, bool]]] = {}
+    for metric, label in BACKUP_RUNS:
+        checks, failed_label = BACKUP_CHECKS.get(metric, ((), label))
+        for run, sampled in _runs(series.get(metric, {}), start, end):
+            ok = all(series.get(check, {}).get(sampled, 0) == 0 for check in checks)
+            night = time.strftime("%Y-%m-%d", time.localtime(run))
+            nights.setdefault(night, []).append(
+                (label if ok else failed_label, run, ok))
+    # "local", "offsite", "verified", "verify failed", "maintenance", ...
+    order = dict.fromkeys(name for metric, label in BACKUP_RUNS
+                          for name in (label, BACKUP_CHECKS.get(metric, ((), label))[1]))
+    events = []
+    for runs in nights.values():
+        parts = []
+        for label in order:
+            times = [time.strftime("%H:%M", time.localtime(run))
+                     for name, run, _ in sorted(runs, key=lambda r: r[1]) if name == label]
+            if times:
+                parts.append(f"{label} {', '.join(times)}")
+        ok = all(good for _, _, good in runs)
+        events.append({"at": max(run for _, run, _ in runs), "kind": "backup",
+                       "title": "Backups ok" if ok else "Backup check failed",
+                       "detail": " · ".join(parts), "severity": "ok" if ok else "warning"})
+    return events
+
+
 # Only this location is reported. The second Fritzbox in the metrics belongs
 # to another household and is deliberately out of scope.
 NETWORK_LOCATION = os.environ.get("NETWORK_LOCATION", "home")
@@ -770,9 +970,35 @@ class Builder:
         # watchdog is days. What matters is when we last saw it, so track it
         # here across builds.
         self.watchdog_seen_at: float | None = None
+        # The feed: resolved alerts from the log, every build; backup
+        # nights every FEED_REFRESH. A failed backup query keeps the last
+        # good nights and waits a full FEED_REFRESH too: retried every
+        # build, its timeout would hold up the rest of the document.
+        # backups_at says how old they are (None: never fetched).
+        self.alert_log = AlertLog(FEED_LOG, FEED_DAYS * 86400)
+        self.backups: list[dict] = []
+        self.backups_at: float | None = None
+        self.backups_due = 0.0
+
+    def update_backups(self, now: float) -> None:
+        if now < self.backups_due:
+            return
+        self.backups_due = now + FEED_REFRESH
+        nights = backup_events(now - FEED_DAYS * 86400, now)
+        if nights is not None:
+            self.backups, self.backups_at = nights, now
+
+    def feed(self) -> dict:
+        items = sorted(self.alert_log.items() + self.backups,
+                       key=lambda item: item["at"], reverse=True)
+        return {"days": FEED_DAYS, "backups_at": self.backups_at, "items": items}
 
     def build_once(self) -> None:
         alerts, alerting = fetch_alerts()
+        now = time.time()
+        if alerting["reachable"]:
+            self.alert_log.track(alerts, now)
+        self.update_backups(now)
         if alerting.get("watchdog"):
             self.watchdog_seen_at = time.time()
         alerting["seen_age_s"] = (time.time() - self.watchdog_seen_at
@@ -800,6 +1026,7 @@ class Builder:
             "prusa": fetch_prusa(),
             "alert_history": fetch_alert_history(),
             "network": fetch_network(),
+            "feed": self.feed(),
         }
         with self.lock:
             self.state = state

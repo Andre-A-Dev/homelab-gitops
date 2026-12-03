@@ -18,6 +18,8 @@ services:
       TZ: Europe/Berlin
     volumes:
       - ./hosts.yml:/app/hosts.yml:ro
+      # The notification feed's alert log (FEED_LOG), kept across restarts.
+      - /mnt/codex/rack-display:/data
     networks:
       - monitoring
       - caddy_proxy

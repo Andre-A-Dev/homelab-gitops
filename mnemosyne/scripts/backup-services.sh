@@ -89,6 +89,8 @@ DRIFT_IGNORE=(
   "/mnt/codex/alertmanager"    # silences and notification state; rebuilt from
                                # the config, and a lost silence expires anyway
   "/mnt/codex/carousel/jobs"   # regenerable job artefacts
+  "/mnt/codex/rack-display"    # rack panel's alert log for its feed; a lost
+                               # log only empties the feed for up to 7 days
   "/mnt/codex/wakapi"          # DELIBERATE ACCEPTED LOSS, not regenerable.
                                # SQLite with years of coding statistics —
                                # decided 2026-08-30 that it is not worth a
