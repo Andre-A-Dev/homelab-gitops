@@ -215,6 +215,16 @@ theme_light:
   flip_top: "#E2E5E9"
   flip_bottom: "#D6DAE0"
 
+theme_night:
+  # NIGHT_PEEK only: warm amber on pure black, no blue, laid over theme. The
+  # clock emits ~40 % of the light of theme's text (relative luminance 0.32
+  # against 0.80). Contrast on black (2026-11-25): text 7.4, muted 3.6
+  # (36 px lines, large text). hairline is the unlit side of the moon.
+  bg: "#000000"
+  text: "#D08A30"
+  muted: "#8A5A22"
+  hairline: "#2A1D0E"
+
 animation:
   # Every value: duration, 0 switches that animation off. The loop runs at
   # display.animation_fps only while one of them moves. Glow and slide never

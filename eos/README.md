@@ -79,6 +79,16 @@ A critical alert shows as a banner on `STANDBY` and `ACTIVE`, never at night.
 The clock on `STANDBY`/`ACTIVE` is a split-flap display: a changed digit
 flips. `NIGHT_PEEK` keeps a plain clock: no lit card surfaces at night.
 
+`NIGHT_PEEK`, centred on pure black in warm amber (`theme_night`, no blue;
+the clock gives ~40 % of the light of the old grey one): the clock in
+IBM Plex Sans Light, 200 px (thin strokes, tabular figures, so it does not
+move), below it the moon's phase drawn as seen from the northern
+hemisphere (mean synodic month, off by up to half a day) beside room
+temperature and CO₂, then the morning's first event: the first event on
+the day the night ends on (at 23:30 tomorrow, at 03:00 today), a timed
+one before an all-day one ("Wed 09:30 · Team stand-up"), "Wed · nothing
+planned" if there is none, no line without calendar data.
+
 Animations (`animation.*` in `desk.yml`, 0 disables each; `display.animation_fps`
 while one moves, at rest one frame a second plus one at once on touch, a new
 minute or a mode change, input polled at 20 Hz):
@@ -192,10 +202,12 @@ DESK_DISPLAY_STATE=file://$PWD/eos/desk-display/mock_state.json \
 ```
 
 Colours: all in `theme` in `desk.yml` (accent is teal), the light
-palette of `ACTIVE` in `theme_light`; restart or re-render snapshots after
-a change. The snapshots render `ACTIVE` light too (`light-*`).
+palette of `ACTIVE` in `theme_light`, the night peek's in `theme_night`;
+restart or re-render snapshots after a change. The snapshots render
+`ACTIVE` light too (`light-*`).
 
-Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans/Mono.
+Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans/Mono
+(Sans also in Light, for the night clock).
 
 ### State document
 
@@ -478,7 +490,10 @@ night).
 
 Still open:
 
-- Night screen needs a redesign (user, 2026-11-20).
+- Night peek redesign (2026-11-25): check on the device at night whether
+  amber at 5 % backlight (level 2 of 31) is dark enough, or the backlight
+  should go to level 1 (the options stepper stops at 5 %), and whether
+  `fc-match 'IBM Plex Sans:style=Light'` resolves to the Light file.
 - Idle input poll (`IDLE_POLL_HZ`, 20): a touch at rest waits up to 50 ms
   before glow or slide start. 60 Hz would cut that to ~17 ms for some idle
   CPU; nothing feels sluggish so far (2026-11-20), check again if it does.

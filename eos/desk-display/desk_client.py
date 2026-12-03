@@ -11,7 +11,8 @@ Screens:
     ACTIVE      full brightness, pages switched by horizontal swipe; a tap
                 on "Next" opens the week, any tap closes it
     NIGHT       black, backlight 0, no alerts (ntfy covers the night)
-    NIGHT_PEEK  touch during NIGHT: clock and climate, minimal, then NIGHT
+    NIGHT_PEEK  touch during NIGHT: amber clock, moon and climate, the
+                morning's first event, then NIGHT
     DARK        moon in the ACTIVE footer: black, backlight 0, until the
                 next tap, which wakes as from STANDBY or NIGHT
 
@@ -254,6 +255,22 @@ class State:
         hits = [item for item in events if item[0] < end and item[1] > day]
         return sorted(hits, key=lambda item: not item[2].get("all_day"))
 
+    def first_on(self, day: datetime,
+                 wall: datetime) -> tuple[datetime, datetime, dict] | None | bool:
+        """First event starting on the day at local midnight `day` and not
+        yet begun at `wall`, a timed one before an all-day one (that one
+        counts even once its day has begun). None: no calendar; False:
+        nothing that day."""
+        events = self.events()
+        if events is None:
+            return None
+        end = day + timedelta(days=1)
+        hits = [item for item in events if day <= item[0] < end
+                and (item[0] >= wall or item[2].get("all_day"))]
+        if not hits:
+            return False
+        return min(hits, key=lambda item: (bool(item[2].get("all_day")), item[0]))
+
     def calendar_ages(self, wall: datetime) -> list[tuple[str, float | None]]:
         """(calendar, seconds since its last successful fetch or None if it
         never loaded) per configured calendar. Empty without the key (mock)."""
@@ -408,12 +425,19 @@ class Theme:
         "indoor": "#009083", "outdoor": "#6F5BD8",
         "flip_top": "#E2E5E9", "flip_bottom": "#D6DAE0",
     }
+    # Night peek: warm amber on pure black, no blue. hairline is the moon's
+    # unlit side.
+    NIGHT_DEFAULTS: ClassVar[dict[str, str]] = {
+        "bg": "#000000", "text": "#D08A30", "muted": "#8A5A22", "hairline": "#2A1D0E",
+    }
 
     def __init__(self, config: Config):
         dark = {**self.DEFAULTS, **(config.get("theme") or {})}
         light = {**dark, **self.LIGHT_DEFAULTS, **(config.get("theme_light") or {})}
+        night = {**dark, **self.NIGHT_DEFAULTS, **(config.get("theme_night") or {})}
         self.palettes = {name: {key: hex_to_rgb(value) for key, value in palette.items()}
-                         for name, palette in (("dark", dark), ("light", light))}
+                         for name, palette in (("dark", dark), ("light", light),
+                                               ("night", night))}
         self.name = ""
         self.use("dark")
         sans = config.get("typography.sans", "IBM Plex Sans")
@@ -426,7 +450,9 @@ class Theme:
         # orient: the values that matter carry their own 28 px labels.
         self.fonts = {
             "flip": self._font(sans, 180, bold=True),
-            "clock_peek": self._font(mono, 150),
+            # Light: thin strokes light fewer pixels at night. Tabular figures,
+            # so the centred clock does not move when a digit changes.
+            "clock_peek": self._font(sans, 200, light=True),
             "date": self._font(sans, 36),
             "value": self._font(mono, 56),
             "unit": self._font(sans, 28),
@@ -448,21 +474,22 @@ class Theme:
         }
 
     def use(self, name: str) -> None:
-        """Switch the colours to palette name ("dark" or "light")."""
+        """Switch the colours to palette name ("dark", "light" or "night")."""
         if name != self.name:
             for key, value in self.palettes[name].items():
                 setattr(self, key, value)
             self.name = name
 
     @staticmethod
-    def _font(family: str, size: int, bold: bool = False) -> pygame.font.Font:
+    def _font(family: str, size: int, bold: bool = False,
+              light: bool = False) -> pygame.font.Font:
         """Resolve family and weight through fontconfig.
 
         Not pygame.font.match_font: with the full Plex family installed it
         returned ExtraLight for "regular" (AstraeusNX, 2026-11-16), far too
         thin for a dimmed panel.
         """
-        style = "Bold" if bold else "Regular"
+        style = "Bold" if bold else "Light" if light else "Regular"
         try:
             found = subprocess.run(
                 ["fc-match", "--format=%{family[0]}|%{file}",
@@ -495,6 +522,18 @@ def nice_ticks(lo: float, hi: float, most: int) -> list[float]:
                  if (hi - lo) / s <= most), 5000)
     first = math.ceil(lo / step) * step
     return [first + i * step for i in range(int((hi - first) // step) + 1)]
+
+
+# A new moon (2000-01-06 18:14 UTC) and the mean synodic month. Mean, not
+# true phase: off by up to ~0.5 day (0.4 checked against 2024-01-11 new,
+# 2024-01-25 full, 2025-12-20 new), invisible in a 44 px moon.
+NEW_MOON_UNIX = 947182440
+SYNODIC_DAYS = 29.530588853
+
+
+def moon_phase(wall: datetime) -> float:
+    """0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter."""
+    return (wall.timestamp() - NEW_MOON_UNIX) / 86400 / SYNODIC_DAYS % 1.0
 
 
 def age_text(seconds: float) -> str:
@@ -1324,14 +1363,60 @@ class Painter:
             self.dot(colour, (x0 + i * gap, y), 5)
 
     def peek(self, state: State, f: Frame) -> None:
-        center = (self.width // 2, self.height // 2 - 40)
-        rect = self.text("clock_peek", f"{f.wall:%H:%M}", self.t.text, center,
-                         "center")
+        """Night peek, centred, in the night palette: clock, the moon and the
+        room climate, the first event of the morning."""
+        t, mid = self.t, self.width // 2
+        clock = self.text("clock_peek", f"{f.wall:%H:%M}", t.text,
+                          (mid, self.height // 2 - 76), "center")
         indoor = state.climate("indoor")
         line = (f"{fmt(reading(indoor, 'temperature_c'))} °C"
                 f"  ·  CO₂ {fmt(state.co2(), 0)} ppm")
-        self.text("date", line, self.t.muted,
-                  (self.width // 2, rect.bottom + 20), "midtop")
+        size, gap = 44, 24
+        x = mid - (size + gap + t.fonts["date"].size(line)[0]) // 2
+        y = clock.bottom - 8
+        self.s.blit(self.moon(moon_phase(f.wall), size),
+                    (x, y + self.text_mid("date") - size // 2))
+        self.text("date", line, t.muted, (x + size + gap, y))
+        # The morning is the day the night ends on: at 23:30 tomorrow, at
+        # 03:00 today.
+        wake = datetime.combine(f.wall.date(), f.night[1])
+        if wake <= f.wall:
+            wake += timedelta(days=1)
+        day = datetime.combine(wake.date(), dtime())
+        first = state.first_on(day, f.wall)
+        if first is None:
+            return                        # no calendar; the day screens say so
+        label = "Today" if day.date() == f.wall.date() else f"{day:%a}"
+        if first is False:
+            line = f"{label}  ·  nothing planned"
+        else:
+            start, _end, event = first
+            when = label if event.get("all_day") else f"{label} {start:%H:%M}"
+            line = f"{when}  ·  {event.get('title', '?')}"
+        self.text("date", line, t.muted, (mid, y + 64), "midtop",
+                  max_width=self.width - 256)
+
+    def moon(self, phase: float, size: int) -> pygame.Surface:
+        """The moon at phase (moon_phase) as seen from the northern
+        hemisphere: lit part in text, the rest in hairline. Filled row by
+        row at 4x and scaled down for a smooth edge; cached per percent."""
+        step = round(phase * 100) % 100
+        key = ("moon_phase", step, size, tuple(self.t.text), tuple(self.t.hairline))
+        if key not in self._icons:
+            s = 4 * size
+            r = s / 2
+            big = pygame.Surface((s, s), pygame.SRCALPHA)
+            pygame.draw.circle(big, self.t.hairline, (r, r), r)
+            # The terminator is a half ellipse, x = w * cos(2 pi phase) on a
+            # row of half-width w; waxing lights the right side, waning the left.
+            k = math.cos(2 * math.pi * step / 100)
+            for row in range(s):
+                w = math.sqrt(max(0.0, r * r - (row + 0.5 - r) ** 2))
+                left, right = (w * k, w) if step < 50 else (-w, -w * k)
+                if right > left:
+                    pygame.draw.line(big, self.t.text, (r + left, row), (r + right, row))
+            self._icons[key] = pygame.transform.smoothscale(big, (size, size))
+        return self._icons[key]
 
     # -- boot screen ---------------------------------------------------------
 
@@ -2407,10 +2492,10 @@ class App:
         p.hits.clear()                    # this frame's tap targets, see press()
         self.shift = shift_offset(int(wall.timestamp() // 60), self.shift_px)
         # The light theme is for reading ACTIVE in a bright room; standby,
-        # night, boot and the power screen stay dark.
+        # boot and the power screen stay dark, the night peek is amber.
         light = (self.mode == ACTIVE and self.overlay != "busy"
                  and self.settings["theme"] == "light")
-        p.t.use("light" if light else "dark")
+        p.t.use("light" if light else "night" if self.mode == NIGHT_PEEK else "dark")
         self.surface.fill(p.t.bg if self.mode not in (NIGHT, DARK) else (0, 0, 0))
         if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
             self.slide = None
@@ -2643,6 +2728,7 @@ def snapshot(app: App, out_dir: Path) -> int:
     base = app.source.state.data
     day = datetime(2026, 11, 16, 21, 47)
     night = datetime(2026, 11, 17, 3, 12)
+    evening = datetime(2026, 11, 17, 23, 40)     # the morning is tomorrow
     # Feed entries after 07:00 that day count as new, whatever the marker
     # file on this machine says.
     app.feed_read_at = app.feed_new_after = datetime(2026, 11, 16, 7, 0).timestamp()
@@ -2690,6 +2776,7 @@ def snapshot(app: App, out_dir: Path) -> int:
         ("active-heating", ACTIVE, 2, day, fresh(base, day), 0, None),
         ("active-heating-stale", ACTIVE, 2, day, heating_stale(fresh(base, day)), 0, None),
         ("night-peek", NIGHT_PEEK, 0, night, fresh(base, night), 0, None),
+        ("night-peek-evening", NIGHT_PEEK, 0, evening, fresh(base, evening), 0, None),
         ("active-critical", ACTIVE, 0, day, critical(fresh(base, day)), 0, None),
         ("standby-stale", STANDBY, 0, day, stale(fresh(base, day)), 300, None),
         ("flip-early", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.5)),
