@@ -245,6 +245,28 @@ groups:
       summary: "Slow response time: {{ $labels.instance }}"
       description: "{{ $labels.instance }} is taking over 2 seconds to respond."
 
+# -- Containers --------------------------------------------------------------
+# Docker does not restart an unhealthy container: it keeps running and only
+# its health status says it is broken (notify_push hangs this way from time
+# to time). cAdvisor exports that status as container_health_state:
+#   -1  no HEALTHCHECK in the image  ·  0  unhealthy  ·  1  healthy
+# Around starts and reboots single containers report 0 for up to 11 minutes
+# (kosync); for: 15m filters that. A container that died is not covered:
+# cAdvisor drops its series instead of reporting 0.
+- name: containers
+  rules:
+
+  # max by drops the compose and image labels from the notification and keeps
+  # one series per container across a recreate.
+  - alert: ContainerUnhealthy
+    expr: max by (instance, name) (container_health_state{name!=""}) == 0
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "{{ $labels.instance }}: container {{ $labels.name }} unhealthy"
+      description: "The Docker healthcheck of {{ $labels.name }} has failed for 15 minutes and Docker does not restart it. Check docker logs {{ $labels.name }}, then recreate it."
+
 # -- Pi-hole -----------------------------------------------------------------
 - name: pihole
   rules:

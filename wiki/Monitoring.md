@@ -172,7 +172,7 @@ Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashb
 
 ## Alert rules
 
-72 rules in 12 groups, all evaluated by Prometheus. The rule names, expressions and thresholds live only in the rule files.
+73 rules in 13 groups, all evaluated by Prometheus. The rule names, expressions and thresholds live only in the rule files.
 
 | File | Group | Covers | Rules |
 |---|---|---|---|
@@ -180,6 +180,7 @@ Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashb
 | `alerts.yml` | `system` | Disk space (root, `/mnt/codex`, `/mnt/vault`), memory, CPU, `NodeDown`, `ExporterDown`, missing data mounts | 9 |
 | `alerts.yml` | `system-update` | Update overdue or failed, failed units, reboot pending, `UpdateWindowToday` reminder | 5 |
 | `alerts.yml` | `uptime` | Blackbox probes: `ServiceDown`, slow responses | 2 |
+| `alerts.yml` | `containers` | Docker healthcheck failing for 15 minutes (`ContainerUnhealthy`) | 1 |
 | `alerts.yml` | `pihole` | Pi-hole Exporter without data, high block rate | 2 |
 | `alerts.yml` | `netatmo` | Netatmo Exporter without data | 1 |
 | `alerts.yml` | `disk-health` | SMART and NVMe health, disk temperatures, smartctl Exporter and coverage | 18 |
