@@ -1,10 +1,6 @@
 # Aether
 
-A dedicated weather console for **Home** — Netatmo, Tado, and Shelly readings
-plus a 5-day forecast, at `weather.home`. A calm, glanceable alternative to a
-Grafana dashboard. Full sensor-catalogue and setup detail lives in
-`mnemosyne/stacks/aether/README.md`; this page covers the parts worth knowing
-at a glance and the operational side.
+A dedicated weather console for **Home** — Netatmo, Tado, and Shelly readings plus a 5-day forecast, at `weather.home`. A calm, glanceable alternative to a Grafana dashboard. Full sensor-catalogue and setup detail lives in `mnemosyne/stacks/aether/README.md`; this page covers the parts worth knowing at a glance and the operational side.
 
 ---
 
@@ -19,18 +15,13 @@ at a glance and the operational side.
 | Scope | Home only — sensors on the remote network are deliberately excluded |
 | Dashboard config | `mnemosyne/stacks/aether/sensors.yaml` |
 
-Aether is a presentation layer, not a new integration: Netatmo, Tado, and
-Shelly are already scraped once each by their own exporters (see
-[[Monitoring]]). Aether just queries the same Prometheus. See [[Architecture]]
-for the full rationale (why not Home Assistant, why sensors are config).
+Aether is a presentation layer, not a new integration: Netatmo, Tado, and Shelly are already scraped once each by their own exporters (see [[Monitoring]]). Aether just queries the same Prometheus. See [[Architecture]] for the full rationale (why not Home Assistant, why sensors are config).
 
 ---
 
 ## Sensor catalogue
 
-Every tile is a PromQL expression in `sensors.yaml` — no Python change, no
-rebuild needed to add a sensor or room. Indoor sensors render as one
-horizontally scrollable "rooms" strip in catalogue order.
+Every tile is a PromQL expression in `sensors.yaml` — no Python change, no rebuild needed to add a sensor or room. Indoor sensors render as one horizontally scrollable "rooms" strip in catalogue order.
 
 ```bash
 cd ~/stacks/aether
@@ -53,15 +44,9 @@ curl -s http://prometheus:9090/api/v1/label/__name__/values | tr ',' '\n' | grep
 | Forecast | Open-Meteo | No key, cached 20 min, DWD ICON for Europe |
 | Radar (optional) | DWD GeoServer WMS (default) or RainViewer | Lazy-loaded — nothing fetched until "Show radar" is clicked |
 
-The radar map is the one feature that isn't local-first: while open, the
-browser streams tiles from OpenStreetMap and the chosen radar provider,
-which can leak IP/location like any web map. Toggle it off via
-`settings.map.radar: false` in `sensors.yaml` if that trade-off isn't wanted.
+The radar map is the one feature that isn't local-first: while open, the browser streams tiles from OpenStreetMap and the chosen radar provider, which can leak IP/location like any web map. Toggle it off via `settings.map.radar: false` in `sensors.yaml` if that trade-off isn't wanted.
 
-**Privacy note — coordinates.** `settings.location` in `sensors.yaml` holds
-real (town-centre) latitude/longitude for the forecast. `export_public.py`
-does not redact this file, by decision: town-centre precision is accepted in
-the public mirror. Never add a real address.
+**Privacy note — coordinates.** `settings.location` in `sensors.yaml` holds real (town-centre) latitude/longitude for the forecast. `export_public.py` does not redact this file, by decision: town-centre precision is accepted in the public mirror. Never add a real address.
 
 ---
 
@@ -102,17 +87,11 @@ List the real time-enabled DWD radar layers if `dwd_layer` stops rendering:
 docker exec aether python3 -c "import requests,re; t=requests.get('https://maps.dwd.de/geoserver/dwd/wms',params={'service':'WMS','request':'GetCapabilities'},timeout=30).text; print([n for n in set(re.findall(r'<Name>([^<]+)</Name>',t)) if re.search(r'radar|nieders|radolan',n,re.I)])"
 ```
 
-If frames cycle but the image never changes, DWD ignored the WMS `TIME`
-parameter for that layer — switch `radar_source` to `rainviewer` in
-`sensors.yaml`. An empty map on a dry day is normal (no echo = a transparent
-overlay), not a fault.
+If frames cycle but the image never changes, DWD ignored the WMS `TIME` parameter for that layer — switch `radar_source` to `rainviewer` in `sensors.yaml`. An empty map on a dry day is normal (no echo = a transparent overlay), not a fault.
 
 ### Forecast tile empty
 
-Confirm `settings.location` has real coordinates in `sensors.yaml` — until
-set, the tile intentionally shows a "set coordinates" prompt instead of
-failing. Then confirm outbound HTTPS to `api.open-meteo.com` isn't blocked at
-the router (same class of restriction as the Midea AC exporter).
+Confirm `settings.location` has real coordinates in `sensors.yaml` — until set, the tile intentionally shows a "set coordinates" prompt instead of failing. Then confirm outbound HTTPS to `api.open-meteo.com` isn't blocked at the router (same class of restriction as the Midea AC exporter).
 
 ### First-time setup
 
@@ -122,16 +101,13 @@ docker network ls | grep monitoring   # confirm the network name matches docker-
 docker compose up -d --build
 ```
 
-The `weather.home` block is already in the Caddyfile. If Caddy has not been
-recreated since that block was added, recreate it now; a reload would keep the
-old Caddyfile inode:
+The `weather.home` block is already in the Caddyfile. If Caddy has not been recreated since that block was added, recreate it now; a reload would keep the old Caddyfile inode:
 
 ```bash
 cd ~/stacks/caddy && docker compose up -d --force-recreate caddy
 ```
 
-Then add the `weather.home` → `192.168.1.10` record in Pi-hole (**Settings →
-Local DNS Records**) if not already present.
+Then add the `weather.home` → `192.168.1.10` record in Pi-hole (**Settings → Local DNS Records**) if not already present.
 
 ---
 

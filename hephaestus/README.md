@@ -66,7 +66,8 @@ sudo cp systemd/vcontrold.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now vcontrold
 ```
 
-Verify: `vclient -h 127.0.0.1:3002 -c getTempA` should return the outdoor temperature.
+Verify: `vclient -h 127.0.0.1:3002 -c getTempA` should return the outdoor
+temperature.
 
 ### Prometheus exporter (cron)
 
@@ -79,10 +80,14 @@ sudo mkdir -p /var/lib/node_exporter/textfile_collector
 
 ### Control API
 
-> **Disabled.** Writing values to the boiler produced errors, so `viessmann-api.service`
-> is stopped and disabled and the `viessmann.home` Caddy sites are commented out.
-> Reading (vcontrold, exporter, display) is unaffected. Don't enable it again before
-> the write errors are understood — see RUNBOOK "Enable / disable Viessmann Control API".
+>  **Disabled.** Writing values to the boiler produced errors, so
+> `viessmann-api.service`
+>  is stopped and disabled and the `viessmann.home` Caddy sites are commented
+> out.
+>  Reading (vcontrold, exporter, display) is unaffected. Don't enable it again
+> before
+>  the write errors are understood — see RUNBOOK "Enable / disable Viessmann
+> Control API".
 
 Create `scripts/.env`:
 
@@ -145,7 +150,8 @@ cd monitoring && docker compose up -d --force-recreate
 ## Key constraints
 
 - **vcontrold is single-connection.** The KW2 serial protocol cannot multiplex.
-  The API uses a threading lock and retries with 12 s backoff to avoid collisions
+  The API uses a threading lock and retries with 12 s backoff to avoid
+  collisions
   with the exporter cron. Do not add additional vclient callers without
   coordinating with this lock.
 - **`-j` flag converts enums to raw bytes.** `getBetriebArtM1` and

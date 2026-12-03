@@ -104,7 +104,8 @@ the day the night ends on (at 23:30 tomorrow, at 03:00 today), a timed
 one before an all-day one ("Wed 09:30 · Team stand-up"), "Wed · nothing
 planned" if there is none, no line without calendar data.
 
-Animations (`animation.*` in `desk.yml`, 0 disables each; `display.animation_fps`
+Animations (`animation.*` in `desk.yml`, 0 disables each;
+`display.animation_fps`
 while one moves, at rest one frame a second plus one at once on touch, a new
 minute or a mode change, input polled at 20 Hz):
 
@@ -118,7 +119,8 @@ minute or a mode change, input polled at 20 Hz):
 | `dialog`| the power and focus dialogs: shade darkens, panel fades in and grows from 96 %, 220 ms | — |
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 
-Behind the `ACTIVE` swipe pages (also under the power and focus dialogs, not behind
+Behind the `ACTIVE` swipe pages (also under the power and focus dialogs, not
+behind
 the details or the options page, never at night) the boot glow drifts on, dimmed
 (`display.active_glow`, 0.4; 0 switches it off), in the light theme as a
 dawn in gold, rose and apricot (`theme_light.boot_glow_1..3`). Cards are
@@ -176,7 +178,8 @@ Text size rule, for reading from the desk (~50 cm) on the real panel
 height of ~2.4 mm or ~16 arcmin, the usual ergonomic minimum for screen
 text. Only the week's titles and times stay at 26 px, so a column
 keeps ~14 lines, and the trend axes at 22 px: they only orient, the values
-that matter carry their own 28 px labels. Sizes live in `Theme`; check new screens with
+that matter carry their own 28 px labels. Sizes live in `Theme`; check new
+screens with
 `DESK_DISPLAY_PREVIEW=real`.
 
 ### Run on a workstation
@@ -221,7 +224,8 @@ Window size (`DESK_DISPLAY_PREVIEW`, independent of mock or live data):
 mapped back to panel pixels. It needs this workstation's pixels per mm,
 desktop scaling included, which only a ruler gets right. Calibrate once:
 
-1. `DESK_DISPLAY_PREVIEW=real DESK_DISPLAY_BACKEND=window .venv/bin/python3 eos/desk-display/desk_client.py`
+1.  `DESK_DISPLAY_PREVIEW=real DESK_DISPLAY_BACKEND=window .venv/bin/python3
+   eos/desk-display/desk_client.py`
    (without a value it assumes 96 dpi, 3.78 px/mm, and says so in the log).
 2. Measure the window's content width with a ruler (inside the frame), in mm.
 3. `set -Ux DESK_DISPLAY_PX_PER_MM (math "3.78 * 154.56 / <measured mm>")`.
@@ -321,7 +325,8 @@ Work; moved there from Outlook.com on 2026-11-16). Every 15 minutes
 Nextcloud returns only that window, recurrences already resolved into single
 instances (date-times in UTC). `icalendar` parses each instance; cancelled
 events are dropped, an unreadable one is skipped and counted in the log, so
-it cannot pin its calendar to the last copy. Credentials: `DESK_CALENDAR_USER` plus an app password
+it cannot pin its calendar to the last copy. Credentials: `DESK_CALENDAR_USER`
+plus an app password
 of its own (`DESK_CALENDAR_PASSWORD`, revocable for Eos alone), one URL per
 calendar as `DESK_CALENDAR_<NAME>_URL` (today `PRIVATE` and `WORK`). None of
 it is logged, only the calendar name and HTTP status. An unset or empty URL
@@ -352,7 +357,8 @@ above); without the key there is no calendar warning.
 A tap on the "Next" card in `ACTIVE` opens the week; any tap closes it,
 swiping is off while it is open, and `STANDBY` closes it too. It shows the
 next seven days from today (rolling, not Mon–Sun) as an agenda in two
-columns: a header per day, one line per event (marker, time or "all day", title in 26 px), all-day events first, today's finished
+columns: a header per day, one line per event (marker, time or "all day",
+title in 26 px), all-day events first, today's finished
 events dimmed, a free day in one line ("Sat 21 · free"). A day stays in one
 column if it fits; a longer one continues on the right under "(cont.)";
 what does not fit at all shows as "+N more", or, when only free days are
@@ -474,7 +480,8 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   `options brcmfmac roamoff=1 feature_disable=0x2282000` (same name, so it
   replaces the shipped file) keeps the Pi on WPA2. In the repo:
   `eos/modprobe/rpi-brcmfmac.conf`.
-- Journal: Pi OS ships `Storage=volatile`; `/etc/systemd/journald.conf.d/50-persistent.conf`
+-  Journal: Pi OS ships `Storage=volatile`;
+  `/etc/systemd/journald.conf.d/50-persistent.conf`
   (`Storage=persistent`, `SystemMaxUse=100M`) keeps the previous boot. In the
   repo: `eos/journald/50-persistent.conf`.
 - Host setup: `shared/scripts/host-setup.sh` has an `eos` branch (packages,
@@ -485,11 +492,13 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   that and come out landscape; scanout stays portrait, since vc4 turns by
   0 or 180 only, so the desk client keeps turning its frame on the GPU
   (`display.rotate: 90`; the overlay's angle counts the other way:
-  `rotation=90` put console and splash upside down, 2026-11-25). Quiet console: `quiet loglevel=3 logo.nologo
+  `rotation=90` put console and splash upside down, 2026-11-25). Quiet
+  console: `quiet loglevel=3 logo.nologo
   vt.global_cursor_default=0` on the kernel command line and
   `getty@tty1` masked, so no text shows on the panel; Ctrl+Alt+F2 with a
   keyboard still opens a login. `host-setup.sh` checks all of it.
-- WLAN profile: read-only in `/usr/lib/NetworkManager/system-connections/eos-wlan.nmconnection`
+-  WLAN profile: read-only in
+  `/usr/lib/NetworkManager/system-connections/eos-wlan.nmconnection`
   (root, mode 600). NetworkManager only reads that directory, so nothing
   rewrites the file at boot, unlike the Imager's netplan profile that a
   power cut left empty (see "Power cut" below). A change with `nmcli` lands
@@ -574,9 +583,12 @@ Setup, once, on Eos as the login user (`host-setup.sh` checks every step):
 
 1. Caddy's root CA, so the client can read `prometheus.home` and
    `alertmanager.home` (Nextcloud has a public certificate). On Mnemosyne:
-   `docker cp caddy:/data/caddy/pki/authorities/local/root.crt ~/caddy-root.crt`,
+   `docker cp caddy:/data/caddy/pki/authorities/local/root.crt
+   ~/caddy-root.crt`,
    copy it to Eos, then
-   `sudo install -m 644 caddy-root.crt /usr/local/share/ca-certificates/caddy-mnemosyne.crt && sudo update-ca-certificates`.
+   `sudo install -m 644 caddy-root.crt
+   /usr/local/share/ca-certificates/caddy-mnemosyne.crt && sudo
+   update-ca-certificates`.
    Only the Mnemosyne root: Eos stays in the home LAN.
 2. Calendars: `install -D -m 600 /dev/null ~/.config/desk-display.env`, then
    one `KEY=value` line each for `DESK_CALENDAR_USER`,
@@ -588,7 +600,8 @@ Setup, once, on Eos as the login user (`host-setup.sh` checks every step):
    `~/.config/systemd/user/`.
 4. `sudo loginctl enable-linger $USER`: without lingering the user manager
    and the client only start with a login.
-5. `systemctl --user daemon-reload && systemctl --user enable --now desk-display`.
+5.  `systemctl --user daemon-reload && systemctl --user enable --now
+   desk-display`.
 
 A manual run (`python3 desk_client.py` over SSH) needs
 `systemctl --user stop desk-display` first: only one process can drive the
@@ -858,7 +871,8 @@ plymouth quit --retain-splash
 grep -iE "script|error" /tmp/plymouth.log | tail
 ```
 - Time zone: `timedatectl` must say `Europe/Berlin`; Raspberry Pi OS does
-  not set it on its own (on Eos it does, set in the Imager; 2026-11-20). Night mode and every calendar time (`to_local`)
+  not set it on its own (on Eos it does, set in the Imager; 2026-11-20). Night
+  mode and every calendar time (`to_local`)
   follow the system zone.
 - Clock before NTP: the Pi 4 has no RTC and Raspberry Pi OS 13 has no
   `fake-hwclock`; at boot systemd sets the clock to the mtime of

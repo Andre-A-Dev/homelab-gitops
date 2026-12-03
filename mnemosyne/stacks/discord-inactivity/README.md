@@ -3,11 +3,13 @@
 Notifies admins when a member within the 35-seat limit has become inactive.
 Stores only user IDs, timestamps and counters — never message content.
 
-Concept and rationale for the design decisions: `General_Discord_Inactivity_Bot.md`.
+Concept and rationale for the design decisions:
+`General_Discord_Inactivity_Bot.md`.
 
 ## Status
 
-In development; the stack runs under the `inactive` profile. Phase 0 is operational. All later stages are implemented but switched off via
+In development; the stack runs under the `inactive` profile. Phase 0 is
+operational. All later stages are implemented but switched off via
 `modes:`. In the shipped configuration the bot only collects data and sends
 nothing to anyone.
 

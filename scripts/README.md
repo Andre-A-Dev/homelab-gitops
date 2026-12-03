@@ -79,7 +79,8 @@ python audit_repo.py --fix-hints               # include remediation hints
 python audit_repo.py --template config/audit_report.html.j2  # HTML report
 ```
 
-**Optional dependencies:** `pip install colorama jinja2` (colour output + HTML report)
+**Optional dependencies:** `pip install colorama jinja2` (colour output + HTML
+report)
 
 ---
 

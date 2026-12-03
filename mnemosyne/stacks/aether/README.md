@@ -24,8 +24,10 @@ don't need. We only needed a frontend.
 Every tile is defined in `sensors.yaml` as a PromQL expression. Adding a sensor
 is a YAML block — no Python, no rebuild. Netatmo is pre-filled with the real
 metric names and runs out of the box. **Tado** rooms use the `eko`/`IamTheLoki`
-exporter scheme (`tado_sensor_temperature_value`, `tado_sensor_humidity_percentage`,
-label `zone`, plus `tado_activity_heating_power_percentage` for the heating chip)
+exporter scheme (`tado_sensor_temperature_value`,
+`tado_sensor_humidity_percentage`,
+label `zone`, plus `tado_activity_heating_power_percentage` for the heating
+chip)
 — set your real zone names. **Shelly** (BLU H&T outdoor, H&T Gen3 indoor) is a
 commented stub: fill in the real metric names and uncomment.
 
@@ -78,7 +80,8 @@ Open `https://weather.home`.
 
 ## Forecast (Open-Meteo)
 
-The forecast uses **Open-Meteo**: no API key, no account, free for non-commercial
+The forecast uses **Open-Meteo**: no API key, no account, free for
+non-commercial
 use, open-source and self-hostable, CC BY 4.0 (attribution shown in the footer).
 For Europe it draws on DWD ICON — effectively official German weather data. The
 backend caches responses for 20 min, so call volume is negligible.
@@ -115,8 +118,10 @@ the source with `settings.map.radar_source`:
 
 - **`dwd`** (default, recommended for Germany) — DWD radar via the DWD GeoServer
   WMS (`maps.dwd.de/geoserver/dwd/wms`). The layer is time-enabled: Aether reads
-  the available timestamps from GetCapabilities and **animates** them via the WMS
-  TIME parameter. Pick the layer with `settings.map.dwd_layer` (real names on this
+  the available timestamps from GetCapabilities and **animates** them via the
+  WMS
+  TIME parameter. Pick the layer with `settings.map.dwd_layer` (real names on
+  this
   server, no `dwd:` prefix):
     - `Niederschlagsradar` — classic animated rain radar (default)
     - `Radar_rv_product_1x1km_ger` — RV, precipitation incl. ~2 h nowcast
@@ -149,7 +154,8 @@ the real time-enabled radar layers your server offers:
 docker exec aether python3 -c "import requests,re; t=requests.get('https://maps.dwd.de/geoserver/dwd/wms',params={'service':'WMS','request':'GetCapabilities'},timeout=30).text; print([n for n in set(re.findall(r'<Name>([^<]+)</Name>',t)) if re.search(r'radar|nieders|radolan',n,re.I)])"
 ```
 
-Set one of those as `dwd_layer`. If the frames cycle but the image never changes,
+Set one of those as `dwd_layer`. If the frames cycle but the image never
+changes,
 DWD ignored the TIME parameter for that view — fall back to
 `radar_source: rainviewer`. An empty map on a dry day is normal (no echo = a
 transparent overlay).
@@ -181,9 +187,11 @@ worth comparing over months. The temperature/humidity series are low-cardinality
 and cheap — raise `--storage.tsdb.retention.time` (e.g. `2y`) on the Prometheus
 container rather than reaching for a separate time-series DB.
 
-**Cloud tether.** Shelly reads locally, but Netatmo and Tado both depend on their
+**Cloud tether.** Shelly reads locally, but Netatmo and Tado both depend on
+their
 vendor cloud APIs via their exporters. If a vendor API is down, those tiles go
-empty (Aether shows them as "—", and the banner flags an unreachable Prometheus).
+empty (Aether shows them as "—", and the banner flags an unreachable
+Prometheus).
 The Shelly BLU H&T outdoor sensor is the only outdoor reading that survives a
 vendor outage — which is exactly why it was the strategically sound addition.
 

@@ -98,7 +98,8 @@ recreates).
 
 Each has its own subdirectory and README:
 
-- [`shelly_exporter/`](shelly_exporter/README.md) — Shelly plugs, H&T Gen3, BLU H&T
+-  [`shelly_exporter/`](shelly_exporter/README.md) — Shelly plugs, H&T Gen3,
+  BLU H&T
 - [`prusa_exporter/`](prusa_exporter/README.md) — Prusa MK4S via PrusaLink
 - [`midea_exporter/`](midea_exporter/README.md) — Midea/Comfee air
   conditioner (LAN); `seasonal` profile

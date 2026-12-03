@@ -15,7 +15,8 @@ world** (the Viessmann control API did too, but is disabled).
 - **Power-off interlock** (`app/interlock.py`). Power off is refused while the
   printer is printing, paused, busy or showing a dialog, and while the nozzle is
   above `INTERLOCK_NOZZLE_MAX_C` (cutting power stops the heatbreak fan; a hot
-  nozzle then risks heat creep and a clog). Refusals explain themselves in the UI.
+  nozzle then risks heat creep and a clog). Refusals explain themselves in the
+  UI.
 - **Fail closed.** If PrusaLink does not answer or reports no nozzle
   temperature, power off is refused. Unknown is never treated as idle.
 - **Fresh state for decisions.** The UI polls through a 2 s cache; every write

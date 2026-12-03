@@ -44,7 +44,8 @@ print. Read-only `GET`s for verification are fine.
   or tooling without a named reason. Prefer the boring, auditable, CLI-first
   solution. If a simpler approach exists, propose it instead.
 - **Silence is not success.** No error output proves nothing. Verify with real
-  output. Never hide failures (`2>/dev/null`, `|| true`) without a stated reason.
+  output. Never hide failures (`2>/dev/null`, `|| true`) without a stated
+  reason.
 - **Empirical identifiers.** Never assume container names, metric names, PromQL
   labels, file paths or device IDs. Look them up first (`docker ps`,
   `curl <exporter>/metrics`, `ls`), then write them into code or dashboards.
@@ -209,7 +210,8 @@ I commit and push myself, after reviewing the code and the diff.
 
 Current flow:
 
-- **Mnemosyne:** push → Actions job `validate` → job `deploy` (`needs: validate`)
+-  **Mnemosyne:** push → Actions job `validate` → job `deploy` (`needs:
+  validate`)
   calls the host webhook synchronously → `mnemosyne/scripts/deploy-handler.sh`
   fast-forwards to exactly the validated SHA and applies a per-file plan
   (`deploy_plan.py`):
@@ -228,7 +230,8 @@ Current flow:
   `eos/desk-display/` or `eos/systemd/`. Hephaestus restarts `vcontrold` when
   its unit changed; Boreas and Daidalos only pull. Any other change there
   needs a manual step.
-- **Workstations (AstraeusNX, Proteus):** no handler. `shared/workstations/install.sh`
+-  **Workstations (AstraeusNX, Proteus):** no handler.
+  `shared/workstations/install.sh`
   symlinks the dotfiles into the repo checkout, so on the workstation you run
   on, saving a linked file is the deploy. The other workstation gets it with
   its next `git pull`; a link that was added or moved needs `install.sh` on
@@ -366,7 +369,8 @@ List explicitly what could not be verified and why.
   folder: merge them into the original and tell me.
 - **Static IPs** are assigned centrally in the router, never on the device.
   Storage mounts use UUID-based fstab entries.
-- **System updates** are rolled out manually (`shared/scripts/system-update.sh`),
+-  **System updates** are rolled out manually
+  (`shared/scripts/system-update.sh`),
   never on a timer. Don't propose unattended upgrades.
 
 ## Working with me

@@ -2,7 +2,8 @@
 
 A small Prometheus exporter for Midea WLAN air conditioners (device type `0xAC`,
 e.g. the Midea Portasplit) registered in the MSmartHome app. It reads device
-**state** over the local LAN protocol via [`msmart-ng`](https://github.com/mill1000/midea-msmart)
+**state** over the local LAN protocol via
+[`msmart-ng`](https://github.com/mill1000/midea-msmart)
 and exposes it as Prometheus metrics.
 
 After a one-time cloud handshake to fetch credentials, the exporter runs

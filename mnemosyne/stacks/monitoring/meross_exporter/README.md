@@ -58,9 +58,11 @@ metric is set to `MEROSS_ALIAS_N` (defaults to the email prefix if not set).
 - **Library version is pinned** (`meross-iot==0.4.7.4`). The Meross IoT
   library's API changes frequently between minor versions. Do not upgrade
   without testing — the `async_get_instant_metrics` / `async_get_electricity`
-  dual call and the `_is_on` version-safe wrapper exist because of past breakage.
+  dual call and the `_is_on` version-safe wrapper exist because of past
+  breakage.
 - **Healthcheck is alias-specific.** The compose healthcheck looks for
   `meross_device_online.*account="Home"` — it expects the first account alias
   to be `Home`. Update the healthcheck if the alias changes.
 - **Electricity metrics require `ElectricityMixin`.** Basic Meross plugs without
-  energy monitoring will appear in `meross_switch_state` but not in power/voltage/current metrics.
+  energy monitoring will appear in `meross_switch_state` but not in
+  power/voltage/current metrics.

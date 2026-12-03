@@ -1,6 +1,9 @@
 # win_diag.py
 
-Windows system diagnostics and auto-fix tool. Runs as a single Python script — no external dependencies — produces a structured log file and an optional self-contained HTML report. Behaviour is controlled via `win_diag.toml` and CLI flags.
+Windows system diagnostics and auto-fix tool. Runs as a single Python script —
+no external dependencies — produces a structured log file and an optional
+self-contained HTML report. Behaviour is controlled via `win_diag.toml` and
+CLI flags.
 
 ---
 
@@ -13,7 +16,8 @@ Windows system diagnostics and auto-fix tool. Runs as a single Python script —
 | Administrator privileges | Required for SFC, DISM, service control, event log access |
 | Internet connection | Only needed if DISM `/RestoreHealth` is triggered |
 
-No `pip install` required on Python 3.11+. All imports are from the Python standard library.
+No `pip install` required on Python 3.11+. All imports are from the Python
+standard library.
 
 ---
 
@@ -55,7 +59,8 @@ subprocess.run([
 ])
 ```
 
-Then point your PyCharm Run Configuration at `run_as_admin.py`. A UAC prompt will appear; only `win_diag.py` runs elevated.
+Then point your PyCharm Run Configuration at `run_as_admin.py`. A UAC prompt
+will appear; only `win_diag.py` runs elevated.
 
 ---
 
@@ -74,7 +79,9 @@ Then point your PyCharm Run Configuration at `run_as_admin.py`. A UAC prompt wil
 
 ## Configuration file (win_diag.toml)
 
-Place `win_diag.toml` next to `win_diag.py`. All sections are optional — omit any key to keep the built-in default. CLI flags always take precedence over TOML values.
+Place `win_diag.toml` next to `win_diag.py`. All sections are optional — omit
+any key to keep the built-in default. CLI flags always take precedence over
+TOML values.
 
 ```toml
 # win_diag.toml
@@ -158,11 +165,14 @@ Seven collectors run in sequence, each wrapped in a terminal spinner:
 
 ### Phase 2 — Smart fixes
 
-Fixes run conditionally (issue must be detected) and only if enabled by the active profile/config.
+Fixes run conditionally (issue must be detected) and only if enabled by the
+active profile/config.
 
 ### Phase 3 — Log & optional report
 
-A structured plain-text log is always written. If `--report` is passed (or `[report] path` is set in TOML), a self-contained HTML file is also generated and opened in the default browser.
+A structured plain-text log is always written. If `--report` is passed (or
+`[report] path` is set in TOML), a self-contained HTML file is also generated
+and opened in the default browser.
 
 ---
 
@@ -197,13 +207,16 @@ A structured plain-text log is always written. If `--report` is passed (or `[rep
   Log   : C:\...\log\win_diag_20260608_120001.log
 ```
 
-The spinner uses Braille frames (`⠋⠙⠹⠸`) on Unicode-capable terminals and falls back to `-\|/` automatically.
+The spinner uses Braille frames (`⠋⠙⠹⠸`) on Unicode-capable terminals and
+falls back to `-\|/` automatically.
 
 ---
 
 ## Overall status logic
 
-The overall status is derived from a weighted issue score. Benign sources and event IDs are loaded from `[scoring]` in TOML (with built-in defaults as fallback).
+The overall status is derived from a weighted issue score. Benign sources and
+event IDs are loaded from `[scoring]` in TOML (with built-in defaults as
+fallback).
 
 | Condition | Score |
 |---|---|
@@ -236,7 +249,8 @@ The log captures everything the script does:
 
 **Default log location:** `<script_dir>/log/win_diag_YYYYMMDD_HHMMSS.log`
 
-Windows tool logs (`CBS.log`, `dism.log`) are UTF-16 LE. The logger detects encoding from BOM bytes and decodes correctly.
+Windows tool logs (`CBS.log`, `dism.log`) are UTF-16 LE. The logger detects
+encoding from BOM bytes and decodes correctly.
 
 ---
 
@@ -359,12 +373,20 @@ log/                 # Default log output directory (auto-created)
 
 ## Notes
 
-- **Reboot after network resets** — if Winsock or TCP/IP was reset, a reboot is required. The log and terminal output both flag this.
-- **SFC duration** — `sfc /scannow` can take 5–20 minutes depending on drive speed. The spinner stays active throughout.
-- **DISM /RestoreHealth** only triggers if SFC explicitly reports it cannot repair files, and only if the `full` profile (or `--only dism_restore`) is active. Requires internet, takes 10–20 minutes.
-- **Disk cleanup** runs asynchronously via `cleanmgr` — the script does not wait for it to finish.
-- **TEMP deletion** skips locked files silently. The count of skipped items is shown in the report and log.
-- **Report is optional** — run without `--report` (and without `[report] path` in TOML) to collect diagnostics and fixes silently, log only.
-- **Python 3.10** — TOML config is not available without `pip install tomli`. The script runs normally without it, using built-in defaults.
+-  **Reboot after network resets** — if Winsock or TCP/IP was reset, a reboot
+  is required. The log and terminal output both flag this.
+-  **SFC duration** — `sfc /scannow` can take 5–20 minutes depending on drive
+  speed. The spinner stays active throughout.
+-  **DISM /RestoreHealth** only triggers if SFC explicitly reports it cannot
+  repair files, and only if the `full` profile (or `--only dism_restore`) is
+  active. Requires internet, takes 10–20 minutes.
+-  **Disk cleanup** runs asynchronously via `cleanmgr` — the script does not
+  wait for it to finish.
+-  **TEMP deletion** skips locked files silently. The count of skipped items
+  is shown in the report and log.
+-  **Report is optional** — run without `--report` (and without `[report]
+  path` in TOML) to collect diagnostics and fixes silently, log only.
+-  **Python 3.10** — TOML config is not available without `pip install tomli`.
+  The script runs normally without it, using built-in defaults.
 
 

@@ -10,12 +10,15 @@ No control endpoints are used: the exporter can read the printer, never move it.
 ## Why
 
 Part of a self-hosted homelab monitoring stack (Prometheus + Grafana). The goal
-is to observe the printer as just another monitored node — environment sensor for
-the room, this exporter for the machine — without depending on any cloud service.
+is to observe the printer as just another monitored node — environment sensor
+for
+the room, this exporter for the machine — without depending on any cloud
+service.
 PrusaLink is local and works offline; Prusa Connect (cloud) is not required.
 
 Notifications on print done/fail are intentionally **out of scope** — the Prusa
-mobile app already covers that, so duplicating it would add noise without benefit.
+mobile app already covers that, so duplicating it would add noise without
+benefit.
 
 ## Metrics
 
@@ -42,7 +45,8 @@ On an unreachable printer the exporter emits only `prusa_up 0` and nothing else,
 so the dashboard shows a gap instead of a stale-but-green value.
 
 Known states in the enum: `IDLE`, `READY`, `PRINTING`, `PAUSED`, `FINISHED`,
-`STOPPED`, `ATTENTION`, `ERROR`, `BUSY`. Any live state not in this list is added
+`STOPPED`, `ATTENTION`, `ERROR`, `BUSY`. Any live state not in this list is
+added
 on the fly, so new firmware states won't silently disappear.
 
 ## Configuration
@@ -69,7 +73,8 @@ printer's IP is shown on the same screen.
 
 ### Verify the API first
 
-Which auth works depends on firmware, so test both and use whichever returns JSON
+Which auth works depends on firmware, so test both and use whichever returns
+JSON
 (never build on unverified identifiers):
 
 ```bash
@@ -101,7 +106,8 @@ Then add the service (see `docker-compose.yml`) and bring it up:
 docker compose up -d --build prusa-exporter
 ```
 
-Adjust the external network name in `docker-compose.yml` to match your monitoring
+Adjust the external network name in `docker-compose.yml` to match your
+monitoring
 network.
 
 ### Prometheus scrape config
@@ -117,7 +123,8 @@ network.
 
 ### Grafana
 
-Import `pygmalion-dashboard.json` and select your Prometheus data source. Panels:
+Import `pygmalion-dashboard.json` and select your Prometheus data source.
+Panels:
 printer state timeline, nozzle/bed temperatures (actual vs. target), print
 progress, reachability, Z height.
 

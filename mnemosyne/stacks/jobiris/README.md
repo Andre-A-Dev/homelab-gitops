@@ -127,7 +127,8 @@ stacks/jobiris/
 Web UI at `jobiris.home` with:
 - **Metrics bar**: Gesamt / Heute / Interessant / Beworben / Mit Gehalt /
   Home-Office — all clickable (filter table or sort by column)
-- **Sortable columns**: date, title, company, location, distance, salary, tag, status
+-  **Sortable columns**: date, title, company, location, distance, salary,
+  tag, status
 - **Dark mode**: toggle top-right, persisted in `localStorage`,
   respects `prefers-color-scheme` on first visit
 - **Status dropdown**: Neu / Interessant / Beworben / Feedback ausstehend /
@@ -170,10 +171,12 @@ Key quirks of the Jobsuche API v6 (reverse-engineered, undocumented):
 - **`wo` requires umlauts**: `Koeln` → `UNGUELTIG` → 0 results.
   Use `Köln`, `München` etc., or use `koordinaten` instead.
 - **`arbeitszeit=ho` is ineffective for IT roles**: returns 0 results even
-  when jobs have `homeofficemoeglich: true`. Omitted from `search-profiles.yaml`;
+  when jobs have `homeofficemoeglich: true`. Omitted from
+  `search-profiles.yaml`;
   `home_office` is read from the response field instead.
 - **Salary**: `gehaltsspanneVon`/`gehaltsspanneBis` (float, EUR/Jahr) where
-  available; `verguetungsangabe` string enum as fallback (`KEINE_ANGABEN` = none).
+  available; `verguetungsangabe` string enum as fallback (`KEINE_ANGABEN` =
+  none).
 - Results under `ergebnisliste` (not `stellenangebote` as in v4).
 - City nested under `stellenlokationen[0].adresse.ort` (region suffix stripped).
 - Browser-like `User-Agent` required — default `python-requests` UA triggers

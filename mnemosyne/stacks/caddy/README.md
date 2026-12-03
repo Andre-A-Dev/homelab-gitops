@@ -89,6 +89,7 @@ the browser never receives updates.
 
 ## Data
 
-TLS certificates and ACME state are persisted at `/mnt/vault/caddy/{data,config}`
+TLS certificates and ACME state are persisted at
+`/mnt/vault/caddy/{data,config}`
 so they survive container recreates. Losing this volume means re-issuing all
 certificates — Let's Encrypt rate limits apply.

@@ -1,8 +1,13 @@
 # Hardware health checks — AstraeusNX
 
-Tools to detect wear on AstraeusNX early: AIO cooling, GPU, RAM and drives. Each check establishes fixed test conditions, verifies that they actually hold, and compares the result with its own baseline. What matters is the trend over months. Absolute limits only serve as a rough safety net.
+Tools to detect wear on AstraeusNX early: AIO cooling, GPU, RAM and drives.
+Each check establishes fixed test conditions, verifies that they actually
+hold, and compares the result with its own baseline. What matters is the trend
+over months. Absolute limits only serve as a rough safety net.
 
-The folder lives in `shared/workstations/` because `disk_health.py` also runs on Proteus. `aio_health.py` (NZXT Kraken, NZXT fan controllers) and `gpu_health.py` (NVIDIA, NZXT case fans) are tied to the AstraeusNX hardware.
+The folder lives in `shared/workstations/` because `disk_health.py` also runs
+on Proteus. `aio_health.py` (NZXT Kraken, NZXT fan controllers) and
+`gpu_health.py` (NVIDIA, NZXT case fans) are tied to the AstraeusNX hardware.
 
 ## Overview
 
@@ -38,7 +43,10 @@ paru -S gpu-burn-git stressapptest
 
 ## Installation
 
-All files live together in `homelab-infra/shared/workstations/scripts/health_checks/`. The test scripts import `health_common.py` from the same folder; Python resolves symlinks for that, so a link in `/usr/local/bin` works.
+All files live together in
+`homelab-infra/shared/workstations/scripts/health_checks/`. The test scripts
+import `health_common.py` from the same folder; Python resolves symlinks for
+that, so a link in `/usr/local/bin` works.
 
 ```fish
 chmod +x aio_health.py gpu_health.py ram_health.py disk_health.py health_all.py
@@ -47,7 +55,9 @@ git add --chmod=+x aio_health.py gpu_health.py ram_health.py disk_health.py heal
 
 ### Weekly drive check
 
-The units live under `homelab-infra/shared/workstations/systemd/` (private, not in the public mirror) and call `/usr/local/bin/disk-health`, so they work with any checkout path. Run from the repo root on each workstation:
+The units live under `homelab-infra/shared/workstations/systemd/` (private,
+not in the public mirror) and call `/usr/local/bin/disk-health`, so they work
+with any checkout path. Run from the repo root on each workstation:
 
 ```fish
 sudo ln -sf $PWD/shared/workstations/scripts/health_checks/disk_health.py /usr/local/bin/disk-health
@@ -57,7 +67,8 @@ sudo systemctl enable --now disk-health.timer
 systemctl list-timers disk-health.timer
 ```
 
-If a run finds a FAIL, the script exits with code 2 and the unit shows up in `systemctl --failed`.
+If a run finds a FAIL, the script exits with code 2 and the unit shows up in
+`systemctl --failed`.
 
 ## Usage
 
@@ -71,11 +82,13 @@ sudo ./ram_health.py
 sudo ./disk_health.py
 ```
 
-Do not use the computer during the active tests. Other load skews the measurement, and the RAM test occupies about 44 GB.
+Do not use the computer during the active tests. Other load skews the
+measurement, and the RAM test occupies about 44 GB.
 
 ### Options
 
-All scripts accept `--out-dir PATH` (different results folder) and `--no-open` (do not open the report).
+All scripts accept `--out-dir PATH` (different results folder) and `--no-open`
+(do not open the report).
 
 | Script | Option | Default | Purpose |
 |---|---|---|---|
@@ -102,17 +115,22 @@ sudo ./aio_health.py --prom-url https://prometheus.home \
     --prom-query 'netatmo_sensor_temperature_celsius{module="Office"}'
 ```
 
-`health_all.py` does not pass this option on. The room temperature is therefore missing in the full session, but the verdict does not depend on it.
+`health_all.py` does not pass this option on. The room temperature is
+therefore missing in the full session, but the verdict does not depend on it.
 
 ### Interrupting
 
-Ctrl+C is safe at any time. The running test restores fans, pump and CoolerControl and saves its partial result. `health_all.py` waits for this, skips the remaining tests and shows the summary, provided at least one result exists.
+Ctrl+C is safe at any time. The running test restores fans, pump and
+CoolerControl and saves its partial result. `health_all.py` waits for this,
+skips the remaining tests and shows the summary, provided at least one result
+exists.
 
 Exit codes: 0 = OK, 2 = at least one FAIL, 130 = interrupted.
 
 ## Results
 
-All checks write to `~/.local/share/hardware-health/`. The files belong to the calling user, even when the script runs under sudo or from the timer.
+All checks write to `~/.local/share/hardware-health/`. The files belong to the
+calling user, even when the script runs under sudo or from the timer.
 
 | Prefix | Raw data | Report | Log |
 |---|---|---|---|
@@ -122,11 +140,15 @@ All checks write to `~/.local/share/hardware-health/`. The files belong to the c
 | `disk-` | `disk-run-*.json` | `disk-report-*.html` | — (raw SMART data is in the JSON) |
 | `all-` | `all-run-*.json` | `all-report-*.html` | — |
 
-A single test opens its report in the browser at the end. The browser starts as your user in your desktop session, never as root. `health_all.py` only opens the summary page.
+A single test opens its report in the browser at the end. The browser starts
+as your user in your desktop session, never as root. `health_all.py` only
+opens the summary page.
 
 ### Baseline and archive
 
-Each check compares against the **first** comparable run in the folder. Move trial runs, A/B tests (e.g. without the side panel) and skewed runs to `archive/`, otherwise they become the baseline or show up in the trend:
+Each check compares against the **first** comparable run in the folder. Move
+trial runs, A/B tests (e.g. without the side panel) and skewed runs to
+`archive/`, otherwise they become the baseline or show up in the trend:
 
 ```fish
 mv ~/.local/share/hardware-health/gpu-*-20261012-170005.* ~/.local/share/hardware-health/archive/
@@ -141,13 +163,16 @@ Runs only count as comparable if their conditions match:
 | RAM | Test size, duration, module part numbers |
 | Drives | Model and serial number per drive (never the `/dev` path) |
 
-If one of these values changes, for example through the X3D turbo mode or a different power profile, a new baseline starts automatically.
+If one of these values changes, for example through the X3D turbo mode or a
+different power profile, a new baseline starts automatically.
 
 ## What is checked
 
 ### AIO / CPU (`aio_health.py`)
 
-Sequence: pause CoolerControl, set all NZXT fans to a fixed duty and read it back, pump sweep over 40/60/80/100 %, idle until the coolant temperature is stable, full load with stress-ng, cool down, then restart CoolerControl.
+Sequence: pause CoolerControl, set all NZXT fans to a fixed duty and read it
+back, pump sweep over 40/60/80/100 %, idle until the coolant temperature is
+stable, full load with stress-ng, cool down, then restart CoolerControl.
 
 | Metric | Meaning | Limit |
 |---|---|---|
@@ -159,11 +184,15 @@ Sequence: pause CoolerControl, set all NZXT fans to a fixed duty and read it bac
 | Same fan duty | one channel noticeably slower | < 70 % of the median gives a warning |
 | Fans set | write command actually arrived | otherwise warning, values not comparable |
 
-Safety abort at coolant ≥ 55 °C or if the pump drops below 300 rpm at 100 %. If the CPU load produces less than 90 % utilization, the test counts as invalid.
+Safety abort at coolant ≥ 55 °C or if the pump drops below 300 rpm at 100 %.
+If the CPU load produces less than 90 % utilization, the test counts as
+invalid.
 
 ### GPU (`gpu_health.py`)
 
-Sequence: pause CoolerControl, set case and GPU fans to a fixed duty and read it back, idle, 10 min gpu-burn, cool down, then set the GPU fans back to automatic and restart CoolerControl.
+Sequence: pause CoolerControl, set case and GPU fans to a fixed duty and read
+it back, idle, 10 min gpu-burn, cool down, then set the GPU fans back to
+automatic and restart CoolerControl.
 
 | Metric | Meaning | Limit |
 |---|---|---|
@@ -174,11 +203,18 @@ Sequence: pause CoolerControl, set case and GPU fans to a fixed duty and read it
 | Power brake events | power supply or cable | 0 % of samples |
 | Compute errors (gpu-burn) | GPU or VRAM stability | 0, otherwise FAIL |
 
-The RTX 50 series does not report a hotspot temperature via NVML. T.Limit, however, apparently follows a hotter internal sensor; the experimental value is calculated from it. Safety abort when the core reaches 88 °C. If gpu-burn draws less than 60 % of the power limit after 20 seconds, the test counts as invalid.
+The RTX 50 series does not report a hotspot temperature via NVML. T.Limit,
+however, apparently follows a hotter internal sensor; the experimental value
+is calculated from it. Safety abort when the core reaches 88 °C. If gpu-burn
+draws less than 60 % of the power limit after 20 seconds, the test counts as
+invalid.
 
 ### RAM (`ram_health.py`)
 
-Sequence: record the module speed via dmidecode, run stressapptest over 75 % of the installed RAM in 4 GB steps (44 GB with 64 GB installed), record the DDR5 module temperatures meanwhile, then search the kernel log for hardware errors. CoolerControl stays active.
+Sequence: record the module speed via dmidecode, run stressapptest over 75 %
+of the installed RAM in 4 GB steps (44 GB with 64 GB installed), record the
+DDR5 module temperatures meanwhile, then search the kernel log for hardware
+errors. CoolerControl stays active.
 
 | Metric | Meaning | Limit |
 |---|---|---|
@@ -188,11 +224,13 @@ Sequence: record the module speed via dmidecode, run stressapptest over 75 % of 
 | Copy bandwidth | settings lost, performance drop | warning from −10 % against the baseline |
 | Module temperature | airflow over the modules | warning from 85 °C |
 
-After BIOS or EXPO changes, memtest86+ remains the more thorough test, because it checks the complete memory without a running operating system.
+After BIOS or EXPO changes, memtest86+ remains the more thorough test, because
+it checks the complete memory without a running operating system.
 
 ### Drives (`disk_health.py`)
 
-Passive, without load and without self-tests. Drives are identified by model and serial number.
+Passive, without load and without self-tests. Drives are identified by model
+and serial number.
 
 | Metric | Limit |
 |---|---|
@@ -205,7 +243,8 @@ Passive, without load and without self-tests. Drives are identified by model and
 | Temperature | warning from 70 °C (SSD) or 55 °C (HDD) |
 | Unsafe shutdowns | info with share of power cycles and increase |
 
-Drives that were present last time and are now missing are only noted, not counted as errors.
+Drives that were present last time and are now missing are only noted, not
+counted as errors.
 
 ## Baselines (as of 2026-10-12)
 
@@ -218,21 +257,37 @@ Drives that were present last time and are now missing are only noted, not count
 
 ## Known pitfalls
 
-- **Fans not actually set:** Writing all channels in one go via `sync` left one channel at its old value. The scripts therefore write each channel individually and read it back. If a pinning warning remains anyway, the run is not comparable.
-- **Fan mapping:** Each NZXT controller has only three fan channels. Several fans hang on splitters, and only one of them reports its speed. Channels with 0 rpm are unused or have no tach output. The radiator fans hang on the fan header of the Kraken Plus (side intake); `NzxtCooling` pins that channel too and reports it as `NZXT Kraken 2024 Plus fan1`.
-- **Turbo mode and power profile:** The X3D turbo mode halves the core count, `power-saver` reduces the load. Both change the measurements and therefore start a new baseline.
+-  **Fans not actually set:** Writing all channels in one go via `sync` left
+  one channel at its old value. The scripts therefore write each channel
+  individually and read it back. If a pinning warning remains anyway, the run
+  is not comparable.
+-  **Fan mapping:** Each NZXT controller has only three fan channels. Several
+  fans hang on splitters, and only one of them reports its speed. Channels
+  with 0 rpm are unused or have no tach output. The radiator fans hang on the
+  fan header of the Kraken Plus (side intake); `NzxtCooling` pins that channel
+  too and reports it as `NZXT Kraken 2024 Plus fan1`.
+-  **Turbo mode and power profile:** The X3D turbo mode halves the core count,
+  `power-saver` reduces the load. Both change the measurements and therefore
+  start a new baseline.
 - **USB drives:** USB enclosures often need `--device /dev/sdX:sat`.
-- **Report does not open:** Without a detectable Wayland or X session, only the path is printed. Then run `xdg-open <path>` as the normal user.
-- **gpu-burn does not start:** The log `gpu-burn-*.log` names the cause. The script aborts after 20 s as invalid.
+-  **Report does not open:** Without a detectable Wayland or X session, only
+  the path is printed. Then run `xdg-open <path>` as the normal user.
+-  **gpu-burn does not start:** The log `gpu-burn-*.log` names the cause. The
+  script aborts after 20 s as invalid.
 
 ## Structure
 
 `health_common.py` contains everything that more than one check needs:
 
-- **Verdicts:** constants (`OK`, `WARN`, `FAIL`, `INFO`, `INVALID`) and `check()`
+-  **Verdicts:** constants (`OK`, `WARN`, `FAIL`, `INFO`, `INVALID`) and
+  `check()`
 - **Measurement helpers:** sliding windows and slope over time
-- **System:** root and sudo handling, results folder, loading the history, saving, opening the report
-- **Hardware:** `CoolerControlPause` and `NzxtCooling` (pump and fans via liquidctl, with read-back)
+-  **System:** root and sudo handling, results folder, loading the history,
+  saving, opening the report
+-  **Hardware:** `CoolerControlPause` and `NzxtCooling` (pump and fans via
+  liquidctl, with read-back)
 - **Output:** console table, HTML table, SVG charts, check badge, CSS
 
-Each check is a standalone script with sequence, evaluation, report and `verdict_text()`. `health_all.py` starts the checks as separate processes and builds the summary from their JSON results.
+Each check is a standalone script with sequence, evaluation, report and
+`verdict_text()`. `health_all.py` starts the checks as separate processes and
+builds the summary from their JSON results.

@@ -12,7 +12,8 @@ certificate on a new device"; background in `wiki/Caddy.md`, "Internal CA".
 
 ## Room Climate plasmoid
 
-`shared/workstations/plasmoids/local.homelab.roomclimate/` is a Plasma 6 panel widget showing the
+`shared/workstations/plasmoids/local.homelab.roomclimate/` is a Plasma 6 panel
+widget showing the
 Netatmo values from Prometheus. It needs the Caddy CA above.
 `shared/workstations/install.sh` installs it together with the AstraeusNX
 dotfiles in `dotfiles/`; settings and updates:

@@ -37,7 +37,8 @@ sudo cp monitoring/prometheus-node-exporter /etc/default/prometheus-node-exporte
 sudo systemctl restart prometheus-node-exporter
 ```
 
-The Debian package reads textfile metrics from `/var/lib/prometheus/node-exporter`,
+The Debian package reads textfile metrics from
+`/var/lib/prometheus/node-exporter`,
 not from `/var/lib/node_exporter/textfile_collector` like the `node-exporter`
 containers on the Pis. Scripts writing `.prom` files need that path (see
 `system-update` below).
@@ -81,7 +82,8 @@ After `bootstrap.sh`, in this order:
 3. **apticron:** symlink plus `/etc/apticron/apticron.local.conf`, see
    `wiki/Update-Notifications.md`.
 4. **system-update:** symlink per `shared/README.md`, then
-   `/etc/system-update.conf` with `TEXTFILE_DIR=/var/lib/prometheus/node-exporter`
+   `/etc/system-update.conf` with
+   `TEXTFILE_DIR=/var/lib/prometheus/node-exporter`
    and `NTFY_TOPIC`.
 5. **Repo pulls:** clone to `~/homelab-infra` with a read-only Gitea deploy
    key (ARCHITECTURE "Servers pull with read-only deploy keys"), crontab
@@ -112,8 +114,10 @@ No Longhorn yet, see `.claude/rules/kubernetes.md`.
 ## Known deviations (2026-10-24)
 
 - **Swap is on.** `bootstrap.sh` comments the swap line out of fstab, but
-  the SSD's partition 3 carries the GPT swap partition type, so `systemd-gpt-auto-generator`
-  activates it on every boot anyway (unit `dev-disk-by\x2ddiskseq-2\x2dpart3.swap`
+  the SSD's partition 3 carries the GPT swap partition type, so
+  `systemd-gpt-auto-generator`
+  activates it on every boot anyway (unit
+  `dev-disk-by\x2ddiskseq-2\x2dpart3.swap`
   from `/run/systemd/generator.late/`). k3s runs anyway.
 - **SSH: key-only since 2026-10-29.** `sshd_config` sets `PermitRootLogin no`;
   password login is off via `/etc/ssh/sshd_config.d/10-no-password.conf`

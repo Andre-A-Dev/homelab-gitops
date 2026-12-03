@@ -54,7 +54,8 @@ restart or `enable --now` the unit.
 | `webhook.service.d/override.conf` | Deploy webhook: hooks template, secrets from a root-only `EnvironmentFile`, bound to `docker0` |
 | `50-persistent-storage.conf` | journald drop-in (`/etc/systemd/journald.conf.d/`): persistent journal, max. 2 GB |
 
-Both services are `Type=oneshot` — systemd considers them done when the script exits.
+Both services are `Type=oneshot` — systemd considers them done when the script
+exits.
 
 ## `docker/`
 

@@ -173,16 +173,7 @@ A custom Python exporter (`shelly-exporter`) polls Shelly smart plugs via their 
 
 **Midea Exporter**
 
-A custom Python exporter (`midea-exporter`) polls a Midea air conditioner over WLAN
-over the local LAN protocol via `msmart-ng`. Midea's local protocol needs a
-`token`/`key` pair that only the cloud API hands out, which would normally
-mean a permanent cloud dependency for a device on the local network. The
-exporter instead runs cloud discovery exactly once, caches the resulting
-credentials to disk, and authenticates locally on every run after — the
-device can be firewalled off the internet once the cache exists. The exporter
-runs on Mnemosyne on port `9116`. See
-`mnemosyne/stacks/monitoring/midea_exporter/README.md` for the credential
-quirks that make this necessary.
+A custom Python exporter (`midea-exporter`) polls a Midea air conditioner over WLAN over the local LAN protocol via `msmart-ng`. Midea's local protocol needs a `token`/`key` pair that only the cloud API hands out, which would normally mean a permanent cloud dependency for a device on the local network. The exporter instead runs cloud discovery exactly once, caches the resulting credentials to disk, and authenticates locally on every run after — the device can be firewalled off the internet once the cache exists. The exporter runs on Mnemosyne on port `9116`. See `mnemosyne/stacks/monitoring/midea_exporter/README.md` for the credential quirks that make this necessary.
 
 **Prusa Exporter**
 
@@ -200,86 +191,43 @@ Scrape jobs, textfile metrics, alert rules and Alertmanager routing are listed i
 
 ## Aether: a weather frontend, not a new integration
 
-Aether (`weather.home`) is a Flask console showing Netatmo, Tado, and Shelly
-readings plus an Open-Meteo forecast — a calmer, glanceable alternative to a
-Grafana dashboard for a specific everyday question ("do I need a jacket").
+Aether (`weather.home`) is a Flask console showing Netatmo, Tado, and Shelly readings plus an Open-Meteo forecast — a calmer, glanceable alternative to a Grafana dashboard for a specific everyday question ("do I need a jacket").
 
 **Why not Home Assistant?**
 
-The obvious way to get a nice weather UI is Home Assistant. It was rejected
-because Netatmo, Tado, and Shelly are already integrated once each, via their
-Prometheus exporters. Adding Home Assistant would mean re-integrating all three
-devices a second time — a second OAuth flow, a second polling schedule, a
-second place credentials can go stale. That is integration work with no new
-capability behind it. Aether queries the Prometheus HTTP API directly and
-stores nothing itself; it is a display, not a second source of truth.
+The obvious way to get a nice weather UI is Home Assistant. It was rejected because Netatmo, Tado, and Shelly are already integrated once each, via their Prometheus exporters. Adding Home Assistant would mean re-integrating all three devices a second time — a second OAuth flow, a second polling schedule, a second place credentials can go stale. That is integration work with no new capability behind it. Aether queries the Prometheus HTTP API directly and stores nothing itself; it is a display, not a second source of truth.
 
 **Sensors are config, not code**
 
-Every tile in `sensors.yaml` is a PromQL expression plus a label. Adding a
-sensor or a room is a YAML block, not a Python change or a rebuild — the same
-"boring, auditable" bias as everywhere else in this repo. See
-`mnemosyne/stacks/aether/README.md` for the full catalogue format.
+Every tile in `sensors.yaml` is a PromQL expression plus a label. Adding a sensor or a room is a YAML block, not a Python change or a rebuild — the same "boring, auditable" bias as everywhere else in this repo. See `mnemosyne/stacks/aether/README.md` for the full catalogue format.
 
-**Scope: Home only.** Sensors on the remote network are deliberately excluded from
-`sensors.yaml` — Aether may be shared or shown to others, and that data stays
-private.
+**Scope: Home only.** Sensors on the remote network are deliberately excluded from `sensors.yaml` — Aether may be shared or shown to others, and that data stays private.
 
 **Local-first, with one deliberate exception**
 
-The Netatmo/Tado tiles depend on those vendors' cloud APIs (via their existing
-exporters) — an existing tether, not a new one. The optional radar map is the
-only genuinely new external dependency: it is lazy-loaded (nothing fetched
-until a user clicks "Show radar"), but while open it streams tiles from
-OpenStreetMap and either DWD or RainViewer, which — like any web map — can leak
-the client's IP. This is accepted as a scoped, opt-in trade-off rather than
-built as a blocking requirement; a fully local path (self-hosted map tiles +
-local RADOLAN processing) remains possible later if the trade-off stops being
-acceptable.
+The Netatmo/Tado tiles depend on those vendors' cloud APIs (via their existing exporters) — an existing tether, not a new one. The optional radar map is the only genuinely new external dependency: it is lazy-loaded (nothing fetched until a user clicks "Show radar"), but while open it streams tiles from OpenStreetMap and either DWD or RainViewer, which — like any web map — can leak the client's IP. This is accepted as a scoped, opt-in trade-off rather than built as a blocking requirement; a fully local path (self-hosted map tiles + local RADOLAN processing) remains possible later if the trade-off stops being acceptable.
 
 **Forecast coordinates are a privacy boundary, not a config detail**
 
-The Open-Meteo forecast needs a latitude/longitude, set in `sensors.yaml` under
-`settings.location`. Town-centre coordinates are used deliberately, not the
-exact address, since a forecast is identical across a town. That precision is
-also why `export_public.py` publishes `sensors.yaml` unredacted: town-centre
-coordinates are accepted in the public mirror, a real address is not.
+The Open-Meteo forecast needs a latitude/longitude, set in `sensors.yaml` under `settings.location`. Town-centre coordinates are used deliberately, not the exact address, since a forecast is identical across a town. That precision is also why `export_public.py` publishes `sensors.yaml` unredacted: town-centre coordinates are accepted in the public mirror, a real address is not.
 
 ---
 
 ## Carousel: a deterministic PDF pipeline, not a browser renderer
 
-Carousel (`carousel.home`) turns a Markdown post into ready-to-upload Instagram
-carousel slides (1080x1440 PNGs) plus matching alt text. It was built for
-independent use by a blind author with VoiceOver on iOS.
+Carousel (`carousel.home`) turns a Markdown post into ready-to-upload Instagram carousel slides (1080x1440 PNGs) plus matching alt text. It was built for independent use by a blind author with VoiceOver on iOS.
 
 **Why WeasyPrint instead of a headless browser?**
 
-The obvious way to turn styled text into an image is a browser engine —
-Playwright or Puppeteer rendering HTML to a screenshot. That was rejected for
-two reasons. First, text overflow: a browser viewport has to be measured and
-iterated against to guarantee text fits a fixed-size frame, which is exactly
-the kind of fragile, stateful process this repo's guiding principle warns
-against. WeasyPrint instead paginates Markdown-derived HTML/CSS into a PDF
-against a fixed page size — text overflow is impossible by construction, not
-guarded against. Second, weight: a headless browser is a heavy dependency to
-run on a Raspberry Pi for a single-user tool; WeasyPrint plus `pdftoppm` is not.
+The obvious way to turn styled text into an image is a browser engine — Playwright or Puppeteer rendering HTML to a screenshot. That was rejected for two reasons. First, text overflow: a browser viewport has to be measured and iterated against to guarantee text fits a fixed-size frame, which is exactly the kind of fragile, stateful process this repo's guiding principle warns against. WeasyPrint instead paginates Markdown-derived HTML/CSS into a PDF against a fixed page size — text overflow is impossible by construction, not guarded against. Second, weight: a headless browser is a heavy dependency to run on a Raspberry Pi for a single-user tool; WeasyPrint plus `pdftoppm` is not.
 
 **Accessibility as a design constraint, not an add-on**
 
-The frontend is semantic HTML with native form elements and no JavaScript, so
-VoiceOver can drive the whole workflow without workarounds. This ruled out any
-approach that would have depended on canvas/JS rendering (client-side preview,
-drag-and-drop template editing) for the main tool — the offline
-`tools/template-editor.html` design tool is deliberately kept separate from the
-authoring flow for this reason.
+The frontend is semantic HTML with native form elements and no JavaScript, so VoiceOver can drive the whole workflow without workarounds. This ruled out any approach that would have depended on canvas/JS rendering (client-side preview, drag-and-drop template editing) for the main tool — the offline `tools/template-editor.html` design tool is deliberately kept separate from the authoring flow for this reason.
 
 **Templates are config, not code**
 
-Each visual design lives in `templates_ig/<id>/` as a `template.json` plus
-source artwork — the same "config, not code" pattern used for Aether's
-`sensors.yaml`. Adding a template is dropping in a folder, not touching
-`app/renderer.py`.
+Each visual design lives in `templates_ig/<id>/` as a `template.json` plus source artwork — the same "config, not code" pattern used for Aether's `sensors.yaml`. Adding a template is dropping in a folder, not touching `app/renderer.py`.
 
 ---
 

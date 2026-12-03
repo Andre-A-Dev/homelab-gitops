@@ -52,7 +52,8 @@ Services (`VALID_SERVICES` in the script): `vaultwarden`, `caddy`, `calibre`,
 
 Change detection uses `find -newer <timestamp>`. Unchanged services are skipped
 and leave a `.SKIPPED` marker pointing to the last real archive — introduced
-on the former exFAT backup SSD, which had no hardlinks or symlinks. Nextcloud enters
+on the former exFAT backup SSD, which had no hardlinks or symlinks. Nextcloud
+enters
 maintenance mode for the duration of its backup and is archived with
 `tar --sort=name` so the resulting tarball deduplicates cleanly across restic
 snapshots. Writes `backup.prom` on every run (including failures), so
@@ -88,9 +89,12 @@ Interactive TUI restore. Presents a snapshot selector and per-service toggle
 menu. No data is modified until the user types `yes` at the confirmation prompt.
 
 Notable behaviour:
-- Nextcloud: DB container stays up for the SQL import; only the app container is stopped
-- Calibre: `calibre-web` is stopped during library restore to avoid read/write conflicts
-- Stack configs: archive restores via the `~/stacks/` symlink, which overwrites the homelab-infra working tree
+-  Nextcloud: DB container stays up for the SQL import; only the app container
+  is stopped
+-  Calibre: `calibre-web` is stopped during library restore to avoid
+  read/write conflicts
+-  Stack configs: archive restores via the `~/stacks/` symlink, which
+  overwrites the homelab-infra working tree
 
 ---
 

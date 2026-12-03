@@ -168,51 +168,32 @@ cat /var/lib/node_exporter/textfile_collector/backup_verify.prom | grep -v "^#"
 
 ## Restore from backup
 
-> Requires the backup HDD (WD Red 4 TB) to be mounted at `/mnt/backup`. Check with
-> `mountpoint -q /mnt/backup && echo mounted || echo NOT MOUNTED`.
-> Backup HDD lost as well? Pull the data from offsite first: [Restore from offsite (restic)](#restore-from-offsite-restic).
+> Requires the backup HDD (WD Red 4 TB) to be mounted at `/mnt/backup`. Check with `mountpoint -q /mnt/backup && echo mounted || echo NOT MOUNTED`. Backup HDD lost as well? Pull the data from offsite first: [Restore from offsite (restic)](#restore-from-offsite-restic).
 
-Interactive restore — presents a snapshot selector and per-service toggle menu.
-No data is touched until you type `yes`:
+Interactive restore — presents a snapshot selector and per-service toggle menu. No data is touched until you type `yes`:
 
 ```bash
 sudo /usr/local/bin/restore-services.sh
 ```
 
-Every archive stores the absolute source path without the leading `/`; the
-script extracts with `-C /` straight into the live bind mounts. A different
-source directory (e.g. data restored from restic into a scratch path) works
-via `sudo BACKUP_DIR=/path /usr/local/bin/restore-services.sh` — only the
-default `/mnt/backup` has to be a mountpoint.
+Every archive stores the absolute source path without the leading `/`; the script extracts with `-C /` straight into the live bind mounts. A different source directory (e.g. data restored from restic into a scratch path) works via `sudo BACKUP_DIR=/path /usr/local/bin/restore-services.sh` — only the default `/mnt/backup` has to be a mountpoint.
 
 Notable per-service behaviour:
 
-- **Vaultwarden** — the consistent `sqlite3 .backup` copy replaces the
-  database; live `-wal`/`-shm` files are removed first.
-- **Nextcloud** — DB container stays up for the SQL import; only the app
-  container is stopped. Maintenance mode is toggled around the restore.
+- **Vaultwarden** — the consistent `sqlite3 .backup` copy replaces the database; live `-wal`/`-shm` files are removed first.
+- **Nextcloud** — DB container stays up for the SQL import; only the app container is stopped. Maintenance mode is toggled around the restore.
 - **Ghost** — app stopped, `ghost-db.sql` imported into the running `ghost-db`.
 - **Immich** — **uploads only.** The database needs the manual procedure below.
-- **Syncthing** — stops and starts the host service `syncthing@<user>`.
-  Other devices may still hold newer files and sync them back afterwards.
-- **Exporter tokens** — restarts only the exporters that were running
-  (Midea is seasonal).
-- **Calibre** — `calibre-web` is stopped during library restore to avoid
-  read/write conflicts.
-- **Stack configs** — extracted via the `~/stacks/` symlink, which overwrites
-  the homelab-infra working tree.
-- **Skipped snapshots** — if a service has no archive on the selected date, the
-  script follows the `.SKIPPED` marker to the last real archive automatically.
-- **Pump alert rules** — not in any archive: they live in the `pump_alerts`
-  repo and are deployed to `/mnt/codex/prometheus-rules/`. On a fresh or
-  restored host Prometheus starts without them (no pump alerts, not even
-  `PumpMonitoringDown`). Deploy them once by hand:
-  `sudo install -d -o <user> -g <user> -m 755 /mnt/codex/prometheus-rules && /usr/local/bin/pump-alerts-deploy.sh`
+- **Syncthing** — stops and starts the host service `syncthing@<user>`. Other devices may still hold newer files and sync them back afterwards.
+- **Exporter tokens** — restarts only the exporters that were running (Midea is seasonal).
+- **Calibre** — `calibre-web` is stopped during library restore to avoid read/write conflicts.
+- **Stack configs** — extracted via the `~/stacks/` symlink, which overwrites the homelab-infra working tree.
+- **Skipped snapshots** — if a service has no archive on the selected date, the script follows the `.SKIPPED` marker to the last real archive automatically.
+- **Pump alert rules** — not in any archive: they live in the `pump_alerts` repo and are deployed to `/mnt/codex/prometheus-rules/`. On a fresh or restored host Prometheus starts without them (no pump alerts, not even `PumpMonitoringDown`). Deploy them once by hand: `sudo install -d -o <user> -g <user> -m 755 /mnt/codex/prometheus-rules && /usr/local/bin/pump-alerts-deploy.sh`
 
 ### Restore a single service
 
-At the service selection menu, toggle only the service you need — press its
-number, then Enter to confirm.
+At the service selection menu, toggle only the service you need — press its number, then Enter to confirm.
 
 ### After a Nextcloud restore
 
@@ -245,11 +226,7 @@ ls /tmp/pi/mnt/codex/backups/          # boreas/<date>/, zephyros/<date>/
 
 ### Immich database (manual)
 
-`immich-db.sql` comes from `pg_dumpall` without `--clean`: it creates the role
-and the database itself. Imported into the running, populated database every
-statement fails with "already exists" — and `psql` still exits 0. Immich only
-supports restoring into an **empty** database. Untested end to end; adapted from
-the Immich docs to this dump.
+`immich-db.sql` comes from `pg_dumpall` without `--clean`: it creates the role and the database itself. Imported into the running, populated database every statement fails with "already exists" — and `psql` still exits 0. Immich only supports restoring into an **empty** database. Untested end to end; adapted from the Immich docs to this dump.
 
 ```bash
 cd ~/stacks/immich
@@ -826,10 +803,7 @@ for t in data['data']['activeTargets']:
 sudo reboot
 ```
 
-Without SSH (network down, at the rack): the rack panel's `system` page, "Restart or
-shut down", two steps. Shut down the same way before cutting power at the rack plug;
-Daidalos and the switch on that plug are not shut down. Setup: `mnemosyne/README.md`,
-`polkit/`.
+Without SSH (network down, at the rack): the rack panel's `system` page, "Restart or shut down", two steps. Shut down the same way before cutting power at the rack plug; Daidalos and the switch on that plug are not shut down. Setup: `mnemosyne/README.md`, `polkit/`.
 
 Services with `restart: unless-stopped` come back automatically. Check afterwards:
 
@@ -958,8 +932,7 @@ docker compose logs midea-exporter -f --tail 30
 
 ### Reset cached credentials (force re-discovery)
 
-Needed if the device was re-paired in the MSmartHome app or the cache is
-corrupt. Requires the device to have internet access again for this one run.
+Needed if the device was re-paired in the MSmartHome app or the cache is corrupt. Requires the device to have internet access again for this one run.
 
 ```bash
 cd ~/stacks/monitoring
@@ -1025,10 +998,7 @@ docker compose logs alertmanager --tail 30
 
 ### Silence an alert (via UI)
 
-`https://alertmanager.home` is read-only (writes get `403`): Alertmanager has
-no login, and anyone in the LAN/Tailnet could otherwise silence alerts. For
-the UI with write access, tunnel to the loopback port from a workstation.
-The fish function does it and opens the browser once the tunnel is up:
+`https://alertmanager.home` is read-only (writes get `403`): Alertmanager has no login, and anyone in the LAN/Tailnet could otherwise silence alerts. For the UI with write access, tunnel to the loopback port from a workstation. The fish function does it and opens the browser once the tunnel is up:
 
 ```fish
 alertmanager-tunnel                # at home
@@ -1036,8 +1006,7 @@ alertmanager-tunnel mnemosyne-ts   # away, via Tailscale
 # http://localhost:19093 → Silences → New Silence; Ctrl+C closes the tunnel
 ```
 
-By hand: `ssh -N -L 19093:127.0.0.1:9093 mnemosyne`, then open
-`http://localhost:19093`.
+By hand: `ssh -N -L 19093:127.0.0.1:9093 mnemosyne`, then open `http://localhost:19093`.
 
 Never silence `Watchdog`: Healthchecks.io raises the external alarm 5–15 min later.
 
@@ -1168,8 +1137,7 @@ vclient -h 127.0.0.1:3002 -c "setBetriebArtM1 H+WW"
 
 ## Cut a release
 
-Milestone releases, `v1.MINOR.0`, same number in Gitea and the GitHub mirror.
-Notes live in `CHANGELOG.md`; the `release` skill drafts the section.
+Milestone releases, `v1.MINOR.0`, same number in Gitea and the GitHub mirror. Notes live in `CHANGELOG.md`; the `release` skill drafts the section.
 
 ```bash
 # Private repo, after "docs(changelog): Add vX.Y.0" is pushed

@@ -28,7 +28,8 @@ SHELLY_HT_DEVICES=HT-Keller;192.168.1.x
 ```
 
 ### BLU H&T via gateway — `SHELLY_BLU_DEVICES`
-Format: `name;gateway_host;mac` (MAC address contains colons, hence semicolon separator)
+Format: `name;gateway_host;mac` (MAC address contains colons, hence semicolon
+separator)
 ```
 SHELLY_BLU_DEVICES=BLU-Keller;192.168.1.x;aa:bb:cc:dd:ee:ff
 ```

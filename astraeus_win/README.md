@@ -24,7 +24,8 @@ not tracked in this repo.
 
 ## windows_exporter
 
-Install from the [GitHub releases page](https://github.com/prometheus-community/windows_exporter/releases)
+Install from the [GitHub releases
+page](https://github.com/prometheus-community/windows_exporter/releases)
 as an MSI. The installer registers a Windows service that starts automatically.
 
 Default port: `:9182`. Verify:
@@ -39,5 +40,6 @@ collectors are customized, add a `windows_exporter.yaml` to this directory.
 ## Caddy CA certificate
 
 Import once to trust all `.home` domains in browsers. See the
-[RUNBOOK — Import Caddy Root Certificate](../RUNBOOK.md#import-caddy-root-certificate-on-a-new-device)
+[RUNBOOK — Import Caddy Root
+Certificate](../RUNBOOK.md#import-caddy-root-certificate-on-a-new-device)
 for the Windows procedure.

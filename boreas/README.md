@@ -44,8 +44,10 @@ cp pihole6-exporter/pihole6-exporter.env.example /etc/pihole6-exporter.env
 The exporter itself is third-party code and not in this repo: a checkout of
 [tarkilhk/pihole6_exporter_with_queries_time](https://github.com/tarkilhk/pihole6_exporter_with_queries_time)
 in `/home/<user>/pihole6_exporter_with_queries_time`, running commit `66e8da2`
-(2026-09-06). Its Python dependencies come from apt (`python3-prometheus-client`,
-`python3-requests`, `python3-psutil`; `shared/scripts/host-setup.sh` checks them).
+(2026-09-06). Its Python dependencies come from apt
+(`python3-prometheus-client`,
+`python3-requests`, `python3-psutil`; `shared/scripts/host-setup.sh` checks
+them).
 
 ```bash
 git clone https://github.com/tarkilhk/pihole6_exporter_with_queries_time.git ~/pihole6_exporter_with_queries_time
@@ -80,7 +82,8 @@ Prometheus scrapes
 Alerts defined in `mnemosyne/stacks/monitoring/prometheus/alerts.yml`, group
 `pihole`:
 - `PiholeExporterNoData` — no query data from Boreas or Zephyros for 15 min
-- `PiholeHighBlockRate` — block rate > 50 % (possible DNS hijack or misconfigured list)
+-  `PiholeHighBlockRate` — block rate > 50 % (possible DNS hijack or
+  misconfigured list)
 
 An unreachable exporter raises the generic `ExporterDown`; if the whole host is
 down, `NodeDown` fires and suppresses it.
@@ -96,7 +99,8 @@ Prerequisites before activating (documented in the Caddyfile header):
 1. Disable Pi-hole's built-in port 443
 2. Set Pi-hole DNS records: all `.home` → `192.168.1.11`
 3. Enable Tailscale subnet router on Boreas (`192.168.1.0/24`)
-4. If Mnemosyne's network uses the same subnet, change one of them to avoid a routing collision
+4.  If Mnemosyne's network uses the same subnet, change one of them to avoid a
+   routing collision
 
 ### msmtp — email relay (host-local)
 
