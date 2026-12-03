@@ -319,6 +319,10 @@ List explicitly what could not be verified and why.
   through the symlinks into `<host>/dotfiles/`. Diffs there that you didn't
   make are mine: leave them alone and keep them out of your commit proposal
   unless I say otherwise.
+- **Auto-memory is shared:** Syncthing syncs it between the workstations
+  (`shared/workstations/dotfiles/README.md`). A memory that holds for one
+  workstation only names that host. `*.sync-conflict-*` files in the memory
+  folder: merge them into the original and tell me.
 - **Static IPs** are assigned centrally in the router, never on the device.
   Storage mounts use UUID-based fstab entries.
 - **System updates** are rolled out manually (`shared/scripts/system-update.sh`),
