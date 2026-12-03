@@ -31,7 +31,7 @@ one-off operation.
 | [aether](aether/) | Weather console | `weather.home` | — |
 | [jobiris](jobiris/) | Job board monitor | `jobiris.home` | `/mnt/vault/jobiris` |
 | [carousel](carousel/) | Instagram carousel generator (Markdown → PNG slides) | `carousel.home` | `/mnt/codex/carousel/jobs` |
-| [rack-display](rack-display/) | Rack front panel: collector container; client and mirror run under systemd | `rack.home` | — |
+| [rack-display](rack-display/) | Rack front panel: collector container; client and mirror run under systemd | `rack.home` | `/mnt/codex/rack-display` (alert log of the feed) |
 | [diun](diun/) | Container image update notifier | — | — |
 | [solar](solar/) | FusionSolar exporter (inactive profile) | — | — |
 | [galatea](galatea/) | Control platform for Pygmalion (Prusa MK4S) — in development | `galatea.home` | `./data` |
