@@ -27,7 +27,7 @@ graph LR
         Android["Android"]
         Win["Workstations"]
     end
-    subgraph home["Home network -- 192.168.1.0/24"]
+    subgraph home["Home network — 192.168.1.0/24"]
         Mnemosyne["Mnemosyne\nSubnet Router"]
         Boreas["Boreas\nPi-hole"]
         Devices["Other LAN devices\n(FritzBox, ...)"]
@@ -199,7 +199,7 @@ The policy lives only in the admin console (Access controls → JSON editor); th
   "tests": [
     {"src": "tag:remote",
      "accept": ["mnemosyne:443", "mnemosyne:22", "mnemosyne:2222", "boreas:53"],
-     "deny":   ["mnemosyne:8384", "mnemosyne:9000", "mnemosyne:3000", "<daidalos-ts-ip>:22"]},
+     "deny":   ["mnemosyne:8384", "mnemosyne:9000", "mnemosyne:3000", "100.x.x.x:22"]},
     // Mnemosyne stands in for all untagged devices (tests reject autogroups as src)
     {"src": "mnemosyne",
      "accept": ["zephyros:9100", "zephyros:9666", "zephyros:9787", "zephyros:9042",
@@ -210,7 +210,7 @@ The policy lives only in the admin console (Access controls → JSON editor); th
 
 - **Zephyros needs a new connection** (new service, new scrape direction): add it to its grant *and* to the `tests` block, so the console rejects a policy that breaks it.
 - **Something on Zephyros broke after a policy change:** remove `tag:remote` from Zephyros (Machines → zephyros → Edit ACL tags). It falls back into `autogroup:member` immediately; the policy can stay.
-- **Verify from Zephyros:** `timeout 5 bash -c 'exec 3<>/dev/tcp/<mnemosyne-ts-ip>/8384' && echo open || echo closed` must print `closed`, the same for `:443` must print `open`.
+- **Verify from Zephyros:** `timeout 5 bash -c 'exec 3<>/dev/tcp/100.x.x.x/8384' && echo open || echo closed` must print `closed`, the same for `:443` must print `open`.
 
 ---
 

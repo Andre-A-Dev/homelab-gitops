@@ -11,7 +11,7 @@ Every site below is served by Caddy on port `443` with the internal CA and is re
 | Service | URL |
 |---|---|
 | Vaultwarden | `https://vault.home` |
-| Nextcloud | `https://cloud.yourdomain.dedyn.io` |
+| Nextcloud | `https://cloud.<domain>` |
 | Gitea | `https://git.home` |
 | Immich | `https://immich.home` |
 | Grafana | `https://grafana.home` |
@@ -39,7 +39,7 @@ Other ports:
 | Webhook listener | `9000` | docker0 `172.17.0.1` only |
 | iperf3 server | `5201` | Target of `network-quality.sh` |
 
-> Disabled Caddy sites: `homepage.home` (stack under the `inactive` profile), `blog.yourdomain.dedyn.io`, `ghostwrite.home` and `ghostproxy.home` (Ghost, Ghostwrite and GhostProxy under the `inactive` profile; `ghost-db` keeps running for the nightly backup dump) and `viessmann.home` (see Hephaestus). Their Pi-hole records on Boreas still exist.
+> Disabled Caddy sites: `homepage.home` (stack under the `inactive` profile), `blog.<domain>`, `ghostwrite.home` and `ghostproxy.home` (Ghost, Ghostwrite and GhostProxy under the `inactive` profile; `ghost-db` keeps running for the nightly backup dump) and `viessmann.home` (see Hephaestus). Their Pi-hole records on Boreas still exist.
 
 > Services without a URL: `diun` (image update notifications via ntfy), `gitea-runner` (Gitea Actions) and `discord-inactivity` (Discord bot, in development, under the `inactive` profile).
 
@@ -68,7 +68,7 @@ Other ports:
 
 ---
 
-## Boreas — `192.168.1.11` (home network)
+## Boreas — `192.168.1.11` (home network) · Tailscale `100.x.x.x`
 
 | Service | Port | Notes |
 |---|---|---|
@@ -109,7 +109,7 @@ Details: `zephyros/README.md`.
 
 ---
 
-## Hephaestus — `192.168.1.13`
+## Hephaestus — `192.168.1.13` · Tailscale `100.x.x.x`
 
 | Service | Port | Notes |
 |---|---|---|
@@ -121,7 +121,7 @@ Details: `zephyros/README.md`.
 
 ---
 
-## Daidalos — `192.168.1.x`
+## Daidalos — `192.168.1.x` · Tailscale `100.x.x.x`
 
 | Service | Port | Notes |
 |---|---|---|
@@ -158,14 +158,14 @@ The desk client itself serves no port: it reads Prometheus, Alertmanager and the
 
 ## DNS Records (Pi-hole, Boreas)
 
-Every Mnemosyne site listed above, `yourdomain.dedyn.io`, `cloud.yourdomain.dedyn.io` and `blog.yourdomain.dedyn.io` resolve to Mnemosyne (`192.168.1.10`). The two subdomains are also public via deSEC DynDNS. Other records:
+Every Mnemosyne site listed above, `<domain>`, `cloud.<domain>` and `blog.<domain>` resolve to Mnemosyne (`192.168.1.10`). The two subdomains are also public via deSEC DynDNS. Other records:
 
 | Domain | Resolves to | Notes |
 |---|---|---|
 | `mnemosyne.local` | `192.168.1.10` | |
 | `boreas.local` | `192.168.1.11` | |
 | `hephaestus.local` | `192.168.1.13` | |
-| `homepage.home`, `ghostwrite.home`, `ghostproxy.home`, `blog.yourdomain.dedyn.io` | `192.168.1.10` | Stale: Caddy site disabled |
+| `homepage.home`, `ghostwrite.home`, `ghostproxy.home`, `blog.<domain>` | `192.168.1.10` | Stale: Caddy site disabled |
 | `viessmann.home` | `192.168.1.10` | Stale: Caddy site disabled, API off |
 
 ### DNS Records (Pi-hole, Zephyros — remote network)

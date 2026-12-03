@@ -17,14 +17,14 @@ one-off operation.
 |---|---|---|---|
 | [caddy](caddy/) | Reverse proxy, internal CA, TLS termination | — (is the proxy) | `/mnt/vault/caddy` |
 | [vaultwarden](vaultwarden/) | Bitwarden-compatible password manager | `vault.home` | `/mnt/vault/vaultwarden` |
-| [nextcloud](nextcloud/) | File sync + CalDAV/CardDAV | `cloud.yourdomain.dedyn.io` (public) | `/mnt/codex/nextcloud/{data,db}` |
+| [nextcloud](nextcloud/) | File sync + CalDAV/CardDAV | `cloud.<domain>` (public) | `/mnt/codex/nextcloud/{data,db}` |
 | [gitea](gitea/) | Self-hosted Git | `git.home` | `/mnt/codex/gitea/data` |
 | [gitea-runner](gitea-runner/) | Gitea Actions CI runner | — | — |
 | [immich](immich/) | Photo library | `immich.home` | `/mnt/codex/immich/{upload,db}` (`UPLOAD_LOCATION`, `DB_DATA_LOCATION`) |
 | [monitoring](monitoring/) | Prometheus + Grafana + Alertmanager + Loki + Alloy + exporters | `grafana.home` `prometheus.home` `alertmanager.home` `alloy.home` | `/mnt/codex/{prometheus,grafana,alertmanager}` |
 | [calibre](calibre/) | Calibre-Web ebook library + KOSync read-progress sync | `calibre.home` `kosync.home` | `/mnt/codex/calibre-library` |
 | [homepage](homepage/) | Homelab dashboard (inactive profile) | `homepage.home` (disabled) | — |
-| [ghost](ghost/) | Blog (inactive profile; `ghost-db` keeps running for the backup dump) | `blog.yourdomain.dedyn.io` (public, disabled) | — |
+| [ghost](ghost/) | Blog (inactive profile; `ghost-db` keeps running for the backup dump) | `blog.<domain>` (public, disabled) | — |
 | [ghostproxy](ghostproxy/) | Ghost API proxy (inactive profile) | `ghostproxy.home` (disabled) | — |
 | [ghostwrite](ghostwrite/) | Ghost writing interface (inactive profile) | `ghostwrite.home` (disabled) | — |
 | [wakapi](wakapi/) | Coding time tracker | `wakapi.home` | `/mnt/codex/wakapi` |

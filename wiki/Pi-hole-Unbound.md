@@ -78,7 +78,7 @@ server:
 
     # Resolve router hostname locally
     local-zone: "fritz.box." static
-    local-data: "fritz.box. IN A 192.168.1.1"
+    local-data: "fritz.box. IN A 192.168.1.x"
 ```
 
 Download root hints and start Unbound:
@@ -132,7 +132,7 @@ Assign a static IPv6 address to the Pi-hole host and configure the router to ann
 
 If your router has DNS rebind protection enabled (FritzBox does by default), add an exception for your external domain. Without this, Pi-hole's local DNS override for your domain will be blocked.
 
-Add your domain (e.g. `yourdomain.dedyn.io`) to the DNS rebind exception list in the router settings.
+Add your domain (here `<domain>`) to the DNS rebind exception list in the router settings.
 
 ---
 
@@ -146,9 +146,9 @@ Pi-hole can resolve internal hostnames and override public DNS. Add records unde
 | `vault.home` | `192.168.1.10` | Vaultwarden |
 | `git.home` | `192.168.1.10` | Gitea |
 | `grafana.home` | `192.168.1.10` | Grafana |
-| `cloud.yourdomain.dedyn.io` | `192.168.1.10` | Nextcloud (hairpin NAT workaround) |
+| `cloud.<domain>` | `192.168.1.10` | Nextcloud (hairpin NAT workaround) |
 
-The hairpin NAT override is particularly important: without it, devices on the home network trying to reach `cloud.yourdomain.dedyn.io` would hit the router instead of Mnemosyne, because the public IP resolves back to the same network.
+The hairpin NAT override is particularly important: without it, devices on the home network trying to reach `cloud.<domain>` would hit the router instead of Mnemosyne, because the public IP resolves back to the same network.
 
 ---
 
@@ -179,7 +179,7 @@ journalctl -u unbound -f
 
 # Verify DNS is working from a client
 nslookup google.com                 # should show Pi-hole IP as server
-dig vault.home @192.168.1.11        # should resolve to 192.168.1.10
+dig vault.home @192.168.1.11       # should resolve to 192.168.1.10
 ```
 
 ---
@@ -188,7 +188,7 @@ dig vault.home @192.168.1.11        # should resolve to 192.168.1.10
 
 If the Pi-hole host goes down and the network loses DNS resolution, restore DNS via the router directly.
 
-**The router admin interface is always reachable by IP** (e.g. `192.168.1.1`) -- it does not depend on DNS.
+**The router admin interface is always reachable by IP** (`192.168.1.x` in both networks) -- it does not depend on DNS.
 
 ### IPv4
 

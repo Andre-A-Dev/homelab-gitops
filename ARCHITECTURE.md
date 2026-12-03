@@ -19,7 +19,7 @@ Network services (DNS, DHCP) run on dedicated hosts separate from application se
 
 If Mnemosyne goes down for maintenance or a failed update, DNS continues working on both networks. The reverse is also true: rebooting Boreas or Zephyros for a Pi-hole update does not affect any running applications.
 
-Both networks use the `192.168.1.0/24` address range — a deliberate non-issue. Zephyros does not advertise a subnet route via Tailscale, so there is no routing conflict. From the home network, Tailscale reaches it only by its `100.x.x.x` address, never by its LAN address.
+Both networks use the `192.168.1.0/24` address range — a deliberate non-issue. Zephyros does not advertise a subnet route via Tailscale, so there is no routing conflict. From the home network it is reached only by its Tailscale address `100.y.y.y`, never by its LAN address.
 
 ```mermaid
 graph TD
@@ -29,28 +29,28 @@ graph TD
         Hephaestus["Hephaestus · Pi 3B<br/>192.168.1.13<br/>Heating integration"]
         Daidalos["Daidalos · OptiPlex<br/>k3s learning cluster"]
         AstraeusNX["AstraeusNX<br/>Primary workstation"]
-        FritzHome["FritzBox<br/>192.168.1.1"]
+        FritzHome["FritzBox<br/>192.168.1.x"]
     end
 
     subgraph remote["Remote network — 192.168.1.0/24"]
         Zephyros["Zephyros · Pi 3B+<br/>192.168.1.11<br/>DNS + Caddy proxy"]
-        FritzRemote["FritzBox<br/>192.168.1.1"]
+        FritzRemote["FritzBox<br/>192.168.1.x"]
     end
 
     subgraph tailscale["Tailscale mesh (WireGuard)"]
-        TS["100.x.x.x"]
+        TS["100.64.0.0/10"]
     end
 
     Proteus["Proteus<br/>Mobile workstation"]
     Internet["Internet / deSEC DynDNS"]
 
-    Mnemosyne -- "subnet router\n.10/32 + .11/32" --> TS
+    Mnemosyne -- "subnet router\n.87/32 + .78/32" --> TS
     Zephyros -- "100.y.y.y\ntagged, restricted" --> TS
     Proteus -- "away from home" --> TS
     FritzHome --> Mnemosyne
     FritzRemote --> Zephyros
     Zephyros -- "reverse proxy\nvia Tailscale" --> Mnemosyne
-    Internet -- "cloud.yourdomain.dedyn.io\nblog.yourdomain.dedyn.io" --> Mnemosyne
+    Internet -- "public subdomains\n(cloud, blog)" --> Mnemosyne
     AstraeusNX -- "git push" --> Mnemosyne
     Proteus -- "git push" --> Mnemosyne
     Boreas -- "git pull, backup" --> Mnemosyne
@@ -69,7 +69,7 @@ Every host and workstation is a Tailnet member, but only Mnemosyne advertises ro
 
 Nginx requires manual TLS certificate management or a separate Certbot integration. Traefik's dynamic configuration via Docker labels is powerful but adds cognitive overhead and makes configs harder to read at a glance.
 
-Caddy handles TLS automatically — both Let's Encrypt for public domains (`cloud.yourdomain.dedyn.io`, `blog.yourdomain.dedyn.io`) and an internal CA for `.home` domains. The Caddyfile syntax is minimal and readable. Adding a new service is a three-line block. A config change needs a container recreate, not `caddy reload`: git replaces the bind-mounted Caddyfile with a new inode, which the running container does not see. The Mnemosyne deploy handler recreates Caddy on every Caddyfile change.
+Caddy handles TLS automatically — both Let's Encrypt for public domains (`cloud.<domain>`, `blog.<domain>`) and an internal CA for `.home` domains. The Caddyfile syntax is minimal and readable. Adding a new service is a three-line block. A config change needs a container recreate, not `caddy reload`: git replaces the bind-mounted Caddyfile with a new inode, which the running container does not see. The Mnemosyne deploy handler recreates Caddy on every Caddyfile change.
 
 The internal CA means all local services run on HTTPS without self-signed certificate warnings, after a one-time import of the Caddy root certificate on each client.
 

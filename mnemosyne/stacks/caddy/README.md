@@ -12,7 +12,7 @@ not create it. Create the network once before the first start
 
 | Domain pattern | Certificate source | Who needs to trust it |
 |---|---|---|
-| `*.yourdomain.dedyn.io` | Let's Encrypt (auto-renewed) | Everyone, already trusted |
+| `*.<domain>` | Let's Encrypt (auto-renewed) | Everyone, already trusted |
 | `*.home` | Caddy internal CA | LAN clients — import the CA cert manually |
 
 The internal CA root certificate lives in
@@ -45,7 +45,7 @@ from outside the private ranges and Tailscale; CI fails on a site without it.
 | Hostname | Upstream | Notes |
 |---|---|---|
 | `vault.home` | `vaultwarden:80` | Forwards `X-Real-IP` |
-| `cloud.yourdomain.dedyn.io` | `nextcloud:80` | HSTS; CalDAV/CardDAV redirects at `/.well-known`; `/push/*` → `notify_push:7867` |
+| `cloud.<domain>` | `nextcloud:80` | HSTS; CalDAV/CardDAV redirects at `/.well-known`; `/push/*` → `notify_push:7867` |
 | `git.home` | `gitea:3000` | |
 | `syncthing.home` | `https://192.168.1.10:8384` | Proxied to host IP (Syncthing runs natively, not in Docker) |
 | `calibre.home` | `calibre-web:8083` | |
@@ -54,7 +54,7 @@ from outside the private ranges and Tailscale; CI fails on a site without it.
 | `prometheus.home` | `prometheus:9090` | Write requests to `/-/*` (lifecycle API: `/-/quit`, `/-/reload`) get `403` |
 | `alertmanager.home` | `alertmanager:9093` | Read-only: anything but `GET`/`HEAD` gets `403` (no login of its own; blocks silences). Silence via SSH tunnel or `amtool` (RUNBOOK) |
 | `viessmann.home` | `http://192.168.1.13:8081` | **Disabled** (commented out). Bearer token injected via `{env.VIESSMANN_API_TOKEN}` (from `.env`) |
-| `blog.yourdomain.dedyn.io` | `ghost:2368` | **Disabled** (commented out) — service under the `inactive` profile. Public; Let's Encrypt |
+| `blog.<domain>` | `ghost:2368` | **Disabled** (commented out) — service under the `inactive` profile. Public; Let's Encrypt |
 | `ghostproxy.home` | `ghostproxy:5000` | **Disabled** (commented out) — stack under the `inactive` profile |
 | `ghostwrite.home` | `ghostwrite:5000` | **Disabled** (commented out) — stack under the `inactive` profile |
 | `homepage.home` | `homepage:3000` | **Disabled** (commented out) — stack under the `inactive` profile |

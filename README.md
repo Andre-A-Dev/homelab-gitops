@@ -76,9 +76,9 @@ See `.gitea/workflows/validate.yml`, `mnemosyne/scripts/deploy-handler.sh` and `
 |---|---|---|
 | Caddy | `:80`, `:443` | `caddy/` |
 | Vaultwarden | `https://vault.home` | `vaultwarden/` |
-| Nextcloud | `https://cloud.yourdomain.dedyn.io` | `nextcloud/` |
+| Nextcloud | `https://cloud.<domain>` | `nextcloud/` |
 | Gitea | `https://git.home` | `gitea/` |
-| Ghost (`inactive` profile) | `https://blog.yourdomain.dedyn.io` | `ghost/` |
+| Ghost (`inactive` profile) | `https://blog.<domain>` | `ghost/` |
 | Ghostwrite (`inactive` profile) | `https://ghostwrite.home` | `ghostwrite/` |
 | GhostProxy (`inactive` profile) | `https://ghostproxy.home` | `ghostproxy/` |
 | Immich | `https://immich.home` | `immich/` |
@@ -159,7 +159,7 @@ Run manually with `sudo /usr/local/bin/backup-services.sh`; `--no-offsite` skips
 
 ## DNS & TLS
 
-Internal DNS is handled by Pi-hole v6 + Unbound on Boreas. All `.home` domains resolve to `192.168.1.10`. Zephyros runs its own Pi-hole for the remote network. External access to `cloud.yourdomain.dedyn.io` and `blog.yourdomain.dedyn.io` via deSEC dynamic DNS.
+Internal DNS is handled by Pi-hole v6 + Unbound on Boreas. All `.home` domains resolve to `192.168.1.10`. Zephyros runs its own Pi-hole for the remote network. External access to `cloud.<domain>` and `blog.<domain>` via deSEC dynamic DNS.
 
 All internal services are behind Caddy with its internal CA. Import `caddy-root.crt` on any client that needs to trust `.home` domains over HTTPS.
 

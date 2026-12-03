@@ -52,7 +52,7 @@ service.home {
 **Public service (Let's Encrypt):**
 
 ```caddy
-cloud.yourdomain.dedyn.io {
+cloud.<domain> {
   reverse_proxy container-name:port
 }
 ```

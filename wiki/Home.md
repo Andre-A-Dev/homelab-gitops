@@ -24,8 +24,8 @@ Infrastructure-as-code for a privacy-first Raspberry Pi homelab. Self-hosted alt
 ## Services at a glance
 
 **Externally accessible**
-- [Nextcloud](https://cloud.yourdomain.dedyn.io) -- file sync and sharing
-- [Ghost](https://blog.yourdomain.dedyn.io) -- public blog (inactive)
+- Nextcloud (`cloud.<domain>`) — file sync and sharing
+- Ghost (`blog.<domain>`) — public blog (inactive)
 
 **Internal (LAN + Tailscale)**
 - Vaultwarden -- password manager

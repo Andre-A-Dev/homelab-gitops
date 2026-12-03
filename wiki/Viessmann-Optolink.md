@@ -270,7 +270,7 @@ Caddy injects the API token for all requests to `viessmann.home` -- the token is
 viessmann.home {
     tls internal
     import lan_only
-    reverse_proxy http://<hephaestus-ip>:8081 {
+    reverse_proxy http://192.168.1.13:8081 {
         header_up Authorization "Bearer {env.VIESSMANN_API_TOKEN}"
     }
 }

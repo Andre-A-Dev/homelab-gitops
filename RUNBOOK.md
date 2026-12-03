@@ -436,7 +436,7 @@ On each workstation, in fish, while the admin kubeconfig is still in `~/.kube/co
 set -l kc ~/.kube/claude-ro.yaml
 set -l ca (mktemp)
 kubectl -n kube-system get secret claude-ro-token -o jsonpath='{.data.ca\.crt}' | base64 -d > $ca
-kubectl --kubeconfig $kc config set-cluster daidalos --server=https://<daidalos-ip>:6443 --certificate-authority=$ca --embed-certs
+kubectl --kubeconfig $kc config set-cluster daidalos --server=https://192.168.1.x:6443 --certificate-authority=$ca --embed-certs
 kubectl --kubeconfig $kc config set-credentials claude-ro --token=(kubectl -n kube-system get secret claude-ro-token -o jsonpath='{.data.token}' | base64 -d)
 kubectl --kubeconfig $kc config set-context claude-ro@daidalos --cluster=daidalos --user=claude-ro
 kubectl --kubeconfig $kc config use-context claude-ro@daidalos
@@ -460,7 +460,7 @@ scp daidalos:claude-ro-token.txt $tmp/
 ssh daidalos rm claude-ro-token.txt
 set -l parts (string split ' ' < $tmp/claude-ro-token.txt)
 echo $parts[1] | base64 -d > $tmp/ca.crt
-kubectl --kubeconfig $kc config set-cluster daidalos --server=https://<daidalos-ip>:6443 --certificate-authority=$tmp/ca.crt --embed-certs
+kubectl --kubeconfig $kc config set-cluster daidalos --server=https://192.168.1.x:6443 --certificate-authority=$tmp/ca.crt --embed-certs
 kubectl --kubeconfig $kc config set-credentials claude-ro --token=(echo $parts[2] | base64 -d)
 kubectl --kubeconfig $kc config set-context claude-ro@daidalos --cluster=daidalos --user=claude-ro
 kubectl --kubeconfig $kc config use-context claude-ro@daidalos
@@ -472,7 +472,7 @@ kubectl --kubeconfig $kc get ns                      # must list namespaces
 mv $kc ~/.kube/config
 ```
 
-`<daidalos-ip>` is the LAN address: the node IP is in the k3s serving certificate, the Tailscale IP only with a matching `--tls-san`.
+`192.168.1.x` is Daidalos' LAN address: the node IP is in the k3s serving certificate, the Tailscale IP only with a matching `--tls-san`.
 
 Check inside Claude Code: `kubectl get ns` lists namespaces (excluded from the sandbox), while `kubectl auth can-i ...` falls back to `localhost:8080` (sandboxed, `~/.kube` hidden).
 
@@ -746,11 +746,11 @@ Roll back a device: Settings → Authentication → disable. Lost password: fact
 
 ```bash
 # On Boreas
-ssh youruser@192.168.1.11
+ssh boreas
 sudo pihole setpassword
 
 # On Zephyros (via Tailscale)
-ssh youruser@100.y.y.y
+ssh zephyros
 sudo pihole setpassword
 ```
 
@@ -835,7 +835,7 @@ Services with `restart: unless-stopped` come back automatically. Check afterward
 
 ```bash
 docker ps --format "table {{.Names}}\t{{.Status}}"
-systemctl status syncthing@youruser
+systemctl status syncthing@<user>
 systemctl status tailscaled
 systemctl status webhook
 systemctl status fan-metrics.timer
@@ -1102,7 +1102,7 @@ Gitea web UI → Repository → Actions → select failed run → **Re-run jobs*
 ### Check vcontrold status
 
 ```bash
-ssh youruser@192.168.1.13
+ssh hephaestus
 sudo systemctl status vcontrold
 sudo tail -30 /var/log/vcontrold.log
 ```
