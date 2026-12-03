@@ -4157,16 +4157,22 @@ class App:
         self.fade_layer.set_alpha(round(255 * alpha))
         target.blit(self.fade_layer, strip.topleft, strip)
 
+    def level_target(self) -> float:
+        """The brightness the ramp heads for, and moving() waits for: the
+        mode's level, the standby level for ACTIVE opened at night
+        (readable, not glaring), a level just set on the options page."""
+        if self.preview:
+            return self.preview[0]
+        if self.mode == ACTIVE and self.night:
+            return self.levels[STANDBY]
+        return self.levels[self.mode]
+
     def ramp_level(self, now: float) -> float:
         """Brightness moves towards the mode's level instead of jumping:
         up over animation.wake, down over animation.dim (full range)."""
-        target = self.levels[self.mode]
-        if self.mode == ACTIVE and self.night:
-            target = self.levels[STANDBY]  # opened at night: readable, not glaring
         if self.preview and (self.mode != ACTIVE or now >= self.preview[1]):
             self.preview = None
-        if self.preview:
-            target = self.preview[0]      # a brightness just set on the options page
+        target = self.level_target()
         if self.focus_pulsing(now):
             # A focus timer just ended: pulses away from the mode's level and
             # back, up to the active level on STANDBY, down to the standby
@@ -4254,7 +4260,7 @@ class App:
                 or self.page_drag is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
                 or any(now - at < self.touch_s for _, at in self.trail)
-                or self.level != self.levels[self.mode])
+                or self.level != self.level_target())
 
     def run(self) -> None:
         # Development only: start the wall clock at a fixed moment so the
