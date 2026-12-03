@@ -51,6 +51,9 @@ scrape_configs:
   - targets: ["192.168.1.x:9100"]
     labels:
       hostname: "daidalos"
+  - targets: ["192.168.1.x:9100"]
+    labels:
+      hostname: "eos"
   - targets: [ "100.y.y.y:9100" ]
     labels:
       hostname: "zephyros"
