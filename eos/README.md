@@ -532,7 +532,8 @@ That list is the one reminder of a due date: no push, nothing on
 
 Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
 
-- Rotation: `display.rotate: 270` is right; touch lands under the finger.
+- Rotation: one value, the overlay's `rotation=` in `config.txt` (see
+  "Panel orientation"); touch lands under the finger.
 - Display: `card1-DSI-1` (vc4), 720x1280. SDL's KMSDRM needs Mesa's EGL/GLES
   (`libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri`; pygame does not pull
   them in) and `SDL_RENDER_DRIVER=opengles2`: with the default renderer only
@@ -559,9 +560,13 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   `config.txt` (with `display_auto_detect=0`) loads the Touch Display 2
   explicitly and marks the panel as turned. The console and Plymouth honour
   that and come out landscape; scanout stays portrait, since vc4 turns by
-  0 or 180 only, so the desk client keeps turning its frame on the GPU
-  (`display.rotate: 270`; the overlay's angle counts the other way:
-  `rotation=270` puts console and splash upside down). Quiet
+  0 or 180 only, so the desk client keeps turning its frame on the GPU.
+  It reads the angle at start from
+  `/proc/device-tree/soc/dsi@7e700000/dsi_panel@0/rotation` and turns the
+  other way round (`rotation=90` → 270, `rotation=270` → 90), so turning the
+  panel in the case means changing that one line and rebooting.
+  `display.rotate` in `desk.yml` is only the fallback without that entry;
+  the journal says which one applied. Quiet
   console: `quiet loglevel=3 logo.nologo
   vt.global_cursor_default=0` on the kernel command line and
   `getty@tty1` masked, so no text shows on the panel; Ctrl+Alt+F2 with a

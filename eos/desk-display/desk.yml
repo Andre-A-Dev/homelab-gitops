@@ -8,10 +8,12 @@ display:
   # the workstation's real-size preview (DESK_DISPLAY_PREVIEW=real).
   active_area_mm: [154.56, 86.94]
   # The panel is natively portrait 720x1280; the client draws landscape and
-  # turns the frame and touch by this many degrees counter-clockwise. 90 or
-  # 270 depending on how the panel sits in the case: check on the device.
-  # Applies to the kmsdrm backend only; DESK_DISPLAY_ROTATE overrides it on
-  # any backend, e.g. to try the other direction.
+  # turns the frame and touch counter-clockwise. On Eos the angle follows
+  # the panel overlay's rotation= in config.txt (README "On the device"),
+  # so that line alone turns client, console and splash. This value is the
+  # fallback when the device tree has none; keep it matching
+  # (rotation=90 -> 270). kmsdrm backend only; DESK_DISPLAY_ROTATE
+  # overrides it on any backend, e.g. to try the other direction.
   rotate: 270
   # "kmsdrm" on Eos, "window" on a workstation (or DESK_DISPLAY_BACKEND=window).
   backend: kmsdrm

@@ -433,6 +433,38 @@ def find_backlight(setting: str | None) -> Path | None:
     return Path(setting)
 
 
+# Where the panel overlay's rotation= from config.txt shows at runtime
+# (dtoverlay=vc4-kms-dsi-ili9881-7inch,rotation=N; Pi 4, DSI1).
+PANEL_ROTATION_GLOB = "soc/dsi@*/dsi_panel@*/rotation"
+
+
+def panel_rotation(fallback: int) -> int:
+    """The client's turn for the panel, derived from the overlay's rotation=
+    in config.txt, which console and Plymouth follow too: one value turns
+    all of them. The overlay counts the other way round. fallback
+    (display.rotate) only when the device tree has no usable value."""
+    for path in sorted(Path("/proc/device-tree").glob(PANEL_ROTATION_GLOB)):
+        try:
+            raw = path.read_bytes()
+        except OSError as exc:
+            LOG.warning("cannot read %s, using display.rotate %d: %s",
+                        path, fallback, exc)
+            return fallback
+        angle = int.from_bytes(raw, "big") if len(raw) == 4 else None
+        # 0 or 180 would leave console and splash portrait: not a setup the
+        # client draws for.
+        if angle not in (90, 270):
+            LOG.warning("%s is %s, not 90 or 270: using display.rotate %d",
+                        path, angle, fallback)
+            return fallback
+        LOG.info("panel rotation=%d in config.txt: turning the frame by %d",
+                 angle, 360 - angle)
+        return 360 - angle
+    LOG.warning("no panel rotation in the device tree, using display.rotate %d",
+                fallback)
+    return fallback
+
+
 # --------------------------------------------------------------------------
 # drawing
 # --------------------------------------------------------------------------
@@ -2835,11 +2867,15 @@ class App:
         # the client turns it for a KMSDRM app without a compositor (cmdline
         # rotate= only turns the text console), so the client draws landscape
         # and rotates the finished frame; touch is mapped back the same way.
-        # desk.yml's value is for the panel only; a workstation window stays
-        # landscape unless DESK_DISPLAY_ROTATE asks otherwise.
-        self.rotate = int(os.environ.get(
-            "DESK_DISPLAY_ROTATE",
-            config.get("display.rotate", 0) if backend == "kmsdrm" else 0))
+        # On the panel the angle follows config.txt (panel_rotation); a
+        # workstation window stays landscape. DESK_DISPLAY_ROTATE overrides
+        # both.
+        if "DESK_DISPLAY_ROTATE" in os.environ:
+            self.rotate = int(os.environ["DESK_DISPLAY_ROTATE"])
+        elif backend == "kmsdrm":
+            self.rotate = panel_rotation(int(config.get("display.rotate", 0)))
+        else:
+            self.rotate = 0
         if self.rotate not in (0, 90, 180, 270):
             raise ValueError(f"display.rotate must be 0, 90, 180 or 270: {self.rotate}")
         if self.rotate in (90, 270):
