@@ -105,8 +105,8 @@ pages:
   - containers    # the fleet at a glance
   - network       # largely static between resyncs
   - pihole        # least to say day to day
-  - system        # stay awake, restart, shut down; drawn by the client, panel-only buttons
-  - prusa         # one swipe back from overview, where you land when printing
+  - prusa         # two swipes back from overview, where you land when printing
+  - system        # always last: stay awake, restart, shut down; panel-only buttons
 
 alert:
   # How long the full-bleed takeover stays before collapsing to a band at the
