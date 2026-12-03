@@ -272,6 +272,18 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   repo: `eos/journald/50-persistent.conf`.
 - Host setup: `shared/scripts/host-setup.sh` has an `eos` branch (packages,
   links, both copies above, units, cron); run it on Eos as the login user.
+- WLAN profile: read-only in `/usr/lib/NetworkManager/system-connections/eos-wlan.nmconnection`
+  (root, mode 600). NetworkManager only reads that directory, so nothing
+  rewrites the file at boot, unlike the Imager's netplan profile that a
+  power cut left empty (see "Power cut" below). A change with `nmcli` lands
+  as a copy in `/etc/NetworkManager/system-connections/`, which then wins;
+  copy it back to keep it safe. Moved there on 2026-11-22:
+
+  ```bash
+  sudo install -m 600 /etc/NetworkManager/system-connections/<SSID>.nmconnection /usr/lib/NetworkManager/system-connections/eos-wlan.nmconnection
+  sudo rm /etc/NetworkManager/system-connections/<SSID>.nmconnection && sync
+  sudo nmcli connection reload
+  ```
 - Calendars: Debian's `python3-icalendar` 6.0.1 is enough (developed
   against 7.3.0). First runs as a service: Nextcloud answered every CalDAV
   `REPORT` from Eos with 207, no fetch or parse warnings in the journal.
@@ -355,7 +367,11 @@ Still open:
   can still lose or corrupt a file, worst during `system-update` (kernel and
   firmware on the FAT boot partition). Prefer `sudo poweroff` and unplug
   once the green LED stays off; a shutdown button belongs on the options
-  page.
+  page. It happened on 2026-11-22: power was cut twice within two minutes
+  of booting, and both NetworkManager profiles (`/etc/netplan/90-NM-*.yaml`,
+  rewritten 9 s after boot) were left at 0 bytes, the WLAN one included.
+  Eos came back without WLAN and needed a cable and a new profile. The
+  journal of the boot before (2026-11-20 to 22) kept only 30 s.
 
 Settled: the panel ships with DSI cables for Pi 1–4 and for Pi 5, a GPIO
 power cable and screws (product data; Berrybase lists it as "Portrait", same

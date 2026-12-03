@@ -1530,6 +1530,10 @@ class App:
                     rendered = time.perf_counter()
                     self.present()
                     work = (rendered - started, time.perf_counter() - rendered)
+                    if drawn is None:
+                        # How long the panel stayed dark after power-on
+                        # (firmware time before the kernel not included).
+                        LOG.info("first frame %.1f s after system boot", system_uptime())
                     drawn, next_frame = key, now + IDLE_FRAME_S
                 still = self.animating(now)
                 if debug:

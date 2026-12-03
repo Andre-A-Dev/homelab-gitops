@@ -333,6 +333,7 @@ case "$HOST" in
       "/var/lib/systemd/linger/$(id -un)|sudo loginctl enable-linger $(id -un) (user units start at boot)"
       "$HOME/.config/desk-display.env|DESK_CALENDAR_* for the client, mode 600, eos/README.md"
       "/usr/local/share/ca-certificates/caddy-mnemosyne.crt|Caddy root CA, then sudo update-ca-certificates, eos/README.md"
+      "/usr/lib/NetworkManager/system-connections/eos-wlan.nmconnection|WLAN profile as a read-only copy, eos/README.md"
       "/etc/msmtprc|credentials, wiki/Update-Notifications.md"
       "/etc/ssh/sshd_config.d/10-no-password.conf|RUNBOOK \"Disable SSH Password Login\""
       "/etc/system-update.conf|TEXTFILE_DIR=/var/lib/prometheus/node-exporter, as on Daidalos"
