@@ -809,6 +809,11 @@ for t in data['data']['activeTargets']:
 sudo reboot
 ```
 
+Without SSH (network down, at the rack): the rack panel's `system` page, "Restart or
+shut down", two steps. Shut down the same way before cutting power at the rack plug;
+Daidalos and the switch on that plug are not shut down. Setup: `mnemosyne/README.md`,
+`polkit/`.
+
 Services with `restart: unless-stopped` come back automatically. Check afterwards:
 
 ```bash

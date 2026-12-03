@@ -1,0 +1,17 @@
+// Mnemosyne: the rack panel's system page may restart and shut down the Pi.
+// The client is a system unit without a login session, so logind asks
+// polkit, which would want a password. Members of the group rack-power may,
+// for these four actions only; no user name in the repo, claude-ro is not a
+// member. Inhibitor locks are not overridden: a blocked reboot fails on the
+// panel with logind's message. Copied by hand: mnemosyne/README.md, polkit/.
+polkit.addRule(function (action, subject) {
+    var allowed = [
+        "org.freedesktop.login1.reboot",
+        "org.freedesktop.login1.reboot-multiple-sessions",
+        "org.freedesktop.login1.power-off",
+        "org.freedesktop.login1.power-off-multiple-sessions"
+    ];
+    if (allowed.indexOf(action.id) >= 0 && subject.isInGroup("rack-power")) {
+        return polkit.Result.YES;
+    }
+});

@@ -11,6 +11,10 @@ Screens:
     DASHBOARD  the rendered panel, or a local fallback if it cannot be fetched
     ALERT      full-bleed critical or stale takeover, drawn locally, ignores touch
 
+The page "system" is drawn here too, not in panels/: host facts, stay awake,
+restarting this client and restarting or shutting down Mnemosyne. Its buttons
+answer the panel only; mirror clicks carry no position and never reach them.
+
 Dry run on a desktop:
     RACK_DISPLAY_BACKEND=window \\
     RACK_DISPLAY_STATE=file://$PWD/mock_state.json \\
@@ -28,11 +32,14 @@ import math
 import os
 import re
 import signal
+import socket
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +59,39 @@ CONFIG_PATH = Path(os.environ.get("RACK_DISPLAY_CONFIG", "display.yml"))
 # heartbeat metric without a translation table.
 IDLE, DIM, DASHBOARD, ALERT = "idle", "dim", "dashboard", "alert"
 BOOT = "boot"
+
+# The page the client draws itself (see the module docstring).
+SYSTEM_PAGE = "system"
+# Fixed choices, not config: the point is one quick tap while working at the rack.
+AWAKE_CHOICES = ((1800.0, "30 min"), (3600.0, "60 min"))
+# A dialog nobody answers cancels itself.
+DIALOG_TIMEOUT = 10.0
+# Allowed for the group rack-power by mnemosyne/polkit/50-rack-power.rules.
+# "client" has no command: the process ends and Restart=always starts it again.
+POWER_COMMANDS = {"restart": ["systemctl", "reboot"],
+                  "shutdown": ["systemctl", "poweroff"]}
+POWER_TEXT = {
+    "restart": {
+        "verb": "Restart",
+        "question": "Restart Mnemosyne now?",
+        "note": ["Every service and the monitoring are gone",
+                 "until it is back up."],
+        "busy": "Restarting Mnemosyne…",
+    },
+    "shutdown": {
+        "verb": "Shut down",
+        "question": "Shut down Mnemosyne now?",
+        "note": ["Every service and the monitoring stop; Daidalos stays on.",
+                 "Cut power once the picture is gone."],
+        "busy": "Shutting down Mnemosyne…",
+    },
+    "client": {
+        "verb": "Restart",
+        "question": "Restart the display client?",
+        "note": ["The panel is gone for about five seconds."],
+        "busy": "Restarting the display…",
+    },
+}
 
 
 # --------------------------------------------------------------------------
@@ -549,6 +589,111 @@ class Renderer:
             return
         draw(self.canvas, state.data, now)
 
+    # -- system page ------------------------------------------------------
+    # Buttons are at least 80 px tall, ~12 mm on this panel. Every drawing
+    # method returns its tap areas as (rect, action), first match wins.
+
+    def button(self, rect: pygame.Rect, label: str, action: tuple, hits: list,
+               active: bool = False, fill=None, colour=None,
+               border: bool = True) -> None:
+        t = self.theme
+        pygame.draw.rect(self.surface, fill or t.surface, rect, border_radius=10)
+        if border:
+            pygame.draw.rect(self.surface, t.bronze if active else t.hairline,
+                             rect, width=2, border_radius=10)
+        surf = t.fonts["host"].render(
+            label, True, colour or (t.bronze if active else t.text))
+        self.surface.blit(surf, surf.get_rect(center=rect.center))
+        hits.append((rect, action))
+
+    def system_page(self, rows: list[tuple[str, str, bool]],
+                    awake_choice: float, awake_note: str) -> list:
+        """Facts on the left, stay awake and the power actions on the right."""
+        t = self.theme
+        hits: list = []
+        self.surface.fill(t.bg)
+        self._text("Mnemosyne", "alert_title", t.text, (40, 36))
+        y = 104
+        for label, value, ok in rows:
+            self._dot((48, y + 12), t.ok if ok else t.warning, radius=5)
+            self._text(label, "tiny", t.muted, (66, y + 3))
+            self._text(value, "small_mono", t.text if ok else t.warning,
+                       (170, y))
+            y += 50
+        self._text("Buttons work on the panel only, never from the mirror.",
+                   "tiny", t.faint, (40, 340))
+        pygame.draw.line(self.surface, t.hairline, (620, 32), (620, 368))
+
+        self._text("Stay awake", "small", t.muted, (660, 36))
+        choices = [*AWAKE_CHOICES, (0.0, "Off")]
+        for index, (seconds, label) in enumerate(choices):
+            self.button(pygame.Rect(660 + index * 200, 70, 180, 80), label,
+                        ("awake", seconds), hits,
+                        active=seconds == awake_choice)
+        self._text(awake_note, "small", t.text if awake_choice else t.muted,
+                   (660, 164))
+        pygame.draw.line(self.surface, t.hairline, (660, 214), (1240, 214))
+        self.button(pygame.Rect(660, 244, 280, 90), "Restart display",
+                    ("client",), hits)
+        self.button(pygame.Rect(960, 244, 280, 90), "Restart or shut down",
+                    ("power",), hits)
+        return hits
+
+    def power_dialog(self, stage: str, action: str, error: str) -> list:
+        """Two steps: choose, then confirm. The confirm button takes the side
+        the choice was not on and Cancel takes its place, so a double tap on
+        the choice lands on Cancel. A tap beside the panel cancels too.
+        Same layout as the power dialog on Eos."""
+        t = self.theme
+        hits: list = []
+        shade = pygame.Surface((self.width, self.height))
+        shade.fill((0, 0, 0))
+        shade.set_alpha(170)
+        self.surface.blit(shade, (0, 0))
+        panel = pygame.Rect(self.width // 2 - 360, 30, 720, 340)
+        pygame.draw.rect(self.surface, t.surface, panel, border_radius=16)
+        pygame.draw.rect(self.surface, t.hairline, panel, width=2, border_radius=16)
+        left = pygame.Rect(panel.x + 40, panel.y + 110, 300, 96)
+        right = pygame.Rect(panel.right - 340, panel.y + 110, 300, 96)
+        bottom = pygame.Rect(panel.centerx - 130, panel.bottom - 96, 260, 72)
+        title_at = (panel.centerx, panel.y + 26)
+        text = POWER_TEXT.get(action, POWER_TEXT["restart"])
+        if stage == "choose":
+            self._text("Mnemosyne", "alert_title", t.text, title_at, "center")
+            self.button(left, "Restart", ("choose", "restart"), hits)
+            self.button(right, "Shut down", ("choose", "shutdown"), hits)
+            self.button(bottom, "Cancel", ("close",), hits, colour=t.muted,
+                        border=False)
+        elif stage == "confirm":
+            self._text(text["question"], "alert_title", t.text, title_at, "center")
+            for index, line in enumerate(text["note"]):
+                self._text(line, "small", t.muted,
+                           (panel.centerx, panel.y + 76 + index * 24), "center")
+            chosen, other = (right, left) if action == "shutdown" else (left, right)
+            fill, colour = {"restart": (t.warning, t.bg),
+                            "shutdown": (t.critical, t.text)}.get(
+                                action, (t.text, t.bg))
+            self.button(other.move(0, 40), text["verb"], ("confirm",), hits,
+                        fill=fill, colour=colour, border=False)
+            self.button(chosen.move(0, 40), "Cancel", ("close",), hits)
+        else:                                        # failed
+            self._text(f"{text['verb']} failed", "alert_title", t.text,
+                       title_at, "center")
+            message = error if len(error) <= 64 else error[:63] + "…"
+            self._text(message, "small", t.muted,
+                       (panel.centerx, panel.y + 100), "center")
+            self.button(bottom, "OK", ("close",), hits)
+        hits.append((panel, ("none",)))              # the panel itself does not cancel
+        return hits
+
+    def power_busy(self, line: str) -> None:
+        """While systemd stops everything."""
+        t = self.theme
+        self.surface.fill(t.bg)
+        mark = t.fonts["wordmark"].render("TALOS", True, t.bronze)
+        self.surface.blit(mark, mark.get_rect(center=(self.width / 2, 168)))
+        self._text(line, "small", t.muted, (self.width / 2, 236), "center")
+
 
 # --------------------------------------------------------------------------
 # heartbeat
@@ -593,6 +738,71 @@ class Heartbeat:
 
 
 # --------------------------------------------------------------------------
+# system page facts — local only, so they still answer when the network or
+# the collector does not
+# --------------------------------------------------------------------------
+
+def git_commit(repo: Path) -> str:
+    """The commit checked out in repo, short, read from .git without running
+    git. Read at start, so it is the code that runs: the deploy handler pulls
+    but does not restart this client. Same as git_commit() in
+    eos/desk-display/desk_client.py."""
+    git = repo / ".git"
+    try:
+        head = (git / "HEAD").read_text(encoding="utf-8").strip()
+        if not head.startswith("ref: "):
+            return head[:7]                     # detached
+        ref = head.removeprefix("ref: ")
+        if (git / ref).exists():
+            return (git / ref).read_text(encoding="utf-8").strip()[:7]
+        for line in (git / "packed-refs").read_text(encoding="utf-8").splitlines():
+            if line.endswith(" " + ref):
+                return line[:7]
+    except OSError:
+        pass
+    return "unknown"
+
+
+def uptime_text() -> str:
+    try:
+        seconds = float(Path("/proc/uptime").read_text(encoding="utf-8").split()[0])
+    except (OSError, ValueError, IndexError):
+        return "unknown"
+    days, rest = divmod(int(seconds), 86400)
+    hours, rest = divmod(rest, 3600)
+    return f"{days} d {hours} h" if days else f"{hours} h {rest // 60} min"
+
+
+def network_summary() -> tuple[str, bool]:
+    """Interface of the default route, its address and link state. Sends
+    nothing: connecting a UDP socket only picks the source address."""
+    try:
+        lines = Path("/proc/net/route").read_text(encoding="utf-8").splitlines()[1:]
+    except OSError:
+        return "no routing table", False
+    for line in lines:
+        fields = line.split()
+        if len(fields) > 2 and fields[1] == "00000000":
+            iface = fields[0]
+            gateway = socket.inet_ntoa(bytes.fromhex(fields[2])[::-1])
+            break
+    else:
+        return "no default route", False
+    try:
+        link = (Path("/sys/class/net") / iface / "operstate").read_text(
+            encoding="utf-8").strip()
+    except OSError:
+        link = "unknown"
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect((gateway, 9))
+            address = probe.getsockname()[0]
+    except OSError:
+        address = "no address"
+    return f"{iface} · {address} · link {link}", link == "up"
+
+
+# --------------------------------------------------------------------------
 # application
 # --------------------------------------------------------------------------
 
@@ -603,6 +813,7 @@ class App:
 
         backend = os.environ.get("RACK_DISPLAY_BACKEND",
                                  config.get("display.backend", "kmsdrm"))
+        self.backend = backend
         if backend == "kmsdrm":
             os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")
 
@@ -694,6 +905,22 @@ class App:
         self.ring: tuple[tuple[int, int], float] | None = None
         self.pager_until = 0.0
 
+        # System page. Tap areas of the last frame drawn: a tap hits what
+        # the panel showed.
+        self.hits: list[tuple[pygame.Rect, tuple]] = []
+        self.dialog: str | None = None      # "choose", "confirm", "failed", "busy"
+        self.dialog_at = 0.0
+        self.power_action = ""              # "restart", "shutdown", "client"
+        self.power_error = ""
+        self.power_request: str | None = None   # run once the busy frame is up
+        # Holds DASHBOARD and keeps IDLE from DIM; the timeouts start at its end.
+        self.awake_until = 0.0
+        self.awake_choice = 0.0
+        self.commit = git_commit(Path(__file__).resolve().parents[3])
+        self.started_wall = datetime.now()
+        self.info: list[tuple[str, str, bool]] = []
+        self.info_at = -math.inf
+
         signal.signal(signal.SIGTERM, lambda *_: self.stop())
         signal.signal(signal.SIGINT, lambda *_: self.stop())
 
@@ -775,12 +1002,12 @@ class App:
             return IDLE  # the condition cleared, or the boot window closed
 
         if self.screen_state == DASHBOARD:
-            if now - self.entered_at >= self.dashboard_timeout:
+            if now - max(self.entered_at, self.awake_until) >= self.dashboard_timeout:
                 return IDLE
             return DASHBOARD
 
         if self.screen_state == IDLE:
-            if (now - self.entered_at >= self.idle_timeout
+            if (now - max(self.entered_at, self.awake_until) >= self.idle_timeout
                     and self.blank_permitted(state, stale)):
                 return DIM
             return IDLE
@@ -803,15 +1030,15 @@ class App:
             elif event.type in (pygame.MOUSEBUTTONUP, pygame.FINGERUP):
                 if self.touch_start is None:
                     continue
-                (start_x, _), _ = self.touch_start
+                start, _ = self.touch_start
                 self.touch_start = None
-                dx = self._event_pos(event)[0] - start_x
+                dx = self._event_pos(event)[0] - start[0]
                 if abs(dx) >= self.swipe_px:
                     # Swipe left means "forward", so the incoming page follows
                     # the finger in from the right.
                     self.swipe(-1 if dx > 0 else 1, now)
                 else:
-                    self.tap(now)
+                    self.tap(now, start)
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_q:
                     self.stop()
@@ -896,8 +1123,15 @@ class App:
         self.transition(DASHBOARD, now)
         LOG.info("page -> %s", self.pages[index])
 
-    def tap(self, now: float) -> None:
-        """One tap, wherever it came from — panel or browser."""
+    def tap(self, now: float, pos: tuple[int, int] | None = None) -> None:
+        """One tap, wherever it came from — panel or browser. Only the panel
+        passes a position, so only the panel reaches the system page's
+        buttons; a mirror click under a dialog cancels it."""
+        if self.dialog == "busy":
+            return
+        if self.dialog is not None:
+            self.press(self.hit(pos) or ("close",), now)
+            return
         if self.screen_state == BOOT:
             # A preview is dismissable; a real boot has nothing to page to.
             if self.preview_started is not None:
@@ -912,6 +1146,11 @@ class App:
                 # resolve() folds the current names in on the next pass
             return
         self.forced = None
+        if self.screen_state == DASHBOARD and self.current_page == SYSTEM_PAGE:
+            action = self.hit(pos)
+            if action is not None:
+                self.press(action, now)
+                return
         if self.screen_state != DASHBOARD:
             self.go_to_page(0, now)
         else:
@@ -919,7 +1158,105 @@ class App:
             # dashboard timeout is what returns the panel to rest.
             self.go_to_page((self.page_index + 1) % len(self.pages), now)
 
+    @property
+    def current_page(self) -> str:
+        return self.pages[min(self.page_index, len(self.pages) - 1)]
+
+    def hit(self, pos: tuple[int, int] | None) -> tuple | None:
+        if pos is None:
+            return None
+        for rect, action in self.hits:
+            if rect.collidepoint(pos):
+                return action
+        return None
+
+    def open_dialog(self, stage: str | None, now: float) -> None:
+        self.dialog = stage
+        self.dialog_at = now
+
+    def press(self, action: tuple, now: float) -> None:
+        """A button on the system page or in its dialog."""
+        kind = action[0]
+        self.entered_at = now           # using the page restarts its timeout
+        if kind == "awake":
+            self.awake_choice = action[1]
+            self.awake_until = now + action[1] if action[1] else 0.0
+            LOG.info("stay awake: %s", f"{action[1] / 60:.0f} min" if action[1] else "off")
+        elif kind == "power":
+            self.open_dialog("choose", now)
+        elif kind == "client":
+            self.power_action = "client"
+            self.open_dialog("confirm", now)
+        elif kind == "choose":
+            self.power_action = action[1]
+            self.open_dialog("confirm", now)
+        elif kind == "confirm":
+            self.open_dialog("busy", now)
+            self.power_request = self.power_action
+        elif kind == "close":
+            self.open_dialog(None, now)
+
+    def run_power(self, action: str) -> None:
+        """Runs after the busy frame is on the panel. Only with kmsdrm: a dry
+        run on a workstation must never restart or stop the workstation."""
+        self.power_request = None
+        command = POWER_COMMANDS.get(action)
+        if self.backend != "kmsdrm":
+            error = (f"Only on Mnemosyne (would run: {' '.join(command)})" if command
+                     else "Only on Mnemosyne (would exit for systemd to restart it)")
+        elif command is None:
+            LOG.info("system page: restarting the client")
+            self.running = False          # Restart=always starts it again
+            return
+        else:
+            LOG.info("system page: %s", " ".join(command))
+            try:
+                result = subprocess.run(command, capture_output=True, text=True,
+                                        timeout=15, check=False)
+            except (OSError, subprocess.SubprocessError) as exc:
+                error = str(exc)
+            else:
+                if result.returncode == 0:
+                    return                # systemd stops this client shortly
+                lines = result.stderr.strip().splitlines()
+                error = lines[-1] if lines else f"exit code {result.returncode}"
+        LOG.error("system page: %s failed: %s", action, error)
+        self.power_error = error
+        self.open_dialog("failed", time.monotonic())
+
+    def system_rows(self, state: State, now: float) -> list[tuple[str, str, bool]]:
+        if now - self.info_at >= 15.0:
+            self.info_at = now
+            network, linked = network_summary()
+            self.info = [("uptime", uptime_text(), True),
+                         ("network", network, linked)]
+        if self.source.last_error:
+            error = self.source.last_error
+            collector = (f"unreachable: {error[:36]}", False)
+        elif not state.ever_fetched:
+            collector = ("waiting", False)
+        else:
+            age = state.age(now)
+            collector = (f"updated {age:.0f} s ago", age <= self.stale_after)
+        return [*self.info, ("collector", *collector),
+                ("client", f"{self.commit} · started {self.started_wall:%a %H:%M}", True)]
+
+    def draw_system(self, state: State, now: float) -> list:
+        if now < self.awake_until:
+            until = datetime.now() + timedelta(seconds=self.awake_until - now)
+            choice, note = self.awake_choice, f"on until {until:%H:%M}"
+        else:
+            choice = 0.0
+            note = f"off · rest {self.dashboard_timeout:.0f} s after the last touch"
+        hits = self.renderer.system_page(self.system_rows(state, now), choice, note)
+        if self.dialog is not None:
+            hits = self.renderer.power_dialog(self.dialog, self.power_action,
+                                              self.power_error)
+        return hits
+
     def swipe(self, direction: int, now: float) -> None:
+        if self.dialog is not None:
+            return                        # no paging under a dialog
         if self.screen_state != DASHBOARD:
             self.tap(now)
             return
@@ -960,6 +1297,15 @@ class App:
             state = self.source.state
             stale = state.is_stale(now, self.stale_after)
             self.transition(self.resolve(now), now)
+            # A dialog lives on the system page only: an alert takeover, the
+            # timeout or the mirror moving the page closes it, as does 10 s
+            # without an answer. "busy" stays until systemd stops the client.
+            if self.dialog not in (None, "busy") and (
+                    self.screen_state != DASHBOARD
+                    or self.current_page != SYSTEM_PAGE
+                    or now - self.dialog_at >= DIALOG_TIMEOUT):
+                self.open_dialog(None, now)
+            self.hits = []
 
             progress = self.trans_progress(now)
             # The incoming frame is rendered off-screen while the outgoing one
@@ -967,7 +1313,9 @@ class App:
             self.renderer.retarget(self.scratch if progress is not None
                                    else self.screen)
 
-            if self.screen_state == BOOT:
+            if self.dialog == "busy":
+                self.renderer.power_busy(POWER_TEXT[self.power_action]["busy"])
+            elif self.screen_state == BOOT:
                 preview = self.preview_started is not None
                 if preview:
                     # Walk the whole grace window inside the preview so the
@@ -986,9 +1334,10 @@ class App:
                 self.renderer.dim(now)
             elif self.screen_state == ALERT:
                 self.renderer.alert(state, now, stale)
+            elif self.current_page == SYSTEM_PAGE:
+                self.hits = self.draw_system(state, now)
             else:
-                page = self.pages[min(self.page_index, len(self.pages) - 1)]
-                self.renderer.dashboard(state, now, page)
+                self.renderer.dashboard(state, now, self.current_page)
 
             if progress is not None:
                 self.compose_transition(progress)
@@ -997,11 +1346,13 @@ class App:
             # IDLE only. On a data panel the band cost too much room and
             # overlapped the content; the takeover already made sure the alert
             # was seen, and IDLE is where the panel rests.
-            if self.screen_state == IDLE and (stale or state.alerts):
+            if (self.screen_state == IDLE and self.dialog != "busy"
+                    and (stale or state.alerts)):
                 self.renderer.alert_band(state, now, stale)
 
             # Overlays sit on top of the composition so they never slide.
-            if now < self.pager_until and self.screen_state == DASHBOARD:
+            if (now < self.pager_until and self.screen_state == DASHBOARD
+                    and self.dialog is None):
                 self.renderer.pager(self.page_index, len(self.pages),
                                     now - (self.pager_until - self.pager_ms),
                                     self.pager_ms)
@@ -1024,6 +1375,8 @@ class App:
 
             self.heartbeat.tick(now, self.screen_state, stale)
             pygame.display.flip()
+            if self.power_request:
+                self.run_power(self.power_request)
             # Only DASHBOARD animates meaningfully. Dropping the resting
             # states to a few frames a second cuts the standing CPU cost to
             # roughly a third without anything looking different.

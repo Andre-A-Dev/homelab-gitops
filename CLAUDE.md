@@ -68,6 +68,8 @@ print. Read-only `GET`s for verification are fine.
   Never put units inside stack folders.
 - `mnemosyne/docker/` — Docker daemon config (`daemon.json`), deployed by hand
   to `/etc/docker/` (see `mnemosyne/README.md`)
+- `mnemosyne/polkit/` — polkit rule for the rack panel's restart/shutdown,
+  deployed by hand to `/etc/polkit-1/rules.d/` (see `mnemosyne/README.md`)
 - `mnemosyne/webhook/` — deploy webhook configuration
 - `<node>/` — per-node config and scripts (e.g. `hephaestus/`)
 - `astraeus_nx/` — AstraeusNX on CachyOS, the primary OS of the workstation;

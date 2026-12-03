@@ -133,3 +133,25 @@ sudo systemctl restart docker
 Restarting the daemon restarts every container. Log options only apply to
 containers created afterwards, so recreate the running ones:
 `docker compose up -d --force-recreate` per stack.
+
+## `polkit/`
+
+`50-rack-power.rules` → `/etc/polkit-1/rules.d/`. The rack panel's system
+page restarts or shuts down Mnemosyne with `systemctl reboot` / `poweroff`.
+The client is a system unit without a login session, so logind asks polkit;
+the rule allows exactly those actions for the group `rack-power`. The login
+user is already in `sudo` and `docker`, so the group grants nothing new;
+`claude-ro` stays out of it. Without the rule the panel shows logind's
+"Interactive authentication required" instead of acting.
+
+Deploy with:
+```bash
+sudo cp mnemosyne/polkit/50-rack-power.rules /etc/polkit-1/rules.d/
+sudo groupadd --system rack-power
+sudo usermod -aG rack-power "$USER"
+```
+
+polkit watches `rules.d` and should apply the rule and the new group without
+a restart; if the panel still reports "Interactive authentication required",
+`sudo systemctl restart polkit`. A lock held through `systemd-inhibit` still
+blocks the reboot: the rule does not grant `*-ignore-inhibit`.
