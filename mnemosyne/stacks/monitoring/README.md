@@ -34,7 +34,7 @@ Ports marked `127.0.0.1` are published on the host's loopback for `curl`
 while debugging; the others are reachable only inside the Docker networks.
 Prometheus scrapes every container by name.
 
-`hue-exporter` is present in the compose file but commented out.
+`hue-exporter` sits behind the `inactive` profile and has no scrape job.
 
 Prometheus, Alertmanager, Grafana, Alloy and the Nextcloud exporter are on both
 the `monitoring` and `caddy_proxy` networks so Caddy can reverse-proxy them at

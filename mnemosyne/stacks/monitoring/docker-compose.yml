@@ -285,14 +285,17 @@ services:
 
   # -- Hue ------------------------------------------------------------------------
 
-  #hue-exporter:
-  #  image: mitchellrj/hue_exporter:latest
-  #  container_name: hue-exporter
-  #  volumes:
-  #    - ./hue_exporter/config.yml:/etc/hue_exporter/config.yml:ro
-  #  restart: unless-stopped
-  #  networks:
-  #    - monitoring
+  hue-exporter:
+    profiles: ["inactive"]
+    image: mitchellrj/hue_exporter:latest
+    container_name: hue-exporter
+    labels:
+      homelab.update-class: "B"
+    volumes:
+      - ./hue_exporter/config.yml:/etc/hue_exporter/config.yml:ro
+    restart: unless-stopped
+    networks:
+      - monitoring
 
 
   # -- Uptime-Checks (http) -------------------------------------------------------
