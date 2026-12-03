@@ -25,7 +25,7 @@
 set -euo pipefail
 
 # Order and the reason for each position: wiki/Update-Strategy.md. Keep in sync.
-HOSTS=(daidalos hephaestus boreas zephyros mnemosyne)
+HOSTS=(daidalos eos hephaestus boreas zephyros mnemosyne)
 
 REPORT_DIR="${UPDATE_REPORT_DIR:-$HOME}"
 REBOOT_TIMEOUT=600   # seconds a rebooting host has to come back

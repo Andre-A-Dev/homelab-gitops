@@ -177,7 +177,7 @@ groups:
       severity: warning
     annotations:
       summary: "{{ $labels.instance }}: system-update last ran {{ $value | humanizeDuration }} ago"
-      description: "Expected once a month in the update window. Order: daidalos, hephaestus, boreas, zephyros, mnemosyne."
+      description: "Expected once a month in the update window. Order: daidalos, eos, hephaestus, boreas, zephyros, mnemosyne."
 
   - alert: SystemUpdateFailed
     expr: system_update_exit_code != 0
@@ -207,7 +207,7 @@ groups:
       severity: info
     annotations:
       summary: "Update window today (first Sunday of the month)"
-      description: "verify-backup, then system-update: daidalos, hephaestus, boreas, zephyros, mnemosyne; then containers on mnemosyne. Not between 02:00 and 04:30. See wiki Update-Strategy."
+      description: "verify-backup, then system-update: daidalos, eos, hephaestus, boreas, zephyros, mnemosyne; then containers on mnemosyne. Not between 02:00 and 04:30. See wiki Update-Strategy."
 
   # reboot_required stays 1 after the reboot until the script runs again, so
   # it only counts while the host has not booted since that run.

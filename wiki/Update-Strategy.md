@@ -97,10 +97,11 @@ Keep the old images until verification has passed. They are the only quick way b
 | Order | Host | Why at this position |
 |---|---|---|
 | 1 | Daidalos | Learning cluster, no production impact. Plain Debian 13 (x86_64): a broken Debian package shows up here first. |
-| 2 | Hephaestus | Smallest impact of the Pis (heating telemetry), same OS as the DNS Pis: the Raspbian canary. |
-| 3 | Boreas | Home DNS, but physically reachable if a reboot hangs. Canary for Pi-hole. |
-| 4 | Zephyros | Only after Boreas is clean. Remote: a hung reboot cannot be fixed on site. |
-| 5 | Mnemosyne | Last, directly followed by the container updates. |
+| 2 | Eos | Desk display, no impact beyond the desk. Raspberry Pi OS 64-bit (Debian 13, arm64) like Mnemosyne: its canary. |
+| 3 | Hephaestus | Smallest impact of the 32-bit Pis (heating telemetry), same OS as the DNS Pis: the Raspbian canary. |
+| 4 | Boreas | Home DNS, but physically reachable if a reboot hangs. Canary for Pi-hole. |
+| 5 | Zephyros | Only after Boreas is clean. Remote: a hung reboot cannot be fixed on site. |
+| 6 | Mnemosyne | Last, directly followed by the container updates. |
 
 `scripts/update-hosts.sh` walks this order from a workstation: dry-run, confirm, update, reboot only when required and confirmed, wait for the host to come back. A non-zero exit code, failed units or a failed reboot stop the run unless confirmed. It writes a Markdown report per run (`$UPDATE_REPORT_DIR`, see `scripts/README.md`). The host list in the script follows this table; change both together.
 

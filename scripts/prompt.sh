@@ -20,6 +20,7 @@ case "${HOSTNAME,,}" in
   zephyros)   _host_color='1;38;5;80';  _host_tag='dns·away'  ;;  # turquoise (DNS family)
   hephaestus) _host_color='1;38;5;214'; _host_tag='heat·home' ;;  # amber
   daidalos)   _host_color='1;38;5;112'; _host_tag='k8s·home'  ;;  # green
+  eos)        _host_color='1;38;5;211'; _host_tag='desk·home' ;;  # pink (dawn)
   *)          _host_color='1;38;5;250'; _host_tag='unknown'   ;;  # grey = not in list
 esac
 

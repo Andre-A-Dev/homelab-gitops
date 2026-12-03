@@ -10,7 +10,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="${SCRIPT_DIR}/prompt.sh"
 USER_NAME="<user>"
 HOSTS=("$@")
-(( ${#HOSTS[@]} == 0 )) && HOSTS=(mnemosyne boreas hephaestus zephyros daidalos)
+(( ${#HOSTS[@]} == 0 )) && HOSTS=(mnemosyne boreas hephaestus zephyros daidalos eos)
 
 # Runs on the host, once as the user and once as root (~ = that account's home)
 HOOK_SCRIPT=$(cat <<'REMOTE'

@@ -19,6 +19,7 @@ tooling in `scripts/` exist only in the private repo.
 | Hephaestus                   | Pi 3                                                       | Viessmann heating integration            |
 | AstraeusNX                   | x86_64 workstation                                         | Development machine, x86-only tooling    |
 | Daidalos                     | Dell OptiPlex 7070 Micro, i5-9500T (6C), 16 GB, 256 GB SSD | First Kubernetes node (learning cluster) |
+| Eos                          | Raspberry Pi 4 (2 GB), Touch Display 2 (7")                | Desk display (office/bedroom); setting up |
 | Proteus                      | Acer Switch Alpha 12 (N16P3)                               | Secondary workstation, mobile, CachyOS   |
 | TBA                          | Framework 13 pro                                           | Planned replacement for Proteus; Ordered |
 | TBA                          | ClockworkPi uConsole                                       | Planned Cyberdeck; Ordered               |
