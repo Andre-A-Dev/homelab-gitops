@@ -49,7 +49,7 @@ from typing import Any, ClassVar
 
 import pygame
 import yaml
-from sources import Collector
+from sources import Collector, basic_auth
 
 LOG = logging.getLogger("desk-display")
 
@@ -629,18 +629,33 @@ class Painter:
                             pygame.Rect(rect.x + 12, rect.y + 52,
                                         rect.w - 20, rect.h - 64))
 
+    # Meeting titles are often codes without spaces ("Daily-ABC_SW_WG"). A word
+    # too wide for a line of its own may break after these, keeping the
+    # character on the line; one that fits stays whole ("stand-up").
+    _BREAK_AFTER = re.compile(r"[^_\-:/]+[_\-:/]*|[_\-:/]+")
+
     def wrap(self, font: str, value: str, width: int, max_lines: int = 2) -> list[str]:
-        """Word-wrap; the rest goes into the last line, which text() truncates."""
+        """Wrap at spaces, inside an overlong word after _ - : /. The rest
+        goes into the last line, which text() truncates."""
         face = self.t.fonts[font]
+        # (piece, glue): glue is " " before the first piece of a word.
+        pieces = [(piece, " " if i == 0 else "")
+                  for word in value.split()
+                  for i, piece in enumerate(
+                      self._BREAK_AFTER.findall(word)
+                      if face.size(word)[0] > width else [word])]
+        if not pieces:
+            return [""]
         lines: list[str] = []
-        words = value.split() or [""]
-        while words and len(lines) < max_lines - 1:
-            line = words.pop(0)
-            while words and face.size(f"{line} {words[0]}")[0] <= width:
-                line += f" {words.pop(0)}"
-            lines.append(line)
-        if words:
-            lines.append(" ".join(words))
+        line = pieces[0][0]
+        for piece, glue in pieces[1:]:
+            candidate = f"{line}{glue}{piece}"
+            if len(lines) < max_lines - 1 and face.size(candidate)[0] > width:
+                lines.append(line)
+                line = piece
+            else:
+                line = candidate
+        lines.append(line)
         return lines
 
     def day_column(self, events: list, f: Frame, box: pygame.Rect) -> None:
@@ -784,18 +799,22 @@ class App:
         if mock:
             self.source: StateSource | LiveSource = StateSource(mock, refresh)
         else:
-            # Calendar links are secrets: environment only (a systemd
-            # EnvironmentFile on Eos), never desk.yml. Unset leaves one out.
+            # CalDAV calendars on Nextcloud and Eos's app password: environment
+            # only (a systemd EnvironmentFile on Eos), never desk.yml. An unset
+            # URL leaves that calendar out.
             calendars = {name: url for name, url in (
                 ("private", os.environ.get("DESK_CALENDAR_PRIVATE_URL", "")),
                 ("work", os.environ.get("DESK_CALENDAR_WORK_URL", "")),
             ) if url}
+            calendar_auth = basic_auth(os.environ.get("DESK_CALENDAR_USER", ""),
+                                       os.environ.get("DESK_CALENDAR_PASSWORD", ""))
             self.source = LiveSource(Collector(
                 prometheus=config.get("source.prometheus_url", "https://prometheus.home"),
                 alertmanager=config.get("source.alertmanager_url",
                                         "https://alertmanager.home"),
                 hosts=list(config.get("hosts") or []),
                 calendars=calendars,
+                calendar_auth=calendar_auth,
                 refresh=refresh,
                 calendar_refresh=parse_duration(config.get("source.calendar_refresh"), 900.0),
             ))

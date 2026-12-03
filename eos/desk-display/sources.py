@@ -1,12 +1,13 @@
 """desk-display data sources: Prometheus, Alertmanager and calendars.
 
-Eos collects its own data instead of asking a collector on Mnemosyne:
-calendar titles never leave the device, and the clock and calendar keep
-working when Mnemosyne is down. Runs in a background thread of the client
-(Collector), so a slow or dead network never stalls the render loop.
+Eos collects its own data instead of asking a collector on Mnemosyne, so no
+service there has to hold or relay calendar data or credentials. Runs in a
+background thread of the client (Collector), so a slow or dead network never
+stalls the render loop.
 
 Builds the document mock_state.json shows: overall, hosts, alerts, climate,
-calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET).
+calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
+calendars from Nextcloud over CalDAV with Eos's own app password.
 
 Query helpers and the alert filter follow
 mnemosyne/stacks/rack-display/collector/app.py. They move to shared/ once
@@ -15,14 +16,16 @@ both displays run (phase 4 of the concept).
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import threading
 import time
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from xml.etree import ElementTree
 
 LOG = logging.getLogger("desk-display.sources")
 
@@ -149,40 +152,88 @@ def _ical_iso(value: date | datetime) -> str:
     return value.isoformat()
 
 
-def fetch_calendar(url: str, name: str) -> list[dict]:
-    """Events from one ICS link, recurrences expanded, for the coming days.
+DAV = "{DAV:}"
+CALDAV = "{urn:ietf:params:xml:ns:caldav}"
 
-    Raises on network or parse errors: the caller keeps the last good copy.
-    The libraries are imported here, so the client runs without them as long
-    as no calendar is configured.
+# RFC 4791 calendar-query: only events in the window, and <expand> makes the
+# server resolve recurrences into single instances (date-times in UTC), so
+# Eos never downloads or expands the calendar's whole history.
+CALENDAR_QUERY = """<?xml version="1.0" encoding="utf-8"?>
+<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+  <D:prop>
+    <C:calendar-data>
+      <C:expand start="{start}" end="{end}"/>
+    </C:calendar-data>
+  </D:prop>
+  <C:filter>
+    <C:comp-filter name="VCALENDAR">
+      <C:comp-filter name="VEVENT">
+        <C:time-range start="{start}" end="{end}"/>
+      </C:comp-filter>
+    </C:comp-filter>
+  </C:filter>
+</C:calendar-query>
+"""
+
+
+def calendar_window(today: date) -> tuple[str, str]:
+    """Local midnight today to local midnight CALENDAR_DAYS later, in UTC."""
+    start = datetime.combine(today, datetime.min.time()).astimezone()
+    end = start + timedelta(days=CALENDAR_DAYS)
+    fmt = "%Y%m%dT%H%M%SZ"
+    return (start.astimezone(UTC).strftime(fmt), end.astimezone(UTC).strftime(fmt))
+
+
+def fetch_calendar(url: str, name: str, auth: str | None) -> list[dict]:
+    """Events of one CalDAV calendar for the coming days, recurrences expanded
+    by the server.
+
+    `url` is the calendar collection (Nextcloud: "Copy private link"), `auth`
+    a ready "Basic ..." header. Raises on network, HTTP or parse errors: the
+    caller keeps the last good copy. icalendar is imported here, so the
+    client runs without it as long as no calendar is configured.
     """
     import icalendar
-    import recurring_ical_events
 
-    with urllib.request.urlopen(url, timeout=20) as response:
-        calendar = icalendar.Calendar.from_ical(response.read())
-    today = date.today()
+    start, end = calendar_window(date.today())
+    request = urllib.request.Request(
+        url, method="REPORT",
+        data=CALENDAR_QUERY.format(start=start, end=end).encode(),
+        headers={"Depth": "1", "Content-Type": "application/xml; charset=utf-8"})
+    if auth:
+        request.add_header("Authorization", auth)
+    with urllib.request.urlopen(request, timeout=20) as response:
+        tree = ElementTree.fromstring(response.read())
+
     events = []
-    for event in recurring_ical_events.of(calendar).between(
-            today, today + timedelta(days=CALENDAR_DAYS)):
-        if str(event.get("STATUS", "")).upper() == "CANCELLED":
+    for data in tree.iter(f"{CALDAV}calendar-data"):
+        if not (data.text or "").strip():
             continue
-        start = event["DTSTART"].dt
-        all_day = not isinstance(start, datetime)
-        if "DTEND" in event:
-            end = event["DTEND"].dt
-        elif "DURATION" in event:
-            end = start + event["DURATION"].dt
-        else:   # RFC 5545: a date lasts one day, a date-time no time at all
-            end = start + timedelta(days=1) if all_day else start
-        events.append({
-            "start": _ical_iso(start),
-            "end": _ical_iso(end),
-            "title": str(event.get("SUMMARY", "")),
-            "calendar": name,
-            "all_day": all_day,
-        })
+        for event in icalendar.Calendar.from_ical(data.text).walk("VEVENT"):
+            if str(event.get("STATUS", "")).upper() == "CANCELLED":
+                continue
+            start_value = event["DTSTART"].dt
+            all_day = not isinstance(start_value, datetime)
+            if "DTEND" in event:
+                end_value = event["DTEND"].dt
+            elif "DURATION" in event:
+                end_value = start_value + event["DURATION"].dt
+            else:   # RFC 5545: a date lasts one day, a date-time no time at all
+                end_value = start_value + timedelta(days=1) if all_day else start_value
+            events.append({
+                "start": _ical_iso(start_value),
+                "end": _ical_iso(end_value),
+                "title": str(event.get("SUMMARY", "")),
+                "calendar": name,
+                "all_day": all_day,
+            })
     return events
+
+
+def basic_auth(user: str, password: str) -> str | None:
+    if not (user and password):
+        return None
+    return "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
 
 
 # --------------------------------------------------------------------------
@@ -195,12 +246,15 @@ class Collector:
 
     def __init__(self, prometheus: str, alertmanager: str, hosts: list[dict],
                  calendars: dict[str, str], refresh: float,
-                 calendar_refresh: float):
+                 calendar_refresh: float, calendar_auth: str | None = None):
         self.prometheus = prometheus.rstrip("/")
         self.alertmanager = alertmanager.rstrip("/")
         self.hosts = hosts
-        # name -> ICS link. The links are secrets: never logged.
+        # name -> CalDAV collection URL, plus one "Basic ..." header for all.
+        # Neither is logged: the URL names the account, the header is the
+        # app password.
         self.calendar_urls = calendars
+        self.calendar_auth = calendar_auth
         self.refresh = refresh
         self.calendar_refresh = calendar_refresh
         self.lock = threading.Lock()
@@ -266,7 +320,7 @@ class Collector:
     def refresh_calendars(self) -> None:
         for name, url in self.calendar_urls.items():
             try:
-                self.calendars[name] = fetch_calendar(url, name)
+                self.calendars[name] = fetch_calendar(url, name, self.calendar_auth)
             except Exception as exc:  # noqa: BLE001 - parse errors too
                 # Name the calendar, never the link. Only the type and an
                 # HTTP status: some exception texts (InvalidURL, for one)

@@ -13,13 +13,14 @@ source:
   # Eos collects its own data in a background thread (sources.py):
   # Prometheus and Alertmanager through Caddy (LAN only, read-only GETs;
   # internal CA, so the host must trust Caddy's root certificate) and the
-  # published Outlook calendars from DESK_CALENDAR_PRIVATE_URL /
-  # DESK_CALENDAR_WORK_URL (secrets: environment only, never here).
+  # Nextcloud calendars over CalDAV: DESK_CALENDAR_PRIVATE_URL /
+  # DESK_CALENDAR_WORK_URL (collection URLs) with DESK_CALENDAR_USER /
+  # DESK_CALENDAR_PASSWORD (an app password; environment only, never here).
   # DESK_DISPLAY_STATE=file://$PWD/mock_state.json uses the mock instead.
   prometheus_url: https://prometheus.home
   alertmanager_url: https://alertmanager.home
   refresh: 15s
-  # Outlook publishes calendar changes with a delay anyway.
+  # A calendar changes rarely; each refresh is one REPORT per calendar.
   calendar_refresh: 15m
   # No homelab data within this window -> the footer says so.
   stale_after: 2m

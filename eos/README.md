@@ -30,13 +30,13 @@ background thread of the client, so a slow network never stalls the clock:
 | hosts, `overall` | Prometheus `up`, host list in `desk.yml`                | 15 s  |
 | alerts           | Alertmanager API (silences respected; no watchdog/info) | 15 s  |
 | climate          | Prometheus, Netatmo exporter                            | 15 s  |
-| calendar         | the two published Outlook.com ICS links                 | 15 min |
+| calendar         | Nextcloud, CalDAV `REPORT`, two calendars               | 15 min |
 
 Prometheus and Alertmanager are read through Caddy (`prometheus.home`,
 `alertmanager.home`; LAN only, GET only). Why on Eos and not a collector on
-Mnemosyne: calendar titles never leave the device, so no auth, secrets or
-Caddy route on Mnemosyne; clock and calendar keep working when Mnemosyne is
-down; the rack-display collector stays the rack panel's alone.
+Mnemosyne: no service there has to hold or relay calendar data or
+credentials (no auth, secrets or Caddy route of its own), and the
+rack-display collector stays the rack panel's alone.
 
 A failed refresh keeps the last good copy: homelab and climate as one block
 (the footer then says "No data for N min"), each calendar on its own.
@@ -65,18 +65,19 @@ in the interpreter path makes Python 3.14 warn about `sys.prefix`, and
 `desk.yml` is found next to the script anyway.
 
 Live data (needs Caddy's root CA in the system trust store; AstraeusNX has
-it). The calendar links are optional; in fish, `read -sx` keeps them out of
-the history:
+it). Calendars are optional; in fish, `read -sx` keeps URLs and the app
+password out of the history:
 
 ```fish
-read -sx DESK_CALENDAR_PRIVATE_URL
+read -sx DESK_CALENDAR_PRIVATE_URL     # Nextcloud: calendar ⋯ → "Copy private link"
 read -sx DESK_CALENDAR_WORK_URL
+read -x  DESK_CALENDAR_USER
+read -sx DESK_CALENDAR_PASSWORD        # app password "eos-desk-display"
 DESK_DISPLAY_BACKEND=window .venv/bin/python3 eos/desk-display/desk_client.py
 ```
 
-Calendars need `icalendar` and `recurring-ical-events` in the `.venv`
-(`.venv/bin/python3 -m pip install icalendar==7.3.0
-recurring-ical-events==3.8.2`); they are imported only when a link is set.
+Calendars need `icalendar` in the `.venv` (`.venv/bin/python3 -m pip install
+icalendar==7.3.0`); it is imported only when a calendar URL is set.
 
 Against the mock:
 
@@ -124,13 +125,17 @@ the rack panel's `state.json`.
 | `climate.indoor.updated`         | `netatmo_sensor_updated{module="Office"}` (Unix seconds)   |
 | `climate.outdoor.*`              | same metrics, `module="Outdoor"` (no CO₂)                  |
 
-`calendar`: a list of events from the two published Outlook.com calendars,
-recurrences already expanded. `sources.py` fetches each ICS link every
-15 minutes (`DESK_CALENDAR_PRIVATE_URL`, `DESK_CALENDAR_WORK_URL` from the
-environment; secrets, never logged, only the calendar name and HTTP status),
-expands today to today + 8 days with `recurring-ical-events`, drops
-cancelled events. An unset link leaves that calendar out. Publish in Outlook
-with "Can view titles and locations": the display needs nothing more.
+`calendar`: a list of events from the two Nextcloud calendars (Private,
+Work; moved there from Outlook.com on 2026-11-16). Every 15 minutes
+`sources.py` sends one CalDAV `calendar-query` `REPORT` per calendar
+(RFC 4791) with a time range of today to today + 8 days and `<C:expand>`:
+Nextcloud returns only that window, recurrences already resolved into single
+instances (date-times in UTC). `icalendar` parses each instance; cancelled
+events are dropped. Credentials: `DESK_CALENDAR_USER` plus an app password
+of its own (`DESK_CALENDAR_PASSWORD`, revocable for Eos alone), URLs from
+`DESK_CALENDAR_PRIVATE_URL` / `DESK_CALENDAR_WORK_URL`. None of it is
+logged, only the calendar name and HTTP status. An unset URL leaves that
+calendar out.
 
 | Field      | Value                                                          |
 |------------|----------------------------------------------------------------|
@@ -164,11 +169,13 @@ day cell leaves room for dots, not titles.
 - Does one tap arrive twice, as on the rack panel? (`input.debounce`)
 - Trust Caddy's internal root CA on Eos, otherwise the client cannot read
   `prometheus.home` and `alertmanager.home`.
-- `DESK_CALENDAR_PRIVATE_URL` / `DESK_CALENDAR_WORK_URL` in a root-owned
+- `DESK_CALENDAR_PRIVATE_URL` / `DESK_CALENDAR_WORK_URL` /
+  `DESK_CALENDAR_USER` / `DESK_CALENDAR_PASSWORD` in a root-owned
   `EnvironmentFile` (mode 600) for the client's systemd unit.
-- `icalendar` and `recurring-ical-events` on Eos: check whether Raspberry Pi
-  OS packages them in a compatible version (recurring-ical-events 3.8 needs
-  icalendar >= 6.1, < 8), otherwise a venv with the pinned versions.
+- `icalendar` on Eos: check whether Raspberry Pi OS packages a recent enough
+  version (developed against 7.3.0), otherwise a venv with the pinned one.
+- Nextcloud reachable from Eos at `cloud.yourdomain.dedyn.io`. Works from
+  AstraeusNX in the LAN (CalDAV test 2026-11-16); Eos sits in the same LAN.
 - Node setup: `claude-ro`, Node Exporter, scrape target, heartbeat alert,
   pull deploy, systemd unit for the client.
 
