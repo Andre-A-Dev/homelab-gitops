@@ -56,6 +56,7 @@ Screens:
 | `ACTIVE`     | touch; pages `home`, `homelab`, `heating` (heating season) | 100 % |
 | `NIGHT`      | `night.start` to `night.end`        | 0          |
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
+| `DARK`       | moon in the `ACTIVE` footer, until the next tap | 0 |
 | `BOOT`       | client start within `boot.within` of a system boot, not at night | 0 → 40 % |
 
 `BOOT` in four steps: three soft glows (`theme.boot_glow_1..3`, deep teal
@@ -467,9 +468,15 @@ Still open:
 
 ### Options and power
 
-In `ACTIVE` the footer carries a gear (options page) and a power symbol
-(power dialog) on its right, never on `STANDBY` or at night. Tap targets
-are at least 96 px (~11.6 mm) wherever the drawn control is smaller.
+In `ACTIVE` the footer carries a moon (`DARK`), a gear (options page) and
+a power symbol (power dialog) on its right, never on `STANDBY` or at night.
+Tap targets are at least 96 px (~11.6 mm) wherever the drawn control is
+smaller.
+
+`DARK`: the backlight dims to 0 over `animation.dim`, the frame is black,
+no banner. It holds through the night window and the morning until the next
+tap or swipe, which wakes as from `STANDBY` (day: `ACTIVE`) or `NIGHT`
+(night: `NIGHT_PEEK`). Not persisted: a client restart starts as usual.
 
 Options page: brightness of standby, active and night peek (5 % steps, the
 panel shows a new level for 2 s), night start and end (15 min steps) and

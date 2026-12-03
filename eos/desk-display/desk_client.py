@@ -12,6 +12,8 @@ Screens:
                 on "Next" opens the week, any tap closes it
     NIGHT       black, backlight 0, no alerts (ntfy covers the night)
     NIGHT_PEEK  touch during NIGHT: clock and climate, minimal, then NIGHT
+    DARK        moon in the ACTIVE footer: black, backlight 0, until the
+                next tap, which wakes as from STANDBY or NIGHT
 
 A critical alert shows as a banner on STANDBY and ACTIVE, never at night.
 
@@ -61,6 +63,7 @@ HERE = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("DESK_DISPLAY_CONFIG", HERE / "desk.yml"))
 
 STANDBY, ACTIVE, NIGHT, NIGHT_PEEK = "standby", "active", "night", "night_peek"
+DARK = "dark"                       # switched dark by hand, until the next tap
 BOOT = "boot"                       # boot screen after a system boot
 # Parts of the standby layout the boot screen reveals one by one.
 BOOT_PARTS = ("clock", "date", "calendar", "climate0", "climate1", "climate2", "footer")
@@ -1193,7 +1196,7 @@ class Painter:
     # -- overlays -----------------------------------------------------------
 
     def footer(self, state: State, f: Frame, icons: bool = False) -> None:
-        """icons: gear and power sit on the right (ACTIVE), notes end
+        """icons: moon, gear and power sit on the right (ACTIVE), notes end
         left of them."""
         y = self.height - 72
         pygame.draw.line(self.s, self.t.hairline, (64, y - 20),
@@ -1348,10 +1351,10 @@ class Painter:
     # -- options page and power dialog --------------------------------------
 
     HIT = 96                     # minimum tap target, ~11.6 mm on the panel
-    FOOTER_ICONS_W = 220         # gear and power with their tap areas
+    FOOTER_ICONS_W = 316         # moon, gear and power with their tap areas
 
     def icon(self, kind: str, size: int, colour) -> pygame.Surface:
-        """Gear, power, close or wind, drawn at 4x and scaled down for smooth
+        """Gear, power, moon, close or wind, drawn at 4x and scaled down for smooth
         curves (pygame draws thick arcs without anti-aliasing). Cached."""
         key = (kind, size, tuple(colour))
         if key not in self._icons:
@@ -1372,6 +1375,11 @@ class Painter:
                     pygame.draw.polygon(big, colour, tooth)
                 pygame.draw.circle(big, colour, (c, c), int(r * 0.88))
                 pygame.draw.circle(big, (0, 0, 0, 0), (c, c), int(r * 0.4))
+            elif kind == "moon":
+                # Crescent: a disc with an offset disc cut out, upper right.
+                pygame.draw.circle(big, colour, (c, c), int(r * 1.1))
+                pygame.draw.circle(big, (0, 0, 0, 0), (c + int(r * 0.55), c - int(r * 0.4)),
+                                   int(r * 0.9))
             elif kind == "wind":
                 # Three air streams, the outer ones ending in a curl. Stamped
                 # as dots along the path: round caps and no gaps in the curl.
@@ -1404,13 +1412,15 @@ class Painter:
         self.hits.append((grown, action))
 
     def footer_icons(self) -> None:
-        """Gear (options) and power (dialog) on the footer's text line."""
+        """Moon (dark until the next tap), gear (options) and power (dialog)
+        on the footer's text line."""
         y = self.height - 72 + self.text_mid("label")   # middle of the status line
-        for kind, cx, target in (("gear", self.width - 64 - 20 - 96, "options"),
-                                 ("power", self.width - 64 - 20, "power")):
+        for kind, cx, action in (("moon", self.width - 64 - 20 - 192, ("dark",)),
+                                 ("gear", self.width - 64 - 20 - 96, ("open", "options")),
+                                 ("power", self.width - 64 - 20, ("open", "power"))):
             image = self.icon(kind, 40, self.t.muted)
             rect = self.s.blit(image, image.get_rect(center=(cx, y)))
-            self.hit(rect, ("open", target))
+            self.hit(rect, action)
 
     def button(self, rect: pygame.Rect, text: str, fill, action: tuple,
                colour=None, border: bool = True) -> None:
@@ -1847,7 +1857,7 @@ class App:
         self.co2_critical = float(config.get("climate.co2_critical", 1400))
         self.active_timeout = parse_duration(config.get("timeouts.active"), 60.0)
         self.peek_timeout = parse_duration(config.get("timeouts.peek"), 15.0)
-        self.levels = {NIGHT: 0.0, BOOT: float(config.get("brightness.boot", 0.4))}
+        self.levels = {NIGHT: 0.0, DARK: 0.0, BOOT: float(config.get("brightness.boot", 0.4))}
         # What the options page changes: desk.yml gives the defaults,
         # SETTINGS_PATH what was changed on the panel (apply_settings fills
         # levels, night times and the standby contrast).
@@ -1902,6 +1912,7 @@ class App:
         self.last_input = now
         self.page = 0
         self.forced: str | None = None
+        self.night = False                # night window, as of the last resolve
 
         # Boot screen, only when the system booted moments ago (a deploy
         # restart skips it) and never at night (resolve): glows and the
@@ -2026,8 +2037,11 @@ class App:
         return min(1.0, max(0.0, (now - start) / self.boot_reveal_s))
 
     def resolve(self, now: float, wall: datetime) -> str:
+        self.night = self.is_night(wall)
         if self.forced:
             return self.forced
+        if self.mode == DARK:
+            return DARK                   # only a tap ends it, also past night or morning
         if self.mode == BOOT and not self.is_night(wall):
             self.boot_progress(now)
             held = now - self.entered_at
@@ -2052,6 +2066,10 @@ class App:
     # -- input --------------------------------------------------------------
 
     def tap(self, now: float, pos: tuple[int, int] | None = None) -> None:
+        if self.mode == DARK:
+            # Back to the automatic mode, then woken by this tap as usual:
+            # ACTIVE in the day, NIGHT_PEEK at night.
+            self.transition(NIGHT if self.night else STANDBY, now)
         if self.mode == NIGHT:
             self.transition(NIGHT_PEEK, now)
         elif self.mode == STANDBY:
@@ -2082,6 +2100,8 @@ class App:
             self.open_overlay(action[1], now)
         elif kind == "close":
             self.open_overlay(None, now)
+        elif kind == "dark":
+            self.transition(DARK, now)
         elif kind in ("step", "set"):
             key = action[1]
             value = (step_setting(key, self.settings[key], action[2]) if kind == "step"
@@ -2223,7 +2243,7 @@ class App:
                           round((win_h - dst_h) / 2 + sy * scale), dst_w, dst_h)
         # The strip the shift uncovers takes the frame's background.
         self.renderer.draw_color = pygame.Color(
-            (0, 0, 0) if self.mode == NIGHT else self.painter.t.bg)
+            (0, 0, 0) if self.mode in (NIGHT, DARK) else self.painter.t.bg)
         self.renderer.clear()
         # SDL turns clockwise, pygame.transform.rotate counter-clockwise.
         self.texture.draw(dstrect=dst, angle=-self.rotate)
@@ -2248,7 +2268,7 @@ class App:
         p = self.painter
         p.hits.clear()                    # this frame's tap targets, see press()
         self.shift = shift_offset(int(wall.timestamp() // 60), self.shift_px)
-        self.surface.fill(p.t.bg if self.mode != NIGHT else (0, 0, 0))
+        self.surface.fill(p.t.bg if self.mode not in (NIGHT, DARK) else (0, 0, 0))
         if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
             self.slide = None
         muted = p.t.muted
@@ -2273,7 +2293,7 @@ class App:
             self.boot_frame(now, state, frame)
         elif self.mode == NIGHT_PEEK:
             p.peek(state, frame)
-        elif self.mode != NIGHT:
+        elif self.mode not in (NIGHT, DARK):
             critical = state.first_critical()
             top = 104 if critical else 64
             pages = state.pages()
