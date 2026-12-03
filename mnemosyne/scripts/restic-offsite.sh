@@ -91,7 +91,7 @@ FORGET_OK=0
 echo "[$(date '+%F %T')] restic-offsite starting"
 # stderr is NOT suppressed: when this fails, the reason is the single most
 # useful line in the whole run. Only stdout goes to /dev/null.
-if ! restic "${RESTIC_OPTS[@]}" snapshots --no-lock --last >/dev/null; then
+if ! restic "${RESTIC_OPTS[@]}" snapshots --no-lock --latest 1 >/dev/null; then
   echo "ERROR: repository not reachable or not initialized: $RESTIC_REPOSITORY" >&2
   echo "       Run the one-time 'restic init' first (see setup notes)." >&2
   EXIT_CODE=1
