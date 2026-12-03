@@ -202,6 +202,8 @@ Mobile workstations that also connect from the remote network need the Zephyros 
 
 Two clients bypass the system store: Electron apps (VSCodium, Bitwarden desktop) read their own NSS database, and Firefox on Android its own certificate store, so use Brave or Chrome there.
 
+Node.js has its own CA bundle as well, which affects VS Code and VSCodium extensions: their extension host is a Node process, and an extension with its own HTTP client fails on `.home` with `unable to get local issuer certificate`. `NODE_EXTRA_CA_CERTS` adds the system bundle; the workstations set it session-wide in `environment.d/node-ca.conf`.
+
 ---
 
 ## Zephyros Caddy

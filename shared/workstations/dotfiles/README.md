@@ -9,6 +9,7 @@ All files are linked into place by [`../install.sh`](../README.md#installsh).
 | [`fish/functions/eos-panel.fish`](fish/functions/eos-panel.fish) | `eos-panel on\|off\|status [host]`: turn the Eos desk panel off (marker file `~/.config/desk-display.off`, client stopped, backlight 0, stays off through reboots and deploys) and on again. Host defaults to `eos`, away from home `eos-ts`; see `eos/README.md` "Service" |
 | [`fish/functions/homelab-keys.fish`](fish/functions/homelab-keys.fish) | `homelab-keys open [main\|backup]` / `homelab-keys close`: open and lock the offline key stick at `/mnt/keys`, see RUNBOOK "Offline key stick" |
 | [`environment.d/ssh-agent.conf`](environment.d/ssh-agent.conf) | Session-wide `ssh-agent` socket + ksshaskpass, see RUNBOOK "Set up Claude Code read-only SSH" |
+| [`environment.d/node-ca.conf`](environment.d/node-ca.conf) | `NODE_EXTRA_CA_CERTS` to the system bundle, so Node processes (VS Code extensions) trust the Caddy roots, see RUNBOOK "Import Caddy root certificate on a new device" |
 | [`claude/CLAUDE.md`](claude/CLAUDE.md) | Claude Code user instructions for all projects, linked to `~/.claude/CLAUDE.md` |
 | [`claude/settings.json`](claude/settings.json) | Claude Code user settings, linked to `~/.claude/settings.json` |
 | [`autostart/`](autostart/) | XDG autostart entries for Syncthing Tray and ntfyDesktop, linked into `~/.config/autostart/` |

@@ -336,6 +336,8 @@ trust list --filter=ca-anchors | grep -A2 Caddy   # one entry per imported root
 certutil -d sql:$HOME/.pki/nssdb -A -t "CT,," -n "Caddy Local CA" -i ~/caddy-root.crt
 ```
 
+**Node processes** (VS Code and VSCodium extensions) need `NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt`. `shared/workstations/install.sh` links `environment.d/node-ca.conf`, which sets it for the session; it takes effect after a reboot (a logout keeps the Plasma user manager running).
+
 ---
 
 ## Set up or check a server (host-setup.sh)
