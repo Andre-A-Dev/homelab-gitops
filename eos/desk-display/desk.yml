@@ -1,0 +1,85 @@
+# desk-display — client configuration for Eos
+# Target panel: Raspberry Pi Touch Display 2, 7", landscape 1280x720, DSI.
+
+display:
+  width: 1280
+  height: 720
+  # "kmsdrm" on Eos, "window" on a workstation (or DESK_DISPLAY_BACKEND=window).
+  backend: kmsdrm
+  # Nothing animates, so a low rate only costs touch latency.
+  fps: 10
+
+source:
+  # The "desk" view of the rack-display collector, through Caddy. Neither
+  # exists yet: until then run against the mock with
+  # DESK_DISPLAY_STATE=file://$PWD/mock_state.json.
+  state_url: ""
+  poll_interval: 15s
+  # No successful poll within this window -> the footer says so.
+  stale_after: 2m
+
+timeouts:
+  active: 60s       # ACTIVE -> STANDBY after the last touch
+  peek: 15s         # NIGHT_PEEK -> NIGHT
+
+night:
+  # Backlight off, no alerts. Quote the times: unquoted 23:00 is a base-60
+  # integer in YAML 1.1.
+  start: "23:00"
+  end: "07:00"
+
+brightness:
+  # Share of full backlight. NIGHT is always 0.
+  standby: 0.15
+  active: 1.0
+  night_peek: 0.05
+
+backlight:
+  # sysfs device directory, or "auto" for the first one under
+  # /sys/class/backlight. Used with the kmsdrm backend only: a workstation's
+  # own backlight is never touched, brightness is emulated in the frame.
+  device: auto
+
+climate:
+  # Age of the Netatmo reading itself (netatmo_sensor_updated), not of the
+  # state document. 2026-11-16, Office, 7 days: p95 22 min, max 42 min.
+  stale_after: 45m
+  co2_warning: 1000
+  co2_critical: 1400
+
+input:
+  # One physical tap may arrive twice (event device + mouse emulation), as
+  # on the rack panel. Verify on the Touch Display 2 and drop it if not.
+  debounce: 350ms
+  # Horizontal travel that separates a swipe from a tap.
+  swipe_px: 80
+
+theme:
+  # Base and status colours as on the rack panel: one homelab, one look.
+  # Every key is optional; a missing one falls back to the built-in default.
+  # Preview a change without the panel: desk_client.py --snapshot DIR
+  bg: "#14161A"
+  surface: "#1C1F24"        # card fill
+  hairline: "#2A2E35"       # card edge, footer rule, inactive pager dot
+  text: "#E6E8EA"
+  muted: "#868D96"
+  # Eos accent: card titles and the active pager dot. Teal, desaturated so it
+  # is not mistaken for the green "ok" next to it (the rack's "teal").
+  accent: "#3FA7A0"
+  ok: "#4E9A6A"
+  warning: "#E0A32E"
+  critical: "#E04F4F"
+  # Calendar markers in the "Next" card.
+  cal_private: "#3FA7A0"
+  cal_work: "#8C9BD0"
+  # Flip clock cards: the top half a shade lighter, as if lit from above.
+  flip_top: "#262A31"
+  flip_bottom: "#1F2228"
+
+animation:
+  # Duration of one flip of the clock. 0 switches digits without animation.
+  flip: 600ms
+
+typography:
+  sans: IBM Plex Sans
+  mono: IBM Plex Mono

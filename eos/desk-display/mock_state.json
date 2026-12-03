@@ -1,0 +1,162 @@
+{
+  "generated_at": "2026-11-16T21:47:00+01:00",
+  "overall": "warning",
+  "hosts": [
+    {
+      "name": "Mnemosyne",
+      "state": "up"
+    },
+    {
+      "name": "Boreas",
+      "state": "up"
+    },
+    {
+      "name": "Hephaestus",
+      "state": "up"
+    },
+    {
+      "name": "Zephyros",
+      "state": "up"
+    },
+    {
+      "name": "Daidalos",
+      "state": "up"
+    },
+    {
+      "name": "AstraeusNX",
+      "state": "off"
+    },
+    {
+      "name": "Proteus",
+      "state": "off"
+    }
+  ],
+  "alerts": [
+    {
+      "name": "SystemUpdateOverdue",
+      "instance": "boreas",
+      "severity": "warning",
+      "summary": "boreas: system-update last ran 6 weeks ago"
+    }
+  ],
+  "calendar": [
+    {
+      "start": "2026-11-16T09:30:00+01:00",
+      "end": "2026-11-16T09:45:00+01:00",
+      "title": "Team stand-up",
+      "calendar": "work",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-16T13:00:00+01:00",
+      "end": "2026-11-16T14:00:00+01:00",
+      "title": "Design review",
+      "calendar": "work",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-16T19:00:00+01:00",
+      "end": "2026-11-16T21:00:00+01:00",
+      "title": "Cooking class",
+      "calendar": "private",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-17T09:30:00+01:00",
+      "end": "2026-11-17T09:45:00+01:00",
+      "title": "Team stand-up",
+      "calendar": "work",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-17T18:30:00+01:00",
+      "end": "2026-11-17T20:00:00+01:00",
+      "title": "Gym",
+      "calendar": "private",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-18",
+      "end": "2026-11-19",
+      "title": "Paper waste collection",
+      "calendar": "private",
+      "all_day": true
+    },
+    {
+      "start": "2026-11-18T09:30:00+01:00",
+      "end": "2026-11-18T09:45:00+01:00",
+      "title": "Team stand-up",
+      "calendar": "work",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-18T11:00:00+01:00",
+      "end": "2026-11-18T11:30:00+01:00",
+      "title": "1:1",
+      "calendar": "work",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-19T09:30:00+01:00",
+      "end": "2026-11-19T09:45:00+01:00",
+      "title": "Team stand-up",
+      "calendar": "work",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-19T14:00:00+01:00",
+      "end": "2026-11-19T15:00:00+01:00",
+      "title": "Sprint review",
+      "calendar": "work",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-20T09:30:00+01:00",
+      "end": "2026-11-20T09:45:00+01:00",
+      "title": "Team stand-up",
+      "calendar": "work",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-20T16:00:00+01:00",
+      "end": "2026-11-20T17:00:00+01:00",
+      "title": "Retrospective",
+      "calendar": "work",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-20T20:00:00+01:00",
+      "end": "2026-11-20T23:00:00+01:00",
+      "title": "Board game night",
+      "calendar": "private",
+      "all_day": false
+    },
+    {
+      "start": "2026-11-21",
+      "end": "2026-11-23",
+      "title": "Weekend trip",
+      "calendar": "private",
+      "all_day": true
+    },
+    {
+      "start": "2026-11-22T15:00:00+01:00",
+      "end": "2026-11-22T17:00:00+01:00",
+      "title": "Family visit",
+      "calendar": "private",
+      "all_day": false
+    }
+  ],
+  "climate": {
+    "indoor": {
+      "temperature_c": 20.3,
+      "humidity_pct": 61,
+      "co2_ppm": 2077,
+      "updated": 1794842359
+    },
+    "outdoor": {
+      "temperature_c": 8.7,
+      "humidity_pct": 85,
+      "updated": 1794842365
+    }
+  }
+}

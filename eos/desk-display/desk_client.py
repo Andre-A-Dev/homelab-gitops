@@ -1,0 +1,1030 @@
+#!/usr/bin/env python3
+"""desk-display client for Eos.
+
+Desk panel in the office, which is also the bedroom: clock and room climate
+at rest, the homelab on touch, dark at night. Draws everything locally from
+one JSON state document (the planned "desk" view of the rack-display
+collector; until that exists, mock_state.json).
+
+Screens:
+    STANDBY     clock, date, room climate, homelab status line. Dimmed.
+    ACTIVE      full brightness, pages switched by horizontal swipe
+    NIGHT       black, backlight 0, no alerts (ntfy covers the night)
+    NIGHT_PEEK  touch during NIGHT: clock and climate, minimal, then NIGHT
+
+A critical alert shows as a banner on STANDBY and ACTIVE, never at night.
+
+Dry run on a workstation:
+    DESK_DISPLAY_BACKEND=window \\
+    DESK_DISPLAY_STATE=file://$PWD/mock_state.json \\
+    python3 desk_client.py
+
+Keys in window mode: 1 standby, 2 active, 3 night, 4 night peek,
+0 back to automatic, q quit.
+
+Render every screen to an image (PNG, or BMP without SDL_image):
+    DESK_DISPLAY_STATE=file://$PWD/mock_state.json \\
+    python3 desk_client.py --snapshot /tmp/desk
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import logging
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from datetime import time as dtime
+from pathlib import Path
+from typing import Any, ClassVar
+
+import pygame
+import yaml
+
+LOG = logging.getLogger("desk-display")
+
+HERE = Path(__file__).resolve().parent
+CONFIG_PATH = Path(os.environ.get("DESK_DISPLAY_CONFIG", HERE / "desk.yml"))
+
+STANDBY, ACTIVE, NIGHT, NIGHT_PEEK = "standby", "active", "night", "night_peek"
+PAGES = ("home", "week", "homelab")
+
+
+# --------------------------------------------------------------------------
+# configuration
+# Config, parse_duration and hex_to_rgb are adapted from
+# mnemosyne/stacks/rack-display/display_client.py. They move to shared/ once
+# both clients run (phase 4 of the concept).
+# --------------------------------------------------------------------------
+
+_DURATION = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(ms|s|m|h)?\s*$")
+_UNITS = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
+
+
+def parse_duration(value: Any, default: float = 0.0) -> float:
+    """Accept 5, "5s", "15m", "10h" and return seconds."""
+    if value is None:
+        return default
+    if isinstance(value, (int, float)):
+        return float(value)
+    match = _DURATION.match(str(value))
+    if not match:
+        raise ValueError(f"unparseable duration: {value!r}")
+    return float(match.group(1)) * _UNITS.get(match.group(2) or "s", 1.0)
+
+
+def parse_clock(value: Any) -> dtime:
+    """"23:00" -> time(23, 0). Rejects YAML's base-60 integer for 23:00."""
+    if not isinstance(value, str):
+        raise TypeError(f"time of day must be a quoted string: {value!r}")
+    hours, minutes = value.split(":")
+    return dtime(int(hours), int(minutes))
+
+
+def hex_to_rgb(value: str) -> tuple[int, int, int]:
+    value = value.lstrip("#")
+    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
+
+
+@dataclass
+class Config:
+    raw: dict = field(default_factory=dict)
+
+    def get(self, path: str, default: Any = None) -> Any:
+        node: Any = self.raw
+        for key in path.split("."):
+            if not isinstance(node, dict) or key not in node:
+                return default
+            node = node[key]
+        return node
+
+    @classmethod
+    def load(cls, path: Path) -> Config:
+        if not path.exists():
+            LOG.warning("no config at %s, falling back to built-in defaults", path)
+            return cls({})
+        with path.open(encoding="utf-8") as handle:
+            return cls(yaml.safe_load(handle) or {})
+
+
+# --------------------------------------------------------------------------
+# state source
+# --------------------------------------------------------------------------
+
+def reading(section: dict | None, key: str) -> float | None:
+    value = (section or {}).get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def to_local(value: str) -> datetime:
+    """ISO 8601 to naive local time. Date-only values are local midnight."""
+    parsed = datetime.fromisoformat(value)
+    return parsed.astimezone().replace(tzinfo=None) if parsed.tzinfo else parsed
+
+
+@dataclass
+class State:
+    """The last successfully fetched state document, plus when it arrived."""
+
+    data: dict = field(default_factory=dict)
+    fetched_at: float = 0.0
+    ever_fetched: bool = False
+    _parsed_from: Any = None
+    _parsed: list = field(default_factory=list)
+
+    @property
+    def hosts(self) -> list[dict]:
+        return self.data.get("hosts", [])
+
+    @property
+    def alerts(self) -> list[dict]:
+        return self.data.get("alerts", [])
+
+    @property
+    def overall(self) -> str:
+        return self.data.get("overall", "unknown")
+
+    def climate(self, module: str) -> dict:
+        return (self.data.get("climate") or {}).get(module) or {}
+
+    def co2(self) -> float | None:
+        # The Netatmo exporter reports 0 when the module has no value
+        # (2026-11-16: four exact zeros in 7 days). 0 is missing, not fresh air.
+        value = reading(self.climate("indoor"), "co2_ppm")
+        return value if value and value > 0 else None
+
+    def events(self) -> list[tuple[datetime, datetime, dict]] | None:
+        """All events, sorted by start. None: no calendar in the document.
+
+        Recurrences arrive expanded; an all-day event's end is exclusive
+        (the next day), as in iCalendar.
+        """
+        raw = self.data.get("calendar")
+        if raw is None:
+            return None
+        # Parsed once per document, not per frame: a broken entry would
+        # otherwise log ten warnings a second.
+        if raw is not self._parsed_from:
+            self._parsed_from, self._parsed = raw, []
+            for event in raw:
+                try:
+                    start = to_local(event["start"])
+                    end = to_local(event.get("end") or event["start"])
+                except (KeyError, TypeError, ValueError) as exc:
+                    LOG.warning("skipping calendar entry %r: %s", event, exc)
+                    continue
+                self._parsed.append((start, end, event))
+            self._parsed.sort(key=lambda item: item[0])
+        return self._parsed
+
+    def upcoming(self, wall: datetime,
+                 limit: int) -> list[tuple[datetime, datetime, dict]] | None:
+        """Next events that have not ended."""
+        events = self.events()
+        if events is None:
+            return None
+        return [item for item in events if item[1] > wall][:limit]
+
+    def on_day(self, day: datetime) -> list[tuple[datetime, datetime, dict]] | None:
+        """Events overlapping the day starting at local midnight `day`,
+        all-day ones first. Multi-day events appear on every day they touch."""
+        events = self.events()
+        if events is None:
+            return None
+        end = day + timedelta(days=1)
+        hits = [item for item in events if item[0] < end and item[1] > day]
+        return sorted(hits, key=lambda item: not item[2].get("all_day"))
+
+    def first_critical(self) -> dict | None:
+        return next((a for a in self.alerts if a.get("severity") == "critical"),
+                    None)
+
+
+class StateSource:
+    """Polls the state document. Never raises into the render loop."""
+
+    def __init__(self, state_url: str, interval: float):
+        self.state_url = state_url
+        self.interval = interval
+        self.state = State()
+        self._next_poll = 0.0
+
+    def _read(self, url: str, timeout: float = 3.0) -> bytes:
+        if url.startswith("file://"):
+            return Path(url[7:]).read_bytes()
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            return response.read()
+
+    def poll(self, now: float) -> None:
+        if now < self._next_poll:
+            return
+        self._next_poll = now + self.interval
+        try:
+            payload = json.loads(self._read(self.state_url))
+        except (OSError, urllib.error.URLError, ValueError) as exc:
+            # Staleness is derived from fetched_at, so a failure needs no flag.
+            LOG.warning("state fetch failed: %s", exc)
+            return
+        self.state.data = payload
+        self.state.fetched_at = now
+        self.state.ever_fetched = True
+
+
+# --------------------------------------------------------------------------
+# backlight
+# --------------------------------------------------------------------------
+
+class Backlight:
+    """Panel brightness from 0.0 to 1.0.
+
+    On Eos this writes sysfs. Without a device (window, headless) it is
+    emulated by shading the frame, so a workstation's own backlight is never
+    touched.
+    """
+
+    def __init__(self, device: Path | None):
+        self.device = device
+        self.max = 0
+        self.level: float | None = None
+        if device is not None:
+            try:
+                self.max = int((device / "max_brightness").read_text())
+            except (OSError, ValueError) as exc:
+                LOG.warning("backlight %s unusable (%s), emulating", device, exc)
+                self.device = None
+
+    @property
+    def emulated(self) -> bool:
+        return self.device is None
+
+    def set(self, level: float) -> None:
+        if level == self.level:
+            return
+        self.level = level
+        if self.device is None:
+            return
+        try:
+            (self.device / "brightness").write_text(str(round(level * self.max)))
+        except OSError as exc:
+            # Most likely permissions: brightness is root-owned by default.
+            LOG.warning("cannot set backlight to %.2f: %s", level, exc)
+
+
+def find_backlight(setting: str | None) -> Path | None:
+    if not setting:
+        return None
+    if setting == "auto":
+        devices = sorted(Path("/sys/class/backlight").glob("*"))
+        if not devices:
+            LOG.warning("no device under /sys/class/backlight, emulating")
+            return None
+        return devices[0]
+    return Path(setting)
+
+
+# --------------------------------------------------------------------------
+# drawing
+# --------------------------------------------------------------------------
+
+class Theme:
+    DEFAULTS: ClassVar[dict[str, str]] = {
+        "bg": "#14161A", "surface": "#1C1F24", "hairline": "#2A2E35",
+        "text": "#E6E8EA", "muted": "#868D96",
+        "accent": "#3FA7A0",
+        "ok": "#4E9A6A", "warning": "#E0A32E", "critical": "#E04F4F",
+        "cal_private": "#3FA7A0", "cal_work": "#8C9BD0",
+        "flip_top": "#262A31", "flip_bottom": "#1F2228",
+    }
+
+    def __init__(self, config: Config):
+        palette = {**self.DEFAULTS, **(config.get("theme") or {})}
+        for name, value in palette.items():
+            setattr(self, name, hex_to_rgb(value))
+        sans = config.get("typography.sans", "IBM Plex Sans")
+        mono = config.get("typography.mono", "IBM Plex Mono")
+        self.fonts = {
+            "flip": self._font(sans, 180, bold=True),
+            "clock_peek": self._font(mono, 150),
+            "date": self._font(sans, 36),
+            "value": self._font(mono, 56),
+            "unit": self._font(sans, 28),
+            "label": self._font(sans, 24),
+            "title": self._font(sans, 30, bold=True),
+            "host": self._font(sans, 30),
+            "event": self._font(sans, 28),
+            "small": self._font(sans, 20),
+            "small_mono": self._font(mono, 18),
+            "banner": self._font(sans, 26, bold=True),
+        }
+
+    @staticmethod
+    def _font(family: str, size: int, bold: bool = False) -> pygame.font.Font:
+        """Resolve family and weight through fontconfig.
+
+        Not pygame.font.match_font: with the full Plex family installed it
+        returned ExtraLight for "regular" (AstraeusNX, 2026-11-16), far too
+        thin for a dimmed panel.
+        """
+        style = "Bold" if bold else "Regular"
+        try:
+            found = subprocess.run(
+                ["fc-match", "--format=%{family[0]}|%{file}",
+                 f"{family}:style={style}"],
+                capture_output=True, text=True, timeout=5, check=True,
+            ).stdout
+        except (OSError, subprocess.SubprocessError) as exc:
+            LOG.warning("fc-match failed (%s), using default face", exc)
+            return pygame.font.Font(None, size)
+        matched, _, path = found.partition("|")
+        if matched != family:
+            # fc-match always answers; a different family means a substitute.
+            LOG.warning("font %r not installed, fontconfig substitutes %r",
+                        family, matched)
+        return pygame.font.Font(path, size)
+
+    def status(self, state: str) -> tuple[int, int, int]:
+        return {"up": self.ok, "ok": self.ok, "warning": self.warning,
+                "down": self.critical, "critical": self.critical,
+                }.get(state, self.muted)
+
+
+def fmt(value: float | None, digits: int = 1) -> str:
+    return "–" if value is None else f"{value:.{digits}f}"
+
+
+def age_text(seconds: float) -> str:
+    minutes = int(seconds // 60)
+    return f"{minutes} min" if minutes < 120 else f"{minutes // 60} h"
+
+
+def when_text(start: datetime, end: datetime, all_day: bool,
+              wall: datetime) -> str:
+    if start <= wall < end:
+        return "Now" if all_day else f"Now – {end:%H:%M}"
+    days = (start.date() - wall.date()).days
+    day = ("Today" if days == 0 else "Tomorrow" if days == 1
+           else f"{start:%a} {start.day}")
+    return day if all_day else f"{day} {start:%H:%M}"
+
+
+@dataclass
+class Frame:
+    """Everything a screen needs besides the state document."""
+
+    wall: datetime
+    now: float                # monotonic, drives animations
+    state_age: float          # seconds since the last successful poll
+    stale_after: float
+    climate_stale_after: float
+    co2_warning: float
+    co2_critical: float
+
+
+class FlipClock:
+    """HH MM as four split-flap cards.
+
+    A changed digit flips like the real mechanism: the old top half folds
+    down onto the hinge and uncovers the new top, then the new bottom half
+    falls from the hinge over the old bottom. Each card is drawn once per
+    digit and only scaled while it moves.
+    """
+
+    CARD_W, CARD_H, GAP, PAIR_GAP = 140, 220, 12, 40
+    WIDTH = 4 * CARD_W + 2 * GAP + PAIR_GAP
+
+    def __init__(self, theme: Theme, duration: float):
+        self.t = theme
+        self.duration = duration
+        self.cards = {str(n): self._card(str(n)) for n in range(10)}
+        self.shown: str | None = None   # digits at rest, or flipping towards
+        self.prev = ""                   # digits before the running flip
+        self.started = 0.0
+
+    def _card(self, digit: str) -> pygame.Surface:
+        w, h, half = self.CARD_W, self.CARD_H, self.CARD_H // 2
+        card = pygame.Surface((w, h), pygame.SRCALPHA)
+        pygame.draw.rect(card, self.t.flip_bottom, (0, 0, w, h), border_radius=10)
+        pygame.draw.rect(card, self.t.flip_top, (0, 0, w, half),
+                         border_top_left_radius=10, border_top_right_radius=10)
+        glyph = self.t.fonts["flip"].render(digit, True, self.t.text)
+        ink = glyph.get_bounding_rect()     # centre the digit, not its line box
+        card.blit(glyph, (w // 2 - ink.centerx, half - ink.centery))
+        pygame.draw.line(card, self.t.bg, (0, half), (w, half), 3)
+        for x in (0, w):                    # notches where the axle sits
+            pygame.draw.circle(card, self.t.bg, (x, half), 5)
+        return card
+
+    def animating(self, now: float) -> bool:
+        return bool(self.prev) and now - self.started < self.duration
+
+    def draw(self, surface: pygame.Surface, x: int, y: int, digits: str,
+             now: float) -> pygame.Rect:
+        if self.shown is None:
+            self.shown = digits             # first frame: no flip from nothing
+        if digits != self.shown:
+            self.prev, self.shown, self.started = self.shown, digits, now
+        t = (now - self.started) / self.duration if self.duration > 0 else 1.0
+        if t >= 1.0:
+            self.prev = ""
+        for i, digit in enumerate(digits):
+            cx = x + i * (self.CARD_W + self.GAP) + (
+                self.PAIR_GAP - self.GAP if i >= 2 else 0)
+            old = self.prev[i] if self.prev else digit
+            if old == digit:
+                surface.blit(self.cards[digit], (cx, y))
+            else:
+                # Ease in: a falling flap accelerates.
+                self._flip(surface, cx, y, self.cards[old], self.cards[digit], t * t)
+        return pygame.Rect(x, y, self.WIDTH, self.CARD_H)
+
+    def _flip(self, surface: pygame.Surface, x: int, y: int,
+              old: pygame.Surface, new: pygame.Surface, e: float) -> None:
+        w, half = self.CARD_W, self.CARD_H // 2
+        surface.blit(new.subsurface((0, 0, w, half)), (x, y))
+        surface.blit(old.subsurface((0, half, w, self.CARD_H - half)), (x, y + half))
+        if e < 0.5:
+            k = 1.0 - e / 0.5               # old top, folding down to the hinge
+            flap = old.subsurface((0, 0, w, half))
+            height = max(1, int(half * k))
+            image = pygame.transform.smoothscale(flap, (w, height))
+            top = y + half - height
+        else:
+            k = (e - 0.5) / 0.5             # new bottom, falling from the hinge
+            flap = new.subsurface((0, half, w, self.CARD_H - half))
+            height = max(1, int((self.CARD_H - half) * k))
+            image = pygame.transform.smoothscale(flap, (w, height))
+            top = y + half
+        # Darker while edge-on, as the flap turns away from the light.
+        shade = int(255 * (0.55 + 0.45 * k))
+        image.fill((shade, shade, shade), special_flags=pygame.BLEND_RGB_MULT)
+        surface.blit(image, (x, top))
+
+
+class Painter:
+    def __init__(self, surface: pygame.Surface, theme: Theme,
+                 flip_duration: float = 0.6):
+        self.s = surface
+        self.t = theme
+        self.flip = FlipClock(theme, flip_duration)
+        self.width, self.height = surface.get_size()
+        # Cards end here; the footer below starts with a hairline.
+        self.content_bottom = self.height - 108
+
+    def text(self, font: str, value: str, colour, pos, anchor: str = "topleft",
+             max_width: int | None = None) -> pygame.Rect:
+        face = self.t.fonts[font]
+        if max_width is not None and face.size(value)[0] > max_width:
+            while value and face.size(value + "…")[0] > max_width:
+                value = value[:-1]
+            value += "…"
+        image = face.render(value, True, colour)
+        rect = image.get_rect(**{anchor: pos})
+        self.s.blit(image, rect)
+        return rect
+
+    def dot(self, colour, center, radius: int = 9) -> None:
+        pygame.draw.circle(self.s, colour, center, radius)
+
+    def co2_colour(self, ppm: float | None, f: Frame):
+        if ppm is None:
+            return self.t.muted
+        if ppm >= f.co2_critical:
+            return self.t.critical
+        if ppm >= f.co2_warning:
+            return self.t.warning
+        return self.t.ok
+
+    def card(self, rect: pygame.Rect, title: str, title_colour=None) -> pygame.Rect:
+        """Surface with a hairline edge and a title. Returns the content box."""
+        pygame.draw.rect(self.s, self.t.surface, rect, border_radius=12)
+        pygame.draw.rect(self.s, self.t.hairline, rect, width=1, border_radius=12)
+        self.text("label", title, title_colour or self.t.accent,
+                  (rect.x + 24, rect.y + 16))
+        return pygame.Rect(rect.x + 24, rect.y + 52, rect.w - 48, rect.h - 68)
+
+    # -- pages --------------------------------------------------------------
+
+    def home(self, state: State, f: Frame, top: int) -> None:
+        clock = self.flip.draw(self.s, 64, top, f"{f.wall:%H%M}", f.now)
+        date = self.text("date", f"{f.wall:%A}, {f.wall.day} {f.wall:%B}",
+                         self.t.muted, (66, clock.bottom + 12))
+        self.calendar(state, f, pygame.Rect(
+            64, date.bottom + 24, 640, self.content_bottom - date.bottom - 24))
+        self.climate(state, f, pygame.Rect(
+            736, top, self.width - 64 - 736, self.content_bottom - top))
+
+    def calendar(self, state: State, f: Frame, area: pygame.Rect) -> None:
+        box = self.card(area, "Next")
+        events = state.upcoming(f.wall, max(1, box.h // 52))
+        if events is None:
+            self.text("event", "No calendar data", self.t.muted, box.topleft)
+            return
+        if not events:
+            self.text("event", "Nothing planned", self.t.muted, box.topleft)
+            return
+        for i, (start, end, event) in enumerate(events):
+            y = box.y + i * 52
+            colour = (self.t.cal_work if event.get("calendar") == "work"
+                      else self.t.cal_private)
+            pygame.draw.rect(self.s, colour, (box.x, y + 2, 6, 32), border_radius=3)
+            self.text("label", when_text(start, end, bool(event.get("all_day")), f.wall),
+                      self.t.muted, (box.x + 22, y + 6))
+            self.text("event", event.get("title", "?"), self.t.text,
+                      (box.x + 232, y), max_width=box.right - box.x - 232)
+
+    def climate(self, state: State, f: Frame, area: pygame.Rect) -> None:
+        indoor, outdoor = state.climate("indoor"), state.climate("outdoor")
+        gap = 16
+        height = (area.h - 2 * gap) // 3
+        rows = [pygame.Rect(area.x, area.y + i * (height + gap), area.w, height)
+                for i in range(3)]
+
+        title, stale = "Indoor", False
+        updated = reading(indoor, "updated")
+        if updated is not None:
+            age = f.wall.timestamp() - updated
+            if age > f.climate_stale_after:
+                title, stale = f"Indoor · {age_text(age)} old", True
+        elif indoor:
+            title, stale = "Indoor · age unknown", True
+        box = self.card(rows[0], title, self.t.warning if stale else None)
+        self.measure(box.x, box.centery - 28, fmt(reading(indoor, "temperature_c")), "°C",
+                     f"{fmt(reading(indoor, 'humidity_pct'), 0)} %")
+
+        ppm = state.co2()
+        colour = self.co2_colour(ppm, f)
+        box = self.card(rows[1], "CO₂")
+        hint = "ventilate" if ppm is not None and ppm >= f.co2_critical else None
+        value = self.measure(box.x + 34, box.centery - 28, fmt(ppm, 0), "ppm", hint,
+                             hint_colour=colour)
+        self.dot(colour, (box.x + 10, value.centery + 4), 10)
+
+        box = self.card(rows[2], "Outdoor")
+        self.measure(box.x, box.centery - 28, fmt(reading(outdoor, "temperature_c")), "°C",
+                     f"{fmt(reading(outdoor, 'humidity_pct'), 0)} %")
+
+    def measure(self, x: int, y: int, value: str, unit: str,
+                extra: str | None = None, hint_colour=None) -> pygame.Rect:
+        rect = self.text("value", value, self.t.text, (x, y - 8))
+        unit_rect = self.text("unit", unit, self.t.muted,
+                              (rect.right + 8, rect.bottom - 10), "bottomleft")
+        if extra:
+            self.text("unit", extra, hint_colour or self.t.muted,
+                      (unit_rect.right + 28, unit_rect.bottom), "bottomleft")
+        return rect
+
+    def week(self, state: State, f: Frame, top: int) -> None:
+        """The next seven days from today, one column each."""
+        today = datetime.combine(f.wall.date(), dtime())
+        if state.events() is None:
+            self.text("event", "No calendar data", self.t.muted,
+                      (self.width // 2, (top + self.content_bottom) // 2), "center")
+            return
+        gap = 8
+        width = (self.width - 128 - 6 * gap) // 7
+        for i in range(7):
+            day = today + timedelta(days=i)
+            rect = pygame.Rect(64 + i * (width + gap), top, width,
+                               self.content_bottom - top)
+            is_today = i == 0
+            pygame.draw.rect(self.s, self.t.surface, rect, border_radius=10)
+            pygame.draw.rect(self.s, self.t.accent if is_today else self.t.hairline,
+                             rect, width=2 if is_today else 1, border_radius=10)
+            self.text("label", "Today" if is_today else f"{day:%a} {day.day}",
+                      self.t.accent if is_today else self.t.muted,
+                      (rect.x + 14, rect.y + 12))
+            self.day_column(state.on_day(day) or [], f,
+                            pygame.Rect(rect.x + 12, rect.y + 52,
+                                        rect.w - 20, rect.h - 64))
+
+    def wrap(self, font: str, value: str, width: int, max_lines: int = 2) -> list[str]:
+        """Word-wrap; the rest goes into the last line, which text() truncates."""
+        face = self.t.fonts[font]
+        lines: list[str] = []
+        words = value.split() or [""]
+        while words and len(lines) < max_lines - 1:
+            line = words.pop(0)
+            while words and face.size(f"{line} {words[0]}")[0] <= width:
+                line += f" {words.pop(0)}"
+            lines.append(line)
+        if words:
+            lines.append(" ".join(words))
+        return lines
+
+    def day_column(self, events: list, f: Frame, box: pygame.Rect) -> None:
+        line = 22
+        y = box.y
+        for n, (start, end, event) in enumerate(events):
+            all_day = bool(event.get("all_day"))
+            title = self.wrap("small", event.get("title", "?"), box.w - 12)
+            height = (0 if all_day else line) + len(title) * line + 10
+            if y + height > box.bottom:
+                self.text("small", f"+{len(events) - n} more", self.t.muted,
+                          (box.x, box.bottom - 24))
+                return
+            # Today's events that are over stay visible, but step back.
+            done = end <= f.wall
+            colour = (self.t.cal_work if event.get("calendar") == "work"
+                      else self.t.cal_private)
+            pygame.draw.rect(self.s, colour, (box.x, y + 3, 4, height - 12),
+                             border_radius=2)
+            text_y = y + 2
+            if not all_day:
+                self.text("small_mono", f"{start:%H:%M}", self.t.muted,
+                          (box.x + 12, text_y))
+                text_y += line
+            for row in title:
+                self.text("small", row, self.t.muted if done else self.t.text,
+                          (box.x + 12, text_y), max_width=box.w - 12)
+                text_y += line
+            y += height
+
+    def homelab(self, state: State, f: Frame, top: int) -> None:
+        half = (self.width - 128 - 32) // 2
+        box = self.card(pygame.Rect(64, top, half, self.content_bottom - top), "Hosts")
+        rows = max(1, box.h // 56)
+        for i, host in enumerate(state.hosts):
+            column, row = divmod(i, rows)
+            x, y = box.x + column * (box.w // 2), box.y + row * 56
+            self.dot(self.t.status(host.get("state", "")), (x + 10, y + 20))
+            self.text("host", host.get("name", "?"), self.t.text, (x + 34, y),
+                      max_width=box.w // 2 - 44)
+
+        box = self.card(pygame.Rect(96 + half, top, half, self.content_bottom - top),
+                        "Alerts")
+        if not state.alerts:
+            self.text("host", "No active alerts", self.t.muted, box.topleft)
+        for i, alert in enumerate(state.alerts[:max(1, box.h // 80)]):
+            y = box.y + i * 80
+            self.dot(self.t.status(alert.get("severity", "")), (box.x + 10, y + 20))
+            self.text("host", alert.get("name", "?"), self.t.text, (box.x + 34, y),
+                      max_width=box.w - 34)
+            self.text("label", alert.get("summary") or alert.get("instance", ""),
+                      self.t.muted, (box.x + 34, y + 40), max_width=box.w - 34)
+
+    # -- overlays -----------------------------------------------------------
+
+    def footer(self, state: State, f: Frame) -> None:
+        y = self.height - 72
+        pygame.draw.line(self.s, self.t.hairline, (64, y - 20),
+                         (self.width - 64, y - 20))
+        if not state.ever_fetched:
+            self.dot(self.t.muted, (74, y + 16))
+            self.text("label", "Waiting for data", self.t.muted, (96, y))
+            return
+        alerts = state.alerts
+        if alerts:
+            critical = sum(a.get("severity") == "critical" for a in alerts)
+            summary = f"{len(alerts)} alert{'s' if len(alerts) > 1 else ''}"
+            if critical:
+                summary += f" · {critical} critical"
+        else:
+            summary = "All systems ok"
+        self.dot(self.t.status(state.overall), (74, y + 16))
+        self.text("label", summary, self.t.muted, (96, y))
+        if f.state_age > f.stale_after:
+            self.text("label", f"No data for {age_text(f.state_age)}",
+                      self.t.warning, (self.width - 64, y), "topright")
+
+    def banner(self, alert: dict) -> None:
+        pygame.draw.rect(self.s, self.t.critical, (0, 0, self.width, 64))
+        line = alert.get("name", "critical alert")
+        if alert.get("summary"):
+            line += f" — {alert['summary']}"
+        self.text("banner", line, self.t.bg, (64, 32), "midleft",
+                  max_width=self.width - 128)
+
+    def pager(self, index: int) -> None:
+        y, gap = self.height - 20, 22
+        x0 = self.width // 2 - gap * (len(PAGES) - 1) // 2
+        for i in range(len(PAGES)):
+            colour = self.t.accent if i == index else self.t.hairline
+            self.dot(colour, (x0 + i * gap, y), 5)
+
+    def peek(self, state: State, f: Frame) -> None:
+        center = (self.width // 2, self.height // 2 - 40)
+        rect = self.text("clock_peek", f"{f.wall:%H:%M}", self.t.text, center,
+                         "center")
+        indoor = state.climate("indoor")
+        line = (f"{fmt(reading(indoor, 'temperature_c'))} °C"
+                f"  ·  CO₂ {fmt(state.co2(), 0)} ppm")
+        self.text("date", line, self.t.muted,
+                  (self.width // 2, rect.bottom + 20), "midtop")
+
+    def shade(self, level: float) -> None:
+        """Emulate a dimmed backlight. A dimmed panel still reads clearly,
+        so the shading has a floor instead of fading linearly to black."""
+        if level >= 1.0:
+            return
+        visible = 0.0 if level <= 0 else 0.3 + 0.7 * level
+        cover = pygame.Surface(self.s.get_size())
+        cover.fill((0, 0, 0))
+        cover.set_alpha(int(255 * (1 - visible)))
+        self.s.blit(cover, (0, 0))
+
+
+# --------------------------------------------------------------------------
+# application
+# --------------------------------------------------------------------------
+
+class App:
+    def __init__(self, config: Config, backend: str):
+        self.running = True
+        if backend == "kmsdrm":
+            os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")
+        elif backend == "headless":
+            os.environ["SDL_VIDEODRIVER"] = "dummy"
+
+        pygame.init()
+        size = (int(config.get("display.width", 1280)),
+                int(config.get("display.height", 720)))
+        flags = pygame.FULLSCREEN if backend == "kmsdrm" else 0
+        self.surface = pygame.display.set_mode(size, flags)
+        pygame.display.set_caption("desk-display")
+        pygame.mouse.set_visible(backend == "window")
+        self.painter = Painter(self.surface, Theme(config),
+                               parse_duration(config.get("animation.flip"), 0.6))
+        self.clock = pygame.time.Clock()
+        self.fps = int(config.get("display.fps", 10))
+
+        self.source = StateSource(
+            os.environ.get("DESK_DISPLAY_STATE", config.get("source.state_url", "")),
+            parse_duration(config.get("source.poll_interval"), 15.0),
+        )
+        self.stale_after = parse_duration(config.get("source.stale_after"), 120.0)
+        self.climate_stale_after = parse_duration(config.get("climate.stale_after"), 2700.0)
+        self.co2_warning = float(config.get("climate.co2_warning", 1000))
+        self.co2_critical = float(config.get("climate.co2_critical", 1400))
+        self.active_timeout = parse_duration(config.get("timeouts.active"), 60.0)
+        self.peek_timeout = parse_duration(config.get("timeouts.peek"), 15.0)
+        self.night_start = parse_clock(config.get("night.start", "23:00"))
+        self.night_end = parse_clock(config.get("night.end", "07:00"))
+        self.levels = {
+            STANDBY: float(config.get("brightness.standby", 0.15)),
+            ACTIVE: float(config.get("brightness.active", 1.0)),
+            NIGHT: 0.0,
+            NIGHT_PEEK: float(config.get("brightness.night_peek", 0.05)),
+        }
+        self.backlight = Backlight(
+            find_backlight(config.get("backlight.device", "auto"))
+            if backend == "kmsdrm" else None)
+
+        self.touch_debounce = parse_duration(config.get("input.debounce"), 0.35)
+        self.swipe_px = int(config.get("input.swipe_px", 80))
+        self.touch_start: tuple[tuple[int, int], float] | None = None
+        self.last_touch = 0.0
+
+        now = time.monotonic()
+        self.mode = STANDBY
+        self.entered_at = now
+        self.last_input = now
+        self.page = 0
+        self.forced: str | None = None
+
+        signal.signal(signal.SIGTERM, lambda *_: self.stop())
+        signal.signal(signal.SIGINT, lambda *_: self.stop())
+
+    def stop(self) -> None:
+        self.running = False
+
+    # -- state machine ------------------------------------------------------
+
+    def is_night(self, wall: datetime) -> bool:
+        t, start, end = wall.time(), self.night_start, self.night_end
+        if start <= end:
+            return start <= t < end
+        return t >= start or t < end      # window across midnight
+
+    def transition(self, target: str, now: float) -> None:
+        if target != self.mode:
+            LOG.info("%s -> %s", self.mode, target)
+            self.mode = target
+            self.entered_at = now
+
+    def resolve(self, now: float, wall: datetime) -> str:
+        if self.forced:
+            return self.forced
+        if self.is_night(wall):
+            if self.mode == NIGHT_PEEK and now - self.entered_at < self.peek_timeout:
+                return NIGHT_PEEK
+            return NIGHT
+        if self.mode in (NIGHT, NIGHT_PEEK):
+            return STANDBY                # morning
+        if self.mode == ACTIVE and now - self.last_input >= self.active_timeout:
+            return STANDBY
+        return self.mode
+
+    # -- input --------------------------------------------------------------
+
+    def tap(self, now: float) -> None:
+        if self.mode == NIGHT:
+            self.transition(NIGHT_PEEK, now)
+        elif self.mode == STANDBY:
+            self.page = 0
+            self.transition(ACTIVE, now)
+        elif self.mode == NIGHT_PEEK:
+            self.entered_at = now         # stays lit while being looked at
+        # ACTIVE: a tap only resets the timeout until tiles get detail views.
+
+    def swipe(self, direction: int, now: float) -> None:
+        if self.mode == ACTIVE:
+            self.page = (self.page + direction) % len(PAGES)
+        else:
+            self.tap(now)                 # a swipe wakes like a tap
+
+    def handle_events(self, now: float) -> None:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                self.stop()
+            elif event.type in (pygame.MOUSEBUTTONDOWN, pygame.FINGERDOWN):
+                if now - self.last_touch < self.touch_debounce:
+                    continue
+                self.last_touch = now
+                self.touch_start = (self._event_pos(event), now)
+            elif event.type in (pygame.MOUSEBUTTONUP, pygame.FINGERUP):
+                if self.touch_start is None:
+                    continue
+                (start_x, _), _ = self.touch_start
+                self.touch_start = None
+                self.last_input = now
+                self.forced = None
+                dx = self._event_pos(event)[0] - start_x
+                if abs(dx) >= self.swipe_px:
+                    # Swipe left means "forward": the next page comes in from
+                    # the right, following the finger.
+                    self.swipe(-1 if dx > 0 else 1, now)
+                else:
+                    self.tap(now)
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_q:
+                    self.stop()
+                elif event.key == pygame.K_0:
+                    self.forced = None
+                mapping = {pygame.K_1: STANDBY, pygame.K_2: ACTIVE,
+                           pygame.K_3: NIGHT, pygame.K_4: NIGHT_PEEK}
+                if event.key in mapping:
+                    self.forced = mapping[event.key]
+                    self.transition(self.forced, now)
+
+    def _event_pos(self, event) -> tuple[int, int]:
+        """FINGER events carry normalised coordinates, mouse events pixels."""
+        if hasattr(event, "pos"):
+            return event.pos
+        return (int(getattr(event, "x", 0.5) * self.surface.get_width()),
+                int(getattr(event, "y", 0.5) * self.surface.get_height()))
+
+    # -- rendering ----------------------------------------------------------
+
+    def render(self, now: float, wall: datetime) -> None:
+        state = self.source.state
+        frame = Frame(
+            wall=wall,
+            now=now,
+            state_age=now - state.fetched_at if state.ever_fetched else 0.0,
+            stale_after=self.stale_after,
+            climate_stale_after=self.climate_stale_after,
+            co2_warning=self.co2_warning,
+            co2_critical=self.co2_critical,
+        )
+        p = self.painter
+        self.surface.fill(p.t.bg if self.mode != NIGHT else (0, 0, 0))
+        if self.mode == NIGHT_PEEK:
+            p.peek(state, frame)
+        elif self.mode != NIGHT:
+            critical = state.first_critical()
+            top = 104 if critical else 64
+            page = PAGES[self.page] if self.mode == ACTIVE else "home"
+            getattr(p, page)(state, frame, top)
+            p.footer(state, frame)
+            if critical:
+                p.banner(critical)
+            if self.mode == ACTIVE:
+                p.pager(self.page)
+        level = self.levels[self.mode]
+        if self.backlight.emulated:
+            p.shade(level)
+        self.backlight.set(level)
+
+    def run(self) -> None:
+        # Development only: start the wall clock at a fixed moment so the
+        # mock's calendar dates stay current. The clock keeps ticking.
+        start = os.environ.get("DESK_DISPLAY_NOW")
+        offset = datetime.fromisoformat(start) - datetime.now() if start else timedelta(0)
+        try:
+            while self.running:
+                now = time.monotonic()
+                wall = datetime.now() + offset
+                self.handle_events(now)
+                self.source.poll(now)
+                self.transition(self.resolve(now, wall), now)
+                self.render(now, wall)
+                pygame.display.flip()
+                # The flip needs a higher rate for its fraction of a second.
+                self.clock.tick(30 if self.painter.flip.animating(now) else self.fps)
+        finally:
+            pygame.quit()
+
+
+# --------------------------------------------------------------------------
+# snapshots
+# --------------------------------------------------------------------------
+
+def snapshot(app: App, out_dir: Path) -> int:
+    """Render every screen once to an image, for review without a panel."""
+    now = time.monotonic()
+    app.source.poll(now)
+    if not app.source.state.ever_fetched:
+        LOG.error("no state document from %r", app.source.state_url)
+        return 1
+    out_dir.mkdir(parents=True, exist_ok=True)
+    # pygame without SDL_image (the Arch package on AstraeusNX) writes BMP only.
+    suffix = ".png" if pygame.image.get_extended() else ".bmp"
+    base = app.source.state.data
+    day = datetime(2026, 11, 16, 21, 47)
+    night = datetime(2026, 11, 17, 3, 12)
+
+    def fresh(data: dict, wall: datetime) -> dict:
+        data = copy.deepcopy(data)
+        for module in (data.get("climate") or {}).values():
+            module["updated"] = wall.timestamp() - 240
+        return data
+
+    def critical(data: dict) -> dict:
+        data["overall"] = "critical"
+        data["alerts"].insert(0, {
+            "name": "BackupStale", "instance": "mnemosyne", "severity": "critical",
+            "summary": "Local backup has not succeeded in over 30 hours"})
+        return data
+
+    def stale_climate(data: dict) -> dict:
+        data["climate"]["indoor"]["updated"] = day.timestamp() - 3600
+        data["climate"]["indoor"]["co2_ppm"] = 0
+        return data
+
+    flip = app.painter.flip
+    turn = datetime(2026, 11, 16, 22, 0)
+
+    # name, mode, page, wall clock, state document, seconds since last poll,
+    # flip in progress (previous digits, share of the flip duration) or None
+    scenarios = [
+        ("standby", STANDBY, 0, day, fresh(base, day), 0, None),
+        ("active-home", ACTIVE, 0, day, fresh(base, day), 0, None),
+        ("active-week", ACTIVE, 1, day, fresh(base, day), 0, None),
+        ("active-homelab", ACTIVE, 2, day, fresh(base, day), 0, None),
+        ("night-peek", NIGHT_PEEK, 0, night, fresh(base, night), 0, None),
+        ("active-critical", ACTIVE, 0, day, critical(fresh(base, day)), 0, None),
+        ("standby-stale", STANDBY, 0, day, stale_climate(fresh(base, day)), 300, None),
+        ("flip-early", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.5)),
+        ("flip-late", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.85)),
+    ]
+    for name, mode, page, wall, data, age, flipping in scenarios:
+        app.mode, app.page = mode, page
+        app.source.state.data = data
+        app.source.state.fetched_at = now - age
+        flip.shown, flip.prev = None, ""
+        if flipping:
+            previous, share = flipping
+            flip.shown, flip.prev = f"{wall:%H%M}", previous
+            flip.started = now - share * flip.duration
+        app.render(now, wall)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    pygame.quit()
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--snapshot", metavar="DIR", type=Path,
+                        help="render every screen to DIR as an image and exit")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=os.environ.get("DESK_DISPLAY_LOG", "INFO"),
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    config = Config.load(CONFIG_PATH)
+    if args.snapshot:
+        backend = "headless"
+    else:
+        backend = os.environ.get("DESK_DISPLAY_BACKEND",
+                                 config.get("display.backend", "kmsdrm"))
+    app = App(config, backend)
+    if args.snapshot:
+        return snapshot(app, args.snapshot)
+    app.run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
