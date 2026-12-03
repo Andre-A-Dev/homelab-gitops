@@ -66,6 +66,14 @@ services:
       # (2026-10-15 to 10-19, unnoticed). Fixed IPv4 avoids DNS altogether.
       - GATEWAY_URL=http://192.168.1.x:49000
       - GATEWAY_LUAURL=http://192.168.1.x
+    volumes:
+      # Upstream metrics-lua.json minus the two page=usbOv metrics. Since
+      # FRITZ!OS 8.51 that page has no data.usbOverview; the exporter drops
+      # failed results from its cache, so every scrape fetched the page twice
+      # at ~5 s each and ran into the 10 s scrape and healthcheck timeouts.
+      # Single-file mount: after editing this file alone, recreate the
+      # container (the webhook only runs `up -d`).
+      - ./fritz-exporter-lua/metrics-lua.json:/app/metrics-lua.json:ro
     networks:
       - monitoring
     healthcheck:
