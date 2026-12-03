@@ -69,7 +69,7 @@ Every host and workstation is a Tailnet member, but only Mnemosyne advertises ro
 
 Nginx requires manual TLS certificate management or a separate Certbot integration. Traefik's dynamic configuration via Docker labels is powerful but adds cognitive overhead and makes configs harder to read at a glance.
 
-Caddy handles TLS automatically — both Let's Encrypt for public domains (`cloud.yourdomain.dedyn.io`, `blog.yourdomain.dedyn.io`) and an internal CA for `.home` domains. The Caddyfile syntax is minimal and readable. Adding a new service is a three-line block. Reloading config requires no container restart.
+Caddy handles TLS automatically — both Let's Encrypt for public domains (`cloud.yourdomain.dedyn.io`, `blog.yourdomain.dedyn.io`) and an internal CA for `.home` domains. The Caddyfile syntax is minimal and readable. Adding a new service is a three-line block. A config change needs a container recreate, not `caddy reload`: git replaces the bind-mounted Caddyfile with a new inode, which the running container does not see. The Mnemosyne deploy handler recreates Caddy on every Caddyfile change.
 
 The internal CA means all local services run on HTTPS without self-signed certificate warnings, after a one-time import of the Caddy root certificate on each client.
 
