@@ -140,18 +140,7 @@ The runner runs in host mode (labels `mnemosyne:host`, `docker:host`, `arm64:hos
 
 ### Re-register the runner
 
-```bash
-cd ~/stacks/gitea-runner
-docker compose down
-sudo rm -f /mnt/codex/gitea/runner/.runner
-# Generate a new token: Homelab_Infra → Settings → Actions → Runners → Create Runner
-nano ~/stacks/gitea-runner/.env
-docker compose up -d
-docker logs gitea-act-runner -f
-# Expected: "Runner registered successfully."
-# Registration writes .runner (the runner's credential) as 644
-sudo chmod 600 /mnt/codex/gitea/runner/.runner
-```
+Commands: Runbook, "Re-register runner (after token rotation)". Why they look the way they do:
 
 The registration token is single-use. After the first start the runner stores its auth state in `.runner`. If that file is deleted, a new token must be generated.
 

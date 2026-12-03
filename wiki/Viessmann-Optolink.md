@@ -202,17 +202,7 @@ The heating circuit pump has no alert rules: `getPumpeStatusM1` is exported as `
 
 `viessmann-api.py` is a Flask application that exposes read/write endpoints for heating parameters. It runs as a systemd service and is proxied through Caddy.
 
-**The API is disabled.** Writing values to the boiler produced errors; don't enable it again before the cause is understood (RUNBOOK "Enable / disable Viessmann Control API"). The `viessmann.home` Caddy sites on Mnemosyne and Zephyros are commented out as well, so the examples below only work once both are back.
-
-```bash
-# Enable
-sudo systemctl enable viessmann-api
-sudo systemctl start viessmann-api
-
-# Disable (removes write access)
-sudo systemctl stop viessmann-api
-sudo systemctl disable viessmann-api
-```
+**The API is disabled.** Writing values to the boiler produced errors; don't enable it again before the cause is understood (RUNBOOK "Enable / disable Viessmann Control API"). The `viessmann.home` Caddy sites on Mnemosyne and Zephyros are commented out as well, so the examples below only work once both are back. Enable and disable commands: Runbook, "Enable / disable Viessmann Control API".
 
 Monitoring via the textfile collector runs independently -- observability is never tied to write-access infrastructure.
 
@@ -229,6 +219,8 @@ Monitoring via the textfile collector runs independently -- observability is nev
 | `/set/ww_soll` | POST | Hot water setpoint (40–60°C) |
 | `/set/raum_nor_m1` | POST | Normal room setpoint M1 (15–22°C) |
 | `/set/raum_red_m1` | POST | Reduced room setpoint M1 (10–20°C) |
+
+Every endpoint except `/health` needs `Authorization: Bearer <token>` (Caddy injects it, see [Token authentication](#token-authentication)). Write endpoints take `{"value": <number>}`; `/set/betriebsart` takes `{"mode": "<mode>"}` with one of `ww`, `red`, `norm`, `hww`, `abschalt`.
 
 ```bash
 # Test endpoints

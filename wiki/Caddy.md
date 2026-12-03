@@ -192,47 +192,15 @@ Caddy acts as its own certificate authority for `.home` domains. On the first st
 
 All `.home` certificates are signed by this CA. Browsers and OS certificate stores trust them after a one-time import of the root certificate.
 
-### Extract the root certificate
+The import commands for every platform are in the Runbook, "Import Caddy Root Certificate on a New Device". What matters behind them:
 
-```bash
-docker cp caddy:/data/caddy/pki/authorities/local/root.crt ~/caddy-root.crt
-```
-
-### Import per platform
-
-**Windows:**
-Double-click `caddy-root.crt` → Install Certificate → Local Machine → Trusted Root Certification Authorities
-
-**Android:**
-Copy via Syncthing or ADB → Settings → Security → Install certificate → CA certificate
-
-> Use Brave or Chrome for `.home` access -- Firefox on Android uses its own certificate store and ignores the system CA.
-
-**CachyOS / Arch:**
-```bash
-sudo install -m 644 ~/caddy-root.crt /etc/ca-certificates/trust-source/anchors/caddy-mnemosyne.crt
-sudo update-ca-trust
-```
+### Trust stores
 
 `update-ca-trust` rebuilds `/etc/ssl/certs/ca-certificates.crt`, which curl, Git, Python and Qt read. `libnssckbi.so` is a symlink to `p11-kit-trust.so` on CachyOS, so Firefox and Chromium see the system anchors too (restart the browser after the import). One file name per CA: the Mnemosyne and Zephyros roots have the same subject (`Caddy Local Authority - <year> ECC Root`) and differ only in their key. `sudo trust anchor --store` works as well, but names its file after that subject.
 
 Mobile workstations that also connect from the remote network need the Zephyros root next to it (see [Zephyros Caddy](#zephyros-caddy)): there `.home` resolves to Zephyros, whose certificates chain to its own CA. With only the Mnemosyne root installed, curl fails with `curl: (60) unable to get local issuer certificate`.
 
-```bash
-# on Zephyros
-docker exec caddy cat /data/caddy/pki/authorities/local/root.crt > ~/zephyros-ca.crt
-# on the workstation, after copying the file
-sudo install -m 644 ~/zephyros-ca.crt /etc/ca-certificates/trust-source/anchors/caddy-zephyros.crt
-sudo update-ca-trust
-```
-
-Check: `trust list --filter=ca-anchors | grep -A2 Caddy` lists one entry per imported root.
-
-Electron apps (VSCodium, Bitwarden desktop) ignore the system CA. Add to the NSS database:
-
-```bash
-certutil -d sql:$HOME/.pki/nssdb -A -t "CT,," -n "Caddy Local CA" -i ~/caddy-root.crt
-```
+Two clients bypass the system store: Electron apps (VSCodium, Bitwarden desktop) read their own NSS database, and Firefox on Android its own certificate store, so use Brave or Chrome there.
 
 ---
 

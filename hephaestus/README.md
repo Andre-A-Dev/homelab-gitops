@@ -90,26 +90,15 @@ Create `scripts/.env`:
 VIESSMANN_API_TOKEN=<secret>
 ```
 
+Install the unit without enabling it:
+
 ```bash
 sudo cp systemd/viessmann-api.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now viessmann-api
+sudo systemctl daemon-reload
 ```
 
-API runs on port `8081`. All write endpoints require `Authorization: Bearer <token>`.
-
-| Endpoint | Method | Body |
-|---|---|---|
-| `/status` | GET | — returns all current values |
-| `/health` | GET | — liveness check |
-| `/log` | GET | — last 200 control actions |
-| `/set/neigung` | POST | `{"value": 1.3}` — heating curve slope (0.2–3.5) |
-| `/set/niveau` | POST | `{"value": 3.0}` — heating curve level (−13–13) |
-| `/set/betriebsart` | POST | `{"mode": "hww"}` — operating mode |
-| `/set/ww_soll` | POST | `{"value": 55.0}` — hot water setpoint (40–60 °C) |
-| `/set/raum_nor_m1` | POST | `{"value": 20.0}` — normal room setpoint (15–22 °C) |
-| `/set/raum_red_m1` | POST | `{"value": 16.0}` — reduced room setpoint (10–20 °C) |
-
-Valid `betriebsart` modes: `ww`, `red`, `norm`, `hww`, `abschalt`.
+API on port `8081`, bearer token required. Endpoints and request bodies:
+`wiki/Viessmann-Optolink.md`, "Control API".
 
 ### TFT display
 

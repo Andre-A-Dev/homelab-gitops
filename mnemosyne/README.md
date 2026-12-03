@@ -29,73 +29,9 @@ checked-out repo working tree.
 
 ## `scripts/`
 
-Scripts are symlinked to `/usr/local/bin/` on the host. All write Prometheus
-textfile metrics to `/var/lib/node_exporter/textfile_collector/` where
-node-exporter picks them up on the next scrape.
-
-### Backup trilogy
-
-These three scripts form a single workflow and share the same flag style.
-
-**`backup-services.sh`** — nightly backup to `/mnt/backup/<YYYY-MM-DD>/`
-
-| Flag | Effect |
-|---|---|
-| `--force` | Ignore change detection — back up all services unconditionally |
-| `--dry-run` | Show what would run, write nothing |
-| `--only=<service>` | Back up a single service (vaultwarden, caddy, calibre, calibre-web, kosync, syncthing, aegis, gitea, ghost, nextcloud, immich, grafana, jobiris, gitea-runner, exporters, pi-configs, stacks) |
-| `--overwrite` | Replace today's backup if it already exists |
-| `--retention=<days>` | Override the default 14-day retention |
-| `--no-cleanup` | Skip the retention pruning step |
-
-Change detection uses `find -newer <timestamp>` on the source directory.
-Unchanged services write a `.SKIPPED` marker containing the date of the last
-real archive. Nextcloud enters maintenance mode for the duration of its backup.
-Writes `backup.prom` on every run (including failures), so `BackupStale` fires
-if no successful backup is seen within 30 hours.
-
-**`verify-backup.sh`** — verifies the most recent backup (or `--date=YYYY-MM-DD`)
-
-Checks: archive readability (`tar -tzf`), Vaultwarden SQLite `PRAGMA integrity_check`,
-Nextcloud MariaDB dump header, disk space on `/mnt/backup` and `/mnt/codex`.
-Follows `.SKIPPED` markers to the referenced older archive. `--quick` skips
-`tar -tzf` and only checks file existence, for a fast check by hand;
-`verify-backup.timer` runs the full check at 04:00. Writes
-`backup_verify.prom`.
-
-**`restore-services.sh`** — interactive TUI restore
-
-Presents an interactive snapshot selector and service toggle menu. Stops
-containers, restores archives, restarts — no data is touched before explicit
-`yes` confirmation. Nextcloud: DB container stays up for the SQL import while
-the app container is down. Stack configs archive restores to the `~/stacks/`
-symlink target (homelab-infra working tree).
-
-### Monitoring helpers
-
-**`fan-metrics.sh`** — reads Pi 5 fan level (0–4, `pwm-fan` driver — no RPM
-tachometer on Pi 5) and CPU temperature from sysfs, writes `fan.prom`. Run by
-the `fan-metrics.timer` every 30 s.
-
-**`container-update-metrics.sh`** — iterates all running containers, uses
-`skopeo inspect --raw` to fetch the registry manifest digest without downloading
-layers, compares against the locally pulled digest. Writes `container_updates.prom`.
-Run by the `container-update-metrics.timer` daily (5 min after boot, then 24 h).
-Requires `skopeo` (`sudo apt install skopeo`).
-
-**`tailscale-metrics.sh`** — dumps `tailscale debug metrics` atomically to
-`tailscale.prom`. Run from cron.
-
-### Operations
-
-**`export-grafana-dashboards.sh`** — exports all Grafana dashboards as JSON to
-`stacks/monitoring/grafana/dashboards/`. Reads `GF_SECURITY_ADMIN_PASSWORD`
-from `stacks/monitoring/.env`. Run manually before committing dashboard changes.
-
-**`pump-alerts-deploy.sh`** — pulls the `pump_alerts` Gitea repo, validates the
-alert rules with `promtool check rules` inside the running Prometheus container,
-writes them to `/mnt/codex/prometheus-rules/` and reloads Prometheus only if
-validation passes. Triggered by a Gitea webhook.
+Backup, restore and restic scripts, the deploy handler, the drift check and
+the textfile exporters, each symlinked to `/usr/local/bin/`. Flags, behaviour
+and schedules: [`scripts/README.md`](scripts/README.md).
 
 ## `systemd/`
 

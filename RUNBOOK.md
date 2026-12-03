@@ -324,17 +324,33 @@ The script writes the JSON files into the dashboards directory of the checkout i
 
 ## Import Caddy Root Certificate on a New Device
 
-Extract the certificate from the running container:
+Every client needs the Mnemosyne root. Clients that also connect from the remote network need the Zephyros root as well: there `.home` resolves to Zephyros, whose certificates chain to its own CA. Why one file per root and what reads the system store: [wiki/Caddy.md](wiki/Caddy.md#internal-ca).
+
+Fetch the roots from a workstation:
 
 ```bash
-docker cp caddy:/data/caddy/pki/authorities/local/root.crt ~/caddy-root.crt
+ssh mnemosyne "docker exec caddy cat /data/caddy/pki/authorities/local/root.crt" > ~/caddy-root.crt
+ssh zephyros "docker exec caddy cat /data/caddy/pki/authorities/local/root.crt" > ~/caddy-zephyros.crt
 ```
 
 **Windows:** Double-click `caddy-root.crt` → Install → Local Machine → Trusted Root Certification Authorities.
 
 **Android:** Copy via Syncthing or ADB → Settings → Security → Install certificate → CA certificate. Use Brave or Chrome for `.home` access — Firefox on Android uses its own certificate store and ignores the system CA.
 
-**CachyOS:** `sudo install -m 644 ~/caddy-root.crt /etc/ca-certificates/trust-source/anchors/caddy-mnemosyne.crt && sudo update-ca-trust`. Mobile workstations also need the Zephyros root (`caddy-zephyros.crt`), see [wiki/Caddy.md](wiki/Caddy.md#import-per-platform). Electron apps (VSCodium, Bitwarden desktop) ignore the system CA — add to the NSS database: `certutil -d sql:$HOME/.pki/nssdb -A -t "CT,," -n "Caddy Local CA" -i ~/caddy-root.crt`.
+**CachyOS:**
+
+```bash
+sudo install -m 644 ~/caddy-root.crt /etc/ca-certificates/trust-source/anchors/caddy-mnemosyne.crt
+sudo install -m 644 ~/caddy-zephyros.crt /etc/ca-certificates/trust-source/anchors/caddy-zephyros.crt   # mobile workstations
+sudo update-ca-trust
+trust list --filter=ca-anchors | grep -A2 Caddy   # one entry per imported root
+```
+
+**Electron apps** (VSCodium, Bitwarden desktop) ignore the system CA. Add the root to the NSS database, per user profile:
+
+```bash
+certutil -d sql:$HOME/.pki/nssdb -A -t "CT,," -n "Caddy Local CA" -i ~/caddy-root.crt
+```
 
 ---
 
@@ -966,7 +982,7 @@ docker exec prusa-exporter python -c "import urllib.request; print(urllib.reques
 docker logs prusa-exporter --tail 30
 ```
 
-Expect `prusa_up 1` and one `prusa_printer_state{...state="..."} 1`.
+Expect `prusa_up 1` and one `prusa_printer_state{...state="..."} 1`. Scrape status: [Check All Prometheus Targets](#check-all-prometheus-targets), job `prusa`.
 
 ### Restart
 
@@ -1066,7 +1082,7 @@ docker compose down
 # Without this the runner keeps its old registration and ignores the token
 sudo rm -f /mnt/codex/gitea/runner/.runner
 # Update GITEA_RUNNER_REGISTRATION_TOKEN in .env with a token from
-# Homelab_Infra → Settings → Actions → Runners, never from Site Administration
+# Homelab_Infra → Settings → Actions → Runners → Create Runner, never from Site Administration
 # (repository scope, see wiki/Workflow.md "Re-register the runner")
 docker compose up -d
 docker compose logs -f --tail 20

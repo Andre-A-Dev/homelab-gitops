@@ -16,15 +16,9 @@ not create it. Create the network once before the first start
 | `*.home` | Caddy internal CA | LAN clients — import the CA cert manually |
 
 The internal CA root certificate lives in
-`/mnt/vault/caddy/data/caddy/pki/authorities/local/`. To
-trust `.home` domains on a LAN client, export it and add it to the browser/OS
-trust store:
-
-```bash
-# On Mnemosyne
-docker exec caddy cat /data/caddy/pki/authorities/local/root.crt > caddy-local-ca.crt
-# Then import caddy-local-ca.crt on the client
-```
+`/mnt/vault/caddy/data/caddy/pki/authorities/local/`. Import it on every
+client that should trust `.home` domains: RUNBOOK "Import Caddy Root
+Certificate on a New Device".
 
 ## Reloading the Caddyfile
 

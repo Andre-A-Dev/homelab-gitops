@@ -6,32 +6,9 @@ this repo; Windows 11 (`astraeus_win/`) is only booted for a few exceptions.
 
 ## Caddy CA certificate
 
-CachyOS uses the system trust store. Import the Caddy internal CA root once to
-make `.home` domains trusted in browsers:
-
-```bash
-# Export the cert from the running Caddy container on Mnemosyne
-ssh mnemosyne "docker exec caddy cat /data/caddy/pki/authorities/local/root.crt" \
-  > ~/caddy-root.crt
-
-# Add to system trust store. One file name per root: the Mnemosyne and
-# Zephyros roots share their subject, so `trust anchor --store` would collide
-sudo install -m 644 ~/caddy-root.crt /etc/ca-certificates/trust-source/anchors/caddy-mnemosyne.crt
-sudo update-ca-trust
-```
-
-The Zephyros root, needed when the workstation is on the remote network:
-`wiki/Caddy.md`, "Import per platform".
-
-Electron apps (VSCodium, Bitwarden desktop) ignore the system CA and need a
-separate NSS database entry:
-
-```bash
-certutil -d sql:$HOME/.pki/nssdb \
-  -A -t "CT,," -n "Caddy Local CA" -i ~/caddy-root.crt
-```
-
-Run this for each user profile that runs Electron apps.
+CachyOS uses the system trust store. Import the Caddy roots (Mnemosyne, and
+Zephyros for the remote network) once, as in RUNBOOK "Import Caddy Root
+Certificate on a New Device"; background in `wiki/Caddy.md`, "Internal CA".
 
 ## Room Climate plasmoid
 
