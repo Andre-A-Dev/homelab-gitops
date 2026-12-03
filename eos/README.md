@@ -99,6 +99,8 @@ minute or a mode change, input polled at 20 Hz):
 | `flip` | changed clock digit flips, 600 ms                                 | –     |
 | `touch`| soft teal glow blooms where the finger lands and fades, 400 ms (the rack panel uses a crisp ring); a moving finger leaves a comet trail that fades and thins over the same 400 ms, and the landing glow gives way to it over `input.swipe_px`, so a swipe leaves no lit spot where it began | no |
 | `slide`| swipe: the page slides in, footer, pager and background stay put, 240 ms | –     |
+| `open` | a detail page or the options grow out of what was tapped (card, icon, banner), opaque after a third, 220 ms; the power dialog: shade darkens, panel fades in and grows from 96 % (scaled nearest-neighbour for pages: a smooth full-frame scale took up to 2 ms on AstraeusNX) | – |
+| `close`| closing any of them and the power dialog's next step: the old frame fades out over the new one, 150 ms | – |
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 
 Behind the `ACTIVE` swipe pages (also under the power dialog, not behind

@@ -1706,6 +1706,12 @@ class Painter:
         if saved:
             self.text("label", "Saved", t.muted, (self.width - 64, self.height - 82), "topright")
 
+    DIALOG_SHADE = 170           # alpha of the black over the page behind the dialog
+
+    def dialog_panel(self) -> pygame.Rect:
+        """Where the power dialog's panel sits (also for App.compose_reveal)."""
+        return pygame.Rect(self.width // 2 - 340, self.height // 2 - 190, 680, 380)
+
     def power_dialog(self, stage: str, action: str, error: str) -> None:
         """Two steps: choose, then confirm. The confirm button takes the side
         the choice was not on, and Cancel takes its place: a double tap on
@@ -1713,9 +1719,9 @@ class Painter:
         t = self.t
         shade = pygame.Surface(self.s.get_size())
         shade.fill((0, 0, 0))
-        shade.set_alpha(170)
+        shade.set_alpha(self.DIALOG_SHADE)
         self.s.blit(shade, (0, 0))
-        panel = pygame.Rect(self.width // 2 - 340, self.height // 2 - 190, 680, 380)
+        panel = self.dialog_panel()
         pygame.draw.rect(self.s, t.surface, panel, border_radius=18)
         pygame.draw.rect(self.s, t.hairline, panel, width=2, border_radius=18)
         self.hits.append((panel, ("none",)))        # the panel itself does not cancel
@@ -2179,6 +2185,12 @@ class App:
         # the brightness ramp, which only softens the step to 5 %.
         self.touch_s = parse_duration(config.get("animation.touch"), 0.4)
         self.slide_s = parse_duration(config.get("animation.slide"), 0.24)
+        self.open_s = parse_duration(config.get("animation.open"), 0.22)
+        self.close_s = parse_duration(config.get("animation.close"), 0.15)
+        # (start, duration, style, tapped rect, frame left behind) while an
+        # overlay opens or closes, see open_overlay and compose_reveal.
+        self.reveal: tuple[float, float, str, pygame.Rect | None, pygame.Surface] | None = None
+        self.reveal_buffer = self.surface.copy()
         self.wake_s = parse_duration(config.get("animation.wake"), 0.25)
         self.dim_s = parse_duration(config.get("animation.dim"), 1.5)
         self.glow_at: tuple[tuple[int, int], float] | None = None
@@ -2379,12 +2391,27 @@ class App:
         cancels it; any tap on the week closes it."""
         for rect, action in reversed(self.painter.hits):
             if rect.collidepoint(pos):
-                self.act(action, now)
+                self.act(action, now, rect)
                 return
         if self.overlay in (*DETAILS, "power", "confirm", "failed"):
             self.open_overlay(None, now)
 
-    def open_overlay(self, overlay: str | None, now: float) -> None:
+    def open_overlay(self, overlay: str | None, now: float,
+                     origin: pygame.Rect | None = None) -> None:
+        """origin: what was tapped to open it; a page grows out of it."""
+        if overlay != self.overlay and self.mode == ACTIVE:
+            # A page grows out of what was tapped, the dialog fades in over
+            # the page and grows a little, everything else (closing, the
+            # dialog's next step) fades the old frame out over the new one.
+            # The surface still holds the last frame: the one to leave.
+            if overlay in (*DETAILS, "options") and origin is not None:
+                style, span = "grow", self.open_s
+            elif overlay == "power" and self.overlay is None:
+                style, span = "dialog", self.open_s
+            else:
+                style, span = "fade", self.close_s
+            self.reveal = ((now, span, style, origin, self.surface.copy())
+                           if span > 0 else None)
         self.overlay, self.overlay_at = overlay, now
         if overlay == "notifications":
             # Opening marks the feed read; the dots keep showing what was new.
@@ -2394,10 +2421,10 @@ class App:
             except OSError as exc:
                 LOG.warning("feed read marker not saved: %s", exc)
 
-    def act(self, action: tuple, now: float) -> None:
+    def act(self, action: tuple, now: float, origin: pygame.Rect | None = None) -> None:
         kind = action[0]
         if kind == "open":
-            self.open_overlay(action[1], now)
+            self.open_overlay(action[1], now, origin)
         elif kind == "close":
             self.open_overlay(None, now)
         elif kind == "dark":
@@ -2687,6 +2714,8 @@ class App:
                 p.footer_icons()
             if self.mode == ACTIVE and self.overlay in ("power", "confirm", "failed"):
                 p.power_dialog(self.overlay, self.power_action or "", self.power_error)
+        if self.reveal:
+            self.compose_reveal(now)      # under the touch glow, which stays put
         if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE):
             self.trail = [point for point in self.trail if now - point[1] < self.touch_s]
             p.trail(self.trail, now, self.touch_s)
@@ -2728,6 +2757,47 @@ class App:
                 self.surface.blit(piece, rect.topleft)
         if mark > 0.0:
             p.wordmark(round(255 * mark))
+
+    def compose_reveal(self, now: float) -> None:
+        """An overlay opening or closing: the frame just drawn enters over
+        the one left behind (open_overlay picked how)."""
+        start, span, style, origin, before = self.reveal
+        t = (now - start) / span
+        if t >= 1.0 or self.mode != ACTIVE:
+            self.reveal = None
+            return
+        e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
+        if style == "fade":
+            before.set_alpha(round(255 * (1 - e)))
+            self.surface.blit(before, (0, 0))
+            return
+        after = self.reveal_buffer
+        after.blit(self.surface, (0, 0))
+        self.surface.blit(before, (0, 0))
+        if style == "grow":
+            full = self.surface.get_rect()
+            rect = pygame.Rect(
+                round(origin.x + (full.x - origin.x) * e),
+                round(origin.y + (full.y - origin.y) * e),
+                max(1, round(origin.w + (full.w - origin.w) * e)),
+                max(1, round(origin.h + (full.h - origin.h) * e)))
+            # Nearest neighbour: a smooth scale of the whole frame took up to
+            # 2 ms on AstraeusNX, likely ten times that on the Pi 4.
+            image = pygame.transform.scale(after, rect.size)
+            # Opaque after a third: longer, both pages' text showed at once.
+            image.set_alpha(round(255 * min(1.0, 3 * t)))
+            self.surface.blit(image, rect)
+        else:                                   # dialog: shade, panel grows a little
+            shade = pygame.Surface(self.surface.get_size())
+            shade.fill((0, 0, 0))
+            shade.set_alpha(round(Painter.DIALOG_SHADE * e))
+            self.surface.blit(shade, (0, 0))
+            panel = self.painter.dialog_panel()
+            k = 0.96 + 0.04 * e
+            image = pygame.transform.smoothscale(after.subsurface(panel),
+                                                 (round(panel.w * k), round(panel.h * k)))
+            image.set_alpha(round(255 * e))
+            self.surface.blit(image, image.get_rect(center=panel.center))
 
     def compose_page(self, now: float, state: State, frame: Frame, top: int,
                      page: str) -> None:
@@ -2806,6 +2876,7 @@ class App:
         return (self.painter.flip.animating(now)
                 or self.overlay == "busy"     # the glow while Eos shuts down
                 or self.slide is not None
+                or self.reveal is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
                 or any(now - at < self.touch_s for _, at in self.trail)
                 or self.level != self.levels[self.mode])
