@@ -1,0 +1,24 @@
+# Desk client on Eos as a systemd *user* unit: the webhook handler, which
+# runs as the login user, restarts it after a pull without sudo.
+# host-setup.sh links it to ~/.config/systemd/user/; starting at boot without
+# a login needs lingering (loginctl enable-linger). Setup: eos/README.md.
+#
+# No CPUQuota/MemoryMax as on the rack client: nothing else on Eos needs
+# protecting, and Raspberry Pi OS boots with cgroup_disable=memory, so a
+# memory limit would not apply anyway.
+[Unit]
+Description=Eos desk display client
+
+[Service]
+Type=simple
+WorkingDirectory=%h/homelab-infra/eos/desk-display
+# DESK_CALENDAR_* (CalDAV URLs, Nextcloud app password); mode 600, never in
+# the repo. Required: a missing file fails the start instead of silently
+# showing no calendar.
+EnvironmentFile=%h/.config/desk-display.env
+ExecStart=/usr/bin/python3 desk_client.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

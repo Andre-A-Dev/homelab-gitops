@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shared webhook handler — runs on Boreas, Hephaestus, Zephyros, and Daidalos.
+# Shared webhook handler — runs on Boreas, Hephaestus, Zephyros, Daidalos and Eos.
 # Pulls latest changes from Gitea and executes host-specific actions.
 # Mnemosyne uses its own handler at mnemosyne/scripts/gitea-webhook-handler.sh
 
@@ -98,11 +98,31 @@ case "$HOST" in
     ;;
 
   eos)
-    # Nothing to apply yet: the shared files are symlinks into the checkout
-    # and the desk client runs from it. Restarting the client on changes
-    # under eos/desk-display/ comes with its systemd unit; until then such a
-    # change needs a manual restart. eos/modprobe/ and eos/journald/ are
-    # copies (host-setup.sh): always a manual step.
+    # The desk client runs from the checkout as a systemd user unit
+    # (eos/systemd/, linked into ~/.config/systemd/user/), so restarting it
+    # needs no sudo. webhook.service and cron set no XDG_RUNTIME_DIR, which
+    # systemctl --user needs to find the user manager.
+    # eos/modprobe/ and eos/journald/ are copies (host-setup.sh): always a
+    # manual step.
+    if echo "$CHANGED" | grep -qE '^eos/(desk-display|systemd)/'; then
+        export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+        if echo "$CHANGED" | grep -q '^eos/systemd/'; then
+            systemctl --user daemon-reload >> "$LOG_FILE" 2>&1 \
+              || log "ERROR: systemctl --user daemon-reload failed"
+        fi
+        log "INFO: Restarting desk-display"
+        if systemctl --user restart desk-display.service >> "$LOG_FILE" 2>&1; then
+            # Type=simple: restart succeeds even if the client dies at once.
+            sleep 5
+            if systemctl --user is-active --quiet desk-display.service; then
+                log "INFO: desk-display restarted"
+            else
+                log "ERROR: desk-display not running after restart - journalctl --user -u desk-display"
+            fi
+        else
+            log "ERROR: desk-display restart failed"
+        fi
+    fi
     ;;
 
   *)

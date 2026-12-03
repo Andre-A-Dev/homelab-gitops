@@ -37,6 +37,7 @@ COPIES=()           # repo path|target            (compared byte for byte)
 EXECUTABLES=()      # path|how to install         (not from the default apt repos)
 PY_MODULES=()       # module|pip package
 UNITS=()            # unit|enabled or disabled
+USER_UNITS=()       # unit|enabled or disabled   (systemctl --user)
 FILES=()            # path|hint                   (existence only, never read)
 GROUPS_NEEDED=()    # group of the login user
 BOOT_CONFIG=""
@@ -307,6 +308,7 @@ case "$HOST" in
       "shared/scripts/system-update.sh|/usr/local/bin/system-update"
       "shared/scripts/gitea-pull.sh|$HOME/bin/gitea-pull.sh"
       "shared/apticron/apticron.conf|/etc/apticron/apticron.conf"
+      "eos/systemd/desk-display.service|$HOME/.config/systemd/user/desk-display.service"
     )
     COPIES=(
       "eos/modprobe/rpi-brcmfmac.conf|/etc/modprobe.d/rpi-brcmfmac.conf"   # WLAN firmware hang, reboot after copying
@@ -320,9 +322,15 @@ case "$HOST" in
       "webhook.service|enabled"
       "prometheus-node-exporter.service|enabled"
     )
+    USER_UNITS=(
+      "desk-display.service|enabled"   # after the link above: systemctl --user daemon-reload
+    )
     FILES=(
       "/etc/systemd/system/webhook.service|host-local unit, not in the repo"
       "$REPO_ROOT/shared/webhook/hooks.json|only the gitea-pull hook, as on Daidalos"
+      "/var/lib/systemd/linger/$(id -un)|sudo loginctl enable-linger $(id -un) (user units start at boot)"
+      "$HOME/.config/desk-display.env|DESK_CALENDAR_* for the client, mode 600, eos/README.md"
+      "/usr/local/share/ca-certificates/caddy-mnemosyne.crt|Caddy root CA, then sudo update-ca-certificates, eos/README.md"
       "/etc/msmtprc|credentials, wiki/Update-Notifications.md"
       "/etc/ssh/sshd_config.d/10-no-password.conf|RUNBOOK \"Disable SSH Password Login\""
       "/etc/system-update.conf|TEXTFILE_DIR=/var/lib/prometheus/node-exporter, as on Daidalos"
@@ -490,6 +498,18 @@ check_units() {
       say WRONG "unit $unit $state, expected enabled" "sudo systemctl enable --now $unit"
     else
       say WRONG "unit $unit $state, expected disabled" "sudo systemctl disable --now $unit"
+    fi
+  done
+  for entry in "${USER_UNITS[@]}"; do
+    unit="${entry%%|*}"
+    want="${entry#*|}"
+    state=$(systemctl --user is-enabled "$unit" 2>&1 || true)
+    if [ "$state" = "$want" ]; then
+      say OK "user unit $unit $state"
+    elif [ "$want" = enabled ]; then
+      say WRONG "user unit $unit $state, expected enabled" "systemctl --user enable --now $unit"
+    else
+      say WRONG "user unit $unit $state, expected disabled" "systemctl --user disable --now $unit"
     fi
   done
 }

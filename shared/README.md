@@ -84,6 +84,7 @@ Dispatches by hostname:
 | Hephaestus | Restarts `vcontrold` if its service file changed |
 | Zephyros | `caddy/` changed: validates the Caddyfile, then recreates Caddy; `monitoring/` changed: `docker compose up -d` |
 | Daidalos | Pull only (symlinked shared files); Kubernetes manifests go through Flux |
+| Eos | `eos/desk-display/` or `eos/systemd/` changed: restarts the desk client (`systemctl --user`, no sudo) and checks it still runs |
 
 Called by `adnanh/webhook` on port 9000, and by `gitea-pull.sh` (argument
 `cron`) when cron finds commits the webhook missed. Logs to

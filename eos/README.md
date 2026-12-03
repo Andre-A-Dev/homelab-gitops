@@ -235,22 +235,48 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   power-on reset (supply gone), `get_throttled` `0x0` afterwards. Not seen
   again; if it recurs, check the display's GPIO power lead (pins 2/6).
 
+### Service
+
+The client runs from the checkout as the systemd **user** unit
+`eos/systemd/desk-display.service`. The webhook handler runs as the login
+user and restarts it with `systemctl --user` after a pull that touches
+`eos/desk-display/` or `eos/systemd/` (`daemon-reload` first for the
+latter), then checks after 5 s that it still runs. A system unit would need
+a sudoers rule for that restart, with the user name in it. Logs:
+`journalctl --user -u desk-display`.
+
+Setup, once, on Eos as the login user (`host-setup.sh` checks every step):
+
+1. Caddy's root CA, so the client can read `prometheus.home` and
+   `alertmanager.home` (Nextcloud has a public certificate). On Mnemosyne:
+   `docker cp caddy:/data/caddy/pki/authorities/local/root.crt ~/caddy-root.crt`,
+   copy it to Eos, then
+   `sudo install -m 644 caddy-root.crt /usr/local/share/ca-certificates/caddy-mnemosyne.crt && sudo update-ca-certificates`.
+   Only the Mnemosyne root: Eos stays in the home LAN.
+2. Calendars: `install -D -m 600 /dev/null ~/.config/desk-display.env`, then
+   one `KEY=value` line each for `DESK_CALENDAR_PRIVATE_URL`,
+   `DESK_CALENDAR_WORK_URL`, `DESK_CALENDAR_USER`, `DESK_CALENDAR_PASSWORD`
+   (no `export`, no quotes needed). The unit refuses to start without the
+   file; an empty file runs without calendars.
+3. `shared/scripts/host-setup.sh --apply` links the unit to
+   `~/.config/systemd/user/`.
+4. `sudo loginctl enable-linger $USER`: without lingering the user manager
+   and the client only start with a login.
+5. `systemctl --user daemon-reload && systemctl --user enable --now desk-display`.
+
+A manual run (`python3 desk_client.py` over SSH) needs
+`systemctl --user stop desk-display` first: only one process can drive the
+panel.
+
 Still open:
 
 - Standby contrast: is the grey (`muted`) text still readable at 15 %
   backlight (Next card times, date, footer)? If not, raise
   `brightness.standby` or use `text` instead of `muted` there.
 - Night screen needs a redesign (user, 2026-11-20).
-- Trust Caddy's internal root CA on Eos, otherwise the client cannot read
-  `prometheus.home` and `alertmanager.home`.
-- `DESK_CALENDAR_PRIVATE_URL` / `DESK_CALENDAR_WORK_URL` /
-  `DESK_CALENDAR_USER` / `DESK_CALENDAR_PASSWORD` in a root-owned
-  `EnvironmentFile` (mode 600) for the client's systemd unit.
 - `icalendar` on Eos: Debian ships 6.0.1 (`python3-icalendar`), developed
   against 7.3.0. The calls used exist in 6.x; confirm with the first CalDAV
   run on the device, a venv with the pinned version only if that fails.
-- Nextcloud reachable from Eos at `cloud.yourdomain.dedyn.io`. Works from
-  AstraeusNX in the LAN (CalDAV test 2026-11-16); Eos sits in the same LAN.
 - Node setup: systemd unit for the client. Done: Tailscale, repo via
   read-only deploy key, `claude-ro`, Healthchecks heartbeat in the crontab,
   Node Exporter on :9100, pull deploy (Gitea webhook + `gitea-pull.sh`
@@ -266,9 +292,10 @@ Still open:
   follow the system zone.
 - Clock before NTP: the Pi 4 has no RTC, so after a power cut the time is
   the last saved one (`fake-hwclock`) until NTP syncs, and night mode can
-  pick the wrong side. Decide between `After=time-sync.target` with
-  `systemd-time-wait-sync.service` (no clock at all without network) and
-  starting at once (wrong clock for a few seconds when WLAN is up).
+  pick the wrong side. The user unit starts at once: a user manager cannot
+  order itself after the system's `time-sync.target`. Check after a power
+  cut how long the wrong clock shows; if it matters, the client could wait
+  for `timedatectl`'s `NTPSynchronized=yes` before leaving a boot screen.
 
 Settled: the panel ships with DSI cables for Pi 1–4 and for Pi 5, a GPIO
 power cable and screws (product data; Berrybase lists it as "Portrait", same
