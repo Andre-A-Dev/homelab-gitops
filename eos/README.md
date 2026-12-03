@@ -14,7 +14,7 @@ stays out of the public mirror for now.
 |----------|----------------------------------------------------------|
 | Computer | Raspberry Pi 4, 2 GB, passively cooled                   |
 | Panel    | Raspberry Pi Touch Display 2, 7", landscape 1280x720, DSI |
-| Case     | printed on Pygmalion, PETG                               |
+| Case     | printed on Pygmalion, PETG, Pi on the panel's back       |
 
 ## desk-display
 
