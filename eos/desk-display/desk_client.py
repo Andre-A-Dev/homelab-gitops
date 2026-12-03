@@ -691,6 +691,7 @@ class Painter:
         self._glow_colour: tuple | None = None
         self._trail_sprites: dict[tuple, pygame.Surface] = {}
         self._glows: dict[tuple, list[pygame.Surface]] = {}     # per palette
+        self._glow_sizes: dict[tuple, pygame.Surface] = {}       # scaled, see glow_field
         self._canvas: pygame.Surface | None = None
         # True while the glow drifts behind the page: cards let it through.
         self.see_through = False
@@ -1542,7 +1543,15 @@ class Painter:
             cx = x + 30 * math.sin(2 * math.pi * now / px + phase)
             cy = y + 18 * math.cos(2 * math.pi * now / py + phase)
             size = round(2 * r * (1 + 0.08 * math.sin(2 * math.pi * now / pr + phase)))
-            image = pygame.transform.smoothscale(sprite, (size, size))
+            # Each size scaled once: sizes are whole pixels, 103 of them for
+            # the three glows, 19 MB per palette. Scaling every frame was
+            # most of the 5.1 ms a glow frame took on Eos (2026-11-26; on
+            # AstraeusNX 0.35 -> 0.12 ms, the frames pixel for pixel alike).
+            key = (colours, r, size)
+            image = self._glow_sizes.get(key)
+            if image is None:
+                image = self._glow_sizes[key] = pygame.transform.smoothscale(
+                    sprite, (size, size))
             image.set_alpha(round(255 * strength))
             canvas.blit(image, image.get_rect(center=(round(cx), round(cy))))
         if not self.layered:
@@ -2604,7 +2613,13 @@ class App:
             self.window = Window(caption, size=window_size,
                                  fullscreen=backend == "kmsdrm")
             self.renderer = Renderer(self.window, vsync=True)
-            self.texture = Texture(self.renderer, size, streaming=True)
+            # Experiment (2026-11-26): made from the frame surface, not as a
+            # streaming texture by size. On Eos present took 13.7 ms a frame
+            # on STANDBY with the streaming texture, while the page layer
+            # (from_surface, same size) went up in 3.6 ms. Compare
+            # desk_display_frame_seconds_total{phase="present"}; if it did
+            # not get faster, go back to Texture(..., streaming=True).
+            self.texture = Texture.from_surface(self.renderer, self.surface)
             # The page layer needs alpha: a Texture made by size has none
             # (XRGB, blend mode none), one made from an alpha surface has
             # ARGB and blends; update() refills it.
