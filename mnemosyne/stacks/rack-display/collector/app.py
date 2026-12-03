@@ -109,7 +109,10 @@ def scalar(promql: str) -> float | None:
 
 
 def fetch_alerts() -> tuple[list[dict], dict]:
-    """Alertmanager rather than Prometheus ALERTS, so silences are respected.
+    """Alertmanager rather than Prometheus ALERTS, so silences are respected,
+    and so are mute time intervals: /alerts has no filter for those, its
+    status.mutedBy names them. Without that check Nextcloud's ServiceDown in
+    the backup window raised the takeover every night at 02:03.
 
     Returns the alerts worth showing plus the health of the alerting pipeline
     itself, which the watchdog reports by its presence.
@@ -130,6 +133,8 @@ def fetch_alerts() -> tuple[list[dict], dict]:
             watchdog = True
             continue
         if labels.get("severity") == INFO_SEVERITY:
+            continue
+        if (item.get("status") or {}).get("mutedBy"):
             continue
         alerts.append({
             "name": name,
