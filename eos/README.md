@@ -44,9 +44,11 @@ credentials (no auth, secrets or Caddy route of its own), and the
 rack-display collector stays the rack panel's alone.
 
 A failed refresh keeps the last good copy: homelab and climate as one block
-(the footer then says "No data for N min · WLAN -66 dBm", or "WLAN down":
-with the WLAN gone Prometheus cannot see Eos either, so the panel says
-why). Past `source.stale_after` hosts and alerts count as unknown, not as
+(the footer then says "No data for N min · WLAN -66 dBm"). With the WLAN
+gone Prometheus cannot see Eos either, so the panel says why: a struck-out
+WLAN icon in amber beside the status dot, from the moment the interface is
+down, not only once the data is old. Only then: Eos has one link, a
+standing "connected" icon would say nothing. Past `source.stale_after` hosts and alerts count as unknown, not as
 their last state: grey rings instead of status dots, "Hosts · 7 min old" and
 "Alerts · 7 min old" as card titles, "Status unknown" in the footer, and no
 critical banner (ntfy carries alerts). Climate and heating keep their last

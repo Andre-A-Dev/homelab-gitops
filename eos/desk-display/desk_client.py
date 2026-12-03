@@ -636,7 +636,7 @@ class Frame:
     feed_read_at: float = 0.0    # Unix time: feed entries after it count as new
     feed_new_after: float = 0.0  # the same before the centre was opened: its dots
     focus: tuple[float, float] | None = None   # focus timer: seconds left, of total
-    wlan: str | None = None      # "WLAN -66 dBm", only while no data comes
+    wlan: str | None = None      # "WLAN down", "WLAN -66 dBm", see wlan_status
     clock_tap: bool = False      # a tap on the clock opens the focus dialog
     gitea_stale_after: float = 3600.0
     due_days: int = 30           # the Gitea page lists issues due within this
@@ -1726,9 +1726,16 @@ class Painter:
             colour = self.t.status(state.overall)
         mid = y + self.text_mid("label")
         self.dot(colour, (74, mid), ring=f.stale)
+        left, x = pygame.Rect(65, mid - 9, 18, 18), 96
+        if f.wlan == "WLAN down":
+            # Eos' own link, not the homelab, and only while it is gone:
+            # with a single link a standing "connected" would say nothing.
+            image = self.icon("wlan_off", 36, self.t.warning)
+            left = left.union(self.s.blit(image, image.get_rect(midleft=(x, mid))))
+            x = left.right + 12
         # What is new the pill at the top shows (App.draw_pill).
-        left = (self.text("label", summary, self.t.muted, (96, y)) if summary
-                else pygame.Rect(65, mid - 9, 18, 18))
+        if summary:
+            left = left.union(self.text("label", summary, self.t.muted, (x, y)))
         if alerts or state.feed:
             self.hit(left.union(pygame.Rect(64, y, 0, left.h)), ("open", "notifications"))
         # Data health on the right: the homelab part, then each calendar
@@ -1737,9 +1744,10 @@ class Painter:
         if silent:
             notes.append("Watchdog silent")
         if f.stale:
-            # With the WLAN: when it is gone, Prometheus cannot see Eos either.
+            # With the signal: weak, it may be why. Gone, the icon on the
+            # left says so, and Prometheus cannot see Eos either.
             notes.append(f"No data for {age_text(f.state_age)}"
-                         + (f" · {f.wlan}" if f.wlan else ""))
+                         + (f" · {f.wlan}" if f.wlan and f.wlan != "WLAN down" else ""))
         for name, age in state.calendar_ages(f.wall):
             title = name.replace("_", " ").title()
             if age is None:
@@ -1947,9 +1955,10 @@ class Painter:
     FOOTER_ICONS_W = 316         # moon, gear and power with their tap areas
 
     def icon(self, kind: str, size: int, colour) -> pygame.Surface:
-        """Gear, power, moon, close, wind and the feed's check, deploy, update,
-        washer and ring, drawn at 4x and scaled down for smooth curves (pygame
-        draws thick arcs without anti-aliasing). Cached."""
+        """Gear, power, moon, close, wind, the footer's wlan_off and the
+        feed's check, deploy, update, washer and ring, drawn at 4x and
+        scaled down for smooth curves (pygame draws thick arcs without
+        anti-aliasing). Cached."""
         key = (kind, size, tuple(colour))
         if key not in self._icons:
             s = 4 * size
@@ -2023,6 +2032,12 @@ class Painter:
                 stroke(circle(c, c + 0.22 * r, 0.45 * r))
             elif kind == "ring":                    # a resolved alert, a notice
                 stroke(circle(c, c, 0.6 * r))
+            elif kind == "wlan_off":                # WLAN fan, struck through
+                base = c + 0.75 * r
+                for radius in (0.5 * r, 0.98 * r, 1.46 * r):
+                    stroke(circle(c, base, radius, math.radians(45), math.radians(135)))
+                pygame.draw.circle(big, colour, (c, round(base)), lw)
+                stroke([(c - 1.1 * r, c - 0.95 * r), (c + 1.1 * r, c + 1.05 * r)])
             else:                                   # close
                 d = int(r * 0.8)
                 pygame.draw.line(big, colour, (c - d, c - d), (c + d, c + d), lw)
@@ -2615,9 +2630,10 @@ def git_commit(repo: Path) -> str:
 
 
 def wlan_status() -> str | None:
-    """The WLAN as the footer adds it when data stops coming: "WLAN down" or
-    the signal, "WLAN -66 dBm" (/proc/net/wireless). None without a WLAN
-    interface, e.g. a workstation on cable."""
+    """The WLAN for the footer: "WLAN down" (an icon, at any time) or the
+    signal, "WLAN -66 dBm" (/proc/net/wireless, added when data stops
+    coming). None without a WLAN interface, e.g. a workstation on cable.
+    A few sysfs reads, cheap enough for every frame."""
     for wireless in sorted(Path("/sys/class/net").glob("*/wireless")):
         name = wireless.parent.name
         try:
@@ -3770,7 +3786,7 @@ class App:
             focus=(self.focus[1] - now, self.focus[1] - self.focus[0]) if self.focus else None,
             clock_tap=(self.mode == ACTIVE and not self.overlay and not self.night
                        and not self.focus_done),
-            wlan=self.wlan_probe() if state_age > self.stale_after else None,
+            wlan=self.wlan_probe(),
             gitea_stale_after=self.gitea_stale_after,
             due_days=self.due_days,
             progress_column=self.progress_column,
@@ -4423,6 +4439,21 @@ def snapshot(app: App, out_dir: Path) -> int:
         pygame.image.save(app.surface, str(path))
         print(path)
     app.shade_drag = None
+    # The WLAN gone: on STANDBY with the data 5 min old, in ACTIVE moments
+    # after, the data still fresh and nothing firing.
+    app.wlan_probe = lambda: "WLAN down"
+    for name, mode, data, age in (
+            ("standby-wlan-down", STANDBY, fresh(base, day), 300),
+            ("active-wlan-down", ACTIVE, all_ok(fresh(base, day)), 0)):
+        app.mode, app.page, app.level, app.overlay = mode, 0, None, None
+        app.source.state.data = data
+        app.source.state.fetched_at = now - age
+        flip.shown, flip.prev = None, ""
+        app.render(now, day)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    app.wlan_probe = lambda: "WLAN -71 dBm"
     # Focus timer: 25 min with 16.5 left on the focus screen (with and
     # without a critical alert, and with the mock's "Design review" at 13:00
     # coming up) and on the home page, the dialog without and with a running
