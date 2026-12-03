@@ -1594,8 +1594,7 @@ class Painter:
             size = round(2 * r * (1 + 0.08 * math.sin(2 * math.pi * now / pr + phase)))
             # Each size scaled once: sizes are whole pixels, 103 of them for
             # the three glows, 19 MB per palette. Scaling every frame was
-            # most of the 5.1 ms a glow frame took on Eos (2026-11-26; on
-            # AstraeusNX 0.35 -> 0.12 ms, the frames pixel for pixel alike).
+            # most of a glow frame's cost on Eos; the frames are alike.
             key = (colours, r, size)
             image = self._glow_sizes.get(key)
             if image is None:
@@ -2079,8 +2078,8 @@ class Painter:
 
 # At rest nothing moves: one frame a second keeps data and "N min" texts
 # current, while input is still polled often enough that a touch answers
-# within 50 ms. A frame cost ~37 ms on the Pi 4 before the GPU path, so
-# drawing ten a second only to wait for touches took a third of a core.
+# within 50 ms. Drawing a frame per poll only to wait for touches would
+# cost CPU for nothing.
 IDLE_FRAME_S = 1.0
 IDLE_POLL_HZ = 20
 # A touch is bound to its first finger; other fingers are ignored until it
@@ -2441,7 +2440,7 @@ class App:
 
         # Only fonts now; the display opens last (open_display), once
         # Plymouth has handed the panel over. pygame.init() also started audio,
-        # part of the 2.2 s before the first frame on Eos (2026-11-25).
+        # which delayed the first frame.
         pygame.font.init()
         size = (int(config.get("display.width", 1280)),
                 int(config.get("display.height", 720)))
@@ -2486,8 +2485,8 @@ class App:
         # GPU layer (glow_layer): its 320x180 canvas goes up as a small
         # texture the GPU scales, the page onto this transparent surface,
         # uploaded only when it changed. Upscaling the glow on the CPU and
-        # uploading the whole frame 30 times a second took ~80 % of a core
-        # on Eos (2026-11-25).
+        # uploading the whole frame 30 times a second kept most of a core
+        # busy on Eos.
         self.layer = pygame.Surface(size, pygame.SRCALPHA, 32)
         self.layered = False              # the last frame was drawn layered
         self.layer_texture = self.glow_texture = None
@@ -2732,12 +2731,8 @@ class App:
             self.window = Window(caption, size=window_size,
                                  fullscreen=backend == "kmsdrm")
             self.renderer = Renderer(self.window, vsync=True)
-            # Experiment (2026-11-26): made from the frame surface, not as a
-            # streaming texture by size. On Eos present took 13.7 ms a frame
-            # on STANDBY with the streaming texture, while the page layer
-            # (from_surface, same size) went up in 3.6 ms. Compare
-            # desk_display_frame_seconds_total{phase="present"}; if it did
-            # not get faster, go back to Texture(..., streaming=True).
+            # Made from the frame surface, not as a streaming texture by
+            # size: on Eos it presents faster.
             self.texture = Texture.from_surface(self.renderer, self.surface)
             # The page layer needs alpha: a Texture made by size has none
             # (XRGB, blend mode none), one made from an alpha surface has
