@@ -421,8 +421,8 @@ class Theme:
     }
     # Light palette for ACTIVE in a sunlit room (options page, "Light").
     # Boot screen and power screen always stay dark; the light boot glows
-    # are the ones behind the ACTIVE pages: the dark glows' hues and
-    # saturation, as far below bg in lightness as the dark ones sit above it.
+    # are the ones behind the ACTIVE pages: the dark glows' hue and chroma
+    # (CIELAB), as far below bg in L* as the dark ones sit above it.
     LIGHT_DEFAULTS: ClassVar[dict[str, str]] = {
         "bg": "#EEF0F3", "surface": "#FFFFFF", "hairline": "#C9CED5",
         "text": "#15181C", "muted": "#59616B",
@@ -432,7 +432,7 @@ class Theme:
         "heat": "#B35A1F",
         "indoor": "#009083", "outdoor": "#6F5BD8",
         "flip_top": "#E2E5E9", "flip_bottom": "#D6DAE0",
-        "boot_glow_1": "#CBECEE", "boot_glow_2": "#BBC4E1", "boot_glow_3": "#BBE6E3",
+        "boot_glow_1": "#93C1C3", "boot_glow_2": "#BBC2F4", "boot_glow_3": "#73ACA7",
     }
     # Night peek: warm amber on pure black, no blue. hairline is the moon's
     # unlit side.
@@ -688,7 +688,7 @@ class Painter:
         self.t = theme
         self.flip = FlipClock(theme, flip_duration)
         self._glow: pygame.Surface | None = None
-        self._glow_colour: tuple | None = None
+        self._glow_key: tuple | None = None
         self._trail_sprites: dict[tuple, pygame.Surface] = {}
         self._glows: dict[tuple, list[pygame.Surface]] = {}     # per palette
         self._glow_sizes: dict[tuple, pygame.Surface] = {}       # scaled, see glow_field
@@ -1916,13 +1916,17 @@ class Painter:
     def _glow_sprite(self) -> pygame.Surface:
         """A soft accent-coloured spot, brightest in the middle. Drawn once
         per palette."""
-        if self._glow is None or self._glow_colour != self.t.accent:
-            self._glow_colour = self.t.accent
+        # Quadratic falloff: no visible edge, unlike the rack's ring. Light:
+        # linear. A fingertip covers ~13 of the 17 mm; around it the
+        # quadratic one left ΔE 1-3, enough as light on a dark panel, lost
+        # as a tint on a bright one; linear 6-8 (2026-11-26).
+        falloff = 1 if self.t.name == "light" else 2
+        if self._glow is None or self._glow_key != (self.t.accent, falloff):
+            self._glow_key = (self.t.accent, falloff)
             r = self.GLOW_RADIUS
             sprite = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
             for i in range(r, 0, -2):
-                # Quadratic falloff: no visible edge, unlike the rack's ring.
-                alpha = int(210 * (1 - i / r) ** 2)
+                alpha = int(210 * (1 - i / r) ** falloff)
                 pygame.draw.circle(sprite, (*self.t.accent, alpha), (r, r), i)
             self._glow = sprite
         return self._glow
@@ -1946,7 +1950,7 @@ class Painter:
                 continue
             size = self.TRAIL_STEP * max(1, round(
                 2 * self.GLOW_RADIUS * (0.75 - 0.4 * t) / self.TRAIL_STEP))
-            key = (size, self.t.accent)
+            key = (size, self.t.accent, self.t.name)
             sprite = self._trail_sprites.get(key)
             if sprite is None:
                 sprite = pygame.transform.smoothscale(self._glow_sprite(), (size, size))

@@ -23,8 +23,9 @@ display:
   # cards see-through over it; 1 is the
   # boot screen's strength, 0 switches it off. Worst contrast over it
   # (2026-11-25, rendered glow, 0.4): dark muted 3.8 on bare ground and
-  # 4.5 on a card, light ok 3.7 and 4.5; everything at least 3.3, above
-  # WCAG AA for large text (all text is >= 28 px).
+  # 4.5 on a card; light (2026-11-26, at a glow's centre, 0.4) ok 3.3 and
+  # 4.3; everything at least 3.0, WCAG AA for large text (all text is
+  # >= 28 px).
   active_glow: 0.4
   # Against LCD image retention the whole frame steps to another offset
   # within this many pixels every minute. 0 disables it.
@@ -255,11 +256,14 @@ theme_light:
   flip_top: "#E2E5E9"
   flip_bottom: "#D6DAE0"
   # Only behind the ACTIVE pages (boot and power screen stay dark): the
-  # hue and saturation of theme's glows, as far below bg in lightness as
-  # those sit above theirs (x 0.8).
-  boot_glow_1: "#CBECEE"
-  boot_glow_2: "#BBC4E1"
-  boot_glow_3: "#BBE6E3"
+  # hue and chroma of theme's glows (CIELAB), as far below bg in L* as
+  # those sit above theirs, so they stand out as much (glow on bg at 0.4,
+  # ΔE 10-14, theme 11-15). The first try mirrored HSL lightness x 0.8:
+  # ΔE 4-8, the glow all but vanished on the panel (2026-11-26). Darker
+  # still would take text over it below 3.0, see display.active_glow.
+  boot_glow_1: "#93C1C3"
+  boot_glow_2: "#BBC2F4"
+  boot_glow_3: "#73ACA7"
 
 theme_night:
   # NIGHT_PEEK only: warm amber on pure black, no blue, laid over theme. The
@@ -278,7 +282,8 @@ animation:
   # One flip of the clock.
   flip: 600ms
   # Touch feedback: a soft accent glow where the finger lands, blooming and
-  # fading (the rack panel shows a crisp ring instead). A moving finger
+  # fading (the rack panel shows a crisp ring instead), in the light theme
+  # with a flatter falloff, so it shows around the finger. A moving finger
   # leaves a trail that fades and thins over the same time, like a comet's
   # tail; the landing glow gives way to it over input.swipe_px.
   touch: 400ms
