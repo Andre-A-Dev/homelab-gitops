@@ -1,7 +1,7 @@
 ---
 name: issue
-description: Work the homelab backlog on the Gitea board. Without an argument, review the board (due dates, drift, stale cards) and propose what comes next; with an issue, check its real state and implement it; "add" files a new issue, "done" closes one after a verified deploy, "import" turns the findings of a review note into issues.
-argument-hint: "[#<n> | add <text> | done #<n> | import <note>]"
+description: Work the homelab backlog on the Gitea board. Without an argument, review the board (due dates, drift, stale cards) and propose what comes next; with an issue, check its real state and implement it; "next" walks the Next column with the user and starts one of its issues; "add" files a new issue, "done" closes one after a verified deploy, "import" turns the findings of a review note into issues.
+argument-hint: "[#<n> | next | add <text> | done #<n> | import <note>]"
 disable-model-invocation: true
 allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(gt issue list *) Bash(gt issue view *) Bash(gt issue timeline *) Bash(gt issue comment list *) Bash(gt label list *) Bash(gt milestone list *) Bash(gt milestone view *) Bash(gt project list *) Bash(gt project view *) Bash(gt search issue *) Bash(ssh mnemosyne-ro *) Bash(ssh boreas-ro *) Bash(ssh hephaestus-ro *) Bash(ssh zephyros-ro *) Bash(ssh daidalos-ro *) Bash(ssh eos-ro *) Bash(flux get *) Bash(kubectl get *)
 ---
@@ -54,6 +54,27 @@ starts by checking reality, not by trusting the issue.
 4. Propose them with: priority, one line why now, rough size, user step yes
    or no, and the command to start: `/issue #<n>`. Offer the drift
    fixes (card moves) as one list. Stop; don't start the work in this mode.
+
+## Mode: `next` — pick from Next
+
+Goes through the issues the board review moved to Next and starts one.
+
+1. Read column 2 Next as in the board review, step 1, and the open issues
+   with one `gt issue list` call (same fields); match them by number.
+   Closed issues in Next: report them as drift. Empty column: say so,
+   propose `/issue` for a board review and stop.
+2. Cheap reality check per card (one `grep`/`git log` each, as in the
+   board review, step 3): flag what is already done or overtaken.
+3. Show one table, ordered as in the board review, step 3: number, title,
+   priority, milestone, due date, rough size, user step yes or no, result
+   of the check.
+4. Ask the user per card: start, back to Backlog (column 1), or leave in
+   Next. A card step 2 shows as done gets `/issue done #<n>` proposed
+   instead; only `done` closes. Propose the card moves as one list; each
+   move goes through `ask`.
+5. Exactly one issue gets started. Several picked: ask which comes first,
+   the others stay in Next. Continue with mode `#<n>` from step 1 for it;
+   its full state check replaces the cheap one.
 
 ## Mode: `#<n>` — work it
 
@@ -141,7 +162,7 @@ into issues. This is a one-pass migration per note.
 German, informal "du"; identifiers, paths and commands in English.
 
 ```
-## Issue: <#n Titel | Board-Review | Import <Notiz>>
+## Issue: <#n Titel | Board-Review | Next | Import <Notiz>>
 
 STAND
 - <Behauptung> — noch offen | erledigt in <hash> | nicht prüfbar — <Beleg>
@@ -160,4 +181,6 @@ VERALTETE NOTIZEN
 ```
 
 For the board review, replace STAND with the sections of step 2 and end
-with the candidates. End with the commit proposal when the repo changed.
+with the candidates. For `next`, STAND is the table of step 3 with the
+user's decisions; the started issue then follows the `#<n>` report. End
+with the commit proposal when the repo changed.

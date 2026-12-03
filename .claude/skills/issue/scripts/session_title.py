@@ -3,6 +3,7 @@
 
 Fires on every prompt; acts only when the prompt invokes /issue.
   /issue              -> "Issue board YYYY-MM-DD"
+  /issue next         -> "Issue next YYYY-MM-DD"
   /issue <item>       -> "Issue: <item> YYYY-MM-DD"
   /issue add <text>   -> "Issue add: <text> YYYY-MM-DD"
   /issue done <item>  -> "Issue done: <item> YYYY-MM-DD"
@@ -22,6 +23,8 @@ if parts and parts[0] == "/issue":
     mode, _, rest = arg.partition(" ")
     if not arg:
         title = f"Issue board {today}"
+    elif arg == "next":
+        title = f"Issue next {today}"
     elif mode in ("add", "done") and rest:
         title = f"Issue {mode}: {rest[:MAX_ITEM]} {today}"
     else:
