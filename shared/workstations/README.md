@@ -12,6 +12,7 @@ for the servers, or for servers and workstations alike, live directly in
 | [`plasmoids/local.homelab.roomclimate/`](plasmoids/local.homelab.roomclimate/README.md) | Room Climate panel widget (Netatmo values from Prometheus) |
 | [`scripts/health_checks/`](scripts/health_checks/README.md) | Hardware health checks; `disk_health.py` runs on every workstation, AIO and GPU checks need the AstraeusNX hardware |
 | `scripts/obsidian_export.py` | Export the Obsidian vault flat for Claude project knowledge; not linked, run with `python3` (private) |
+| [`scripts/video_split/`](scripts/video_split/README.md) | Split a digitized tape into clips at its black or noise gaps and encode them; not linked (private) |
 | `systemd/disk-health.{service,timer}` | Weekly SMART snapshot via `/usr/local/bin/disk-health`, see the health checks README (private) |
 
 ## install.sh
