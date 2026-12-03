@@ -3905,17 +3905,17 @@ class App:
         frame.blit(self.layer, (0, 0))
         return frame
 
-    def shade_pane(self, height: int) -> None:
-        """The notification centre's ground over the frame's top height
-        rows: bg at Painter.SHADE_TINT, so the live glow shows through
+    def shade_pane(self, area: pygame.Rect, strength: float = 1.0) -> None:
+        """The notification centre's ground over area: bg at
+        Painter.SHADE_TINT (times strength), so the live glow shows through
         faintly and the page beneath not at all; plain bg without a glow
         (night, display.active_glow 0)."""
         p = self.painter
-        area = pygame.Rect(0, 0, p.width, height)
+        alpha = round(p.SHADE_TINT * strength)
         if not p.see_through:
             p.s.fill(p.t.bg, area)
         elif p.layered:
-            p.s.fill((*p.t.bg, p.SHADE_TINT), area)    # the GPU blends it over the glow
+            p.s.fill((*p.t.bg, alpha), area)    # the GPU blends it over the glow
         else:
             # The glow is in the frame (no renderer: --snapshot): back over
             # the page beneath, then the tint.
@@ -3923,7 +3923,7 @@ class App:
             p.s.blit(glow, area.topleft, area)
             tint = pygame.Surface(area.size)
             tint.fill(p.t.bg)
-            tint.set_alpha(p.SHADE_TINT)
+            tint.set_alpha(alpha)
             p.s.blit(tint, area.topleft)
 
     def act(self, action: tuple, now: float) -> None:
@@ -4384,7 +4384,7 @@ class App:
                 self.compose_page(state, frame, top, *motion)
             else:
                 if page == "notifications":
-                    self.shade_pane(p.shade_bottom)
+                    self.shade_pane(pygame.Rect(0, 0, p.width, p.shade_bottom))
                 getattr(p, page)(state, frame, top)
             if self.mode == ACTIVE and self.overlay in DETAILS and self.overlay != "notifications":
                 # The system trends were opened from the options page: back there.
@@ -4393,6 +4393,14 @@ class App:
             edge = self.shade_at(now)
             if edge is not None:
                 self.compose_shade(state, frame, top, edge)
+            # The footer strip darkens with the centre: the pane fades in
+            # there as the shade comes down, so the footer is not the one
+            # bright strip under it.
+            cover = (1.0 if self.mode == ACTIVE and self.overlay == "notifications"
+                     else 0.0 if edge is None else edge / p.shade_bottom)
+            if cover > 0:
+                self.shade_pane(pygame.Rect(0, p.shade_bottom, p.width,
+                                            p.height - p.shade_bottom), cover)
             icons = self.mode == ACTIVE and not self.overlay and not self.focus_done
             p.footer(state, frame, icons=icons, active=self.mode == ACTIVE)
             self.draw_pill(state, frame, edge, critical)
@@ -4538,7 +4546,7 @@ class App:
             del p.hits[hits:]
         e = round(edge)
         if e > 0:
-            self.shade_pane(e)
+            self.shade_pane(pygame.Rect(0, 0, p.width, e))
             p.s.blit(self.shade_buffer, (0, 0),
                      pygame.Rect(0, p.shade_bottom - e, p.width, e))
             pygame.draw.line(p.s, p.t.hairline, (64, e), (p.width - 64, e))
