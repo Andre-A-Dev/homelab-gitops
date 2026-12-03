@@ -133,7 +133,7 @@ If a commit in the range says `Closes #n` or `Refs #n`:
 verified above: propose moving its card to Done (column 3, the move
 command is in `CLAUDE.local.md`). Not verified or with findings: say that
 the issue was closed too early and propose reopening it. Never write to
-Gitea from this skill; the `open-points` skill does that.
+Gitea from this skill; the `issue` skill does that.
 
 ## Report
 

@@ -60,7 +60,7 @@
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/skills/open-points/scripts/session_title.py\" || exit 1"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/skills/issue/scripts/session_title.py\" || exit 1"
           }
         ]
       }

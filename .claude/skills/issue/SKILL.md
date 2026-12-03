@@ -1,5 +1,5 @@
 ---
-name: open-points
+name: issue
 description: Work the homelab backlog on the Gitea board. Without an argument, review the board (due dates, drift, stale cards) and propose what comes next; with an issue, check its real state and implement it; "add" files a new issue, "done" closes one after a verified deploy, "import" turns the findings of a review note into issues.
 argument-hint: "[#<n> | add <text> | done #<n> | import <note>]"
 disable-model-invocation: true
@@ -52,7 +52,7 @@ starts by checking reality, not by trusting the issue.
    reality check of the candidates only (one `grep`/`git log` each): drop
    or flag what is already done.
 4. Propose them with: priority, one line why now, rough size, user step yes
-   or no, and the command to start: `/open-points #<n>`. Offer the drift
+   or no, and the command to start: `/issue #<n>`. Offer the drift
    fixes (card moves) as one list. Stop; don't start the work in this mode.
 
 ## Mode: `#<n>` — work it
@@ -141,7 +141,7 @@ into issues. This is a one-pass migration per note.
 German, informal "du"; identifiers, paths and commands in English.
 
 ```
-## Open Points: <#n Titel | Board-Review | Import <Notiz>>
+## Issue: <#n Titel | Board-Review | Import <Notiz>>
 
 STAND
 - <Behauptung> — noch offen | erledigt in <hash> | nicht prüfbar — <Beleg>

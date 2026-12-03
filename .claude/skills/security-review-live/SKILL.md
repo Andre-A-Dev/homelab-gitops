@@ -43,7 +43,7 @@ run.
   open-points folder of the knowledge base (location: row "Open points,
   reviews" in `CLAUDE.local.md`). Don't edit other notes; name the ones that
   are now stale. The measures become Gitea issues through
-  `/open-points import <note>`, not here.
+  `/issue import <note>`, not here.
 - `checks.local.md` lives under `.claude/skills/`, which the sandbox does not
   let you write. Propose changes to it as text for the user.
 
@@ -128,7 +128,7 @@ Review_<YYYY-MM-DD>.md`, German prose, same structure as the earlier reviews:
 - Nicht verifiziert, with the user step that would settle each.
 - Maßnahmen: plain list without checkboxes, ordered by consequence of
   doing nothing, priority 🔺 ⏫ 🔼 🔽. They become issues through
-  `/open-points import <note>`.
+  `/issue import <note>`.
 - Verwandt: links to the earlier review notes and the board.
 
 ## 6. Hand-over
@@ -167,5 +167,5 @@ NICHT GEPRÜFT
 
 NOTIZ
 - <path of the new review note>; stale: <notes>
-- next: `/open-points import <note>` for the measures
+- next: `/issue import <note>` for the measures
 ```
