@@ -58,6 +58,10 @@ cloud.yourdomain.dedyn.io {
 git.home {
   tls internal
   import lan_only
+  # /metrics has no token; Prometheus scrapes gitea:3000 directly on the
+  # monitoring network, so nothing needs it through the proxy.
+  @metrics path /metrics /metrics/*
+  respond @metrics "Forbidden" 403
   reverse_proxy gitea:3000
 }
 

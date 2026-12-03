@@ -46,7 +46,7 @@ from outside the private ranges and Tailscale; CI fails on a site without it.
 |---|---|---|
 | `vault.home` | `vaultwarden:80` | Forwards `X-Real-IP` |
 | `cloud.<domain>` | `nextcloud:80` | HSTS; CalDAV/CardDAV redirects at `/.well-known`; `/push/*` → `notify_push:7867` |
-| `git.home` | `gitea:3000` | |
+| `git.home` | `gitea:3000` | `/metrics` gets `403` (no token; Prometheus scrapes `gitea:3000` directly) |
 | `syncthing.home` | `https://192.168.1.10:8384` | Proxied to host IP (Syncthing runs natively, not in Docker) |
 | `calibre.home` | `calibre-web:8083` | |
 | `kosync.home` | `kosync:3000` | |
