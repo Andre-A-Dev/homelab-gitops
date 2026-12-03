@@ -17,7 +17,7 @@
 - Unsure about a tool's syntax: check its docs or `--help` first. For
   proprietary tools without public docs, ask me for documentation instead of
   guessing.
-- Do not commit by yourself. Write me commit messages. I will code and changes myself and will commit it myself.
+- Never commit yourself; write me commit messages. I review the changes and commit them myself.
 
 ## Shell
 
