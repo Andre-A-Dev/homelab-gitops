@@ -1249,8 +1249,13 @@ class App:
             self.screen.blit(self.scratch, (0, 0))
             self.scratch.set_alpha(255)
 
-    def go_to_page(self, index: int, now: float) -> None:
-        direction = 1 if index > self.page_index or self.screen_state != DASHBOARD else -1
+    def go_to_page(self, index: int, now: float, direction: int | None = None) -> None:
+        """direction: 1 forward, -1 back. Paging by one step passes it, as
+        it wraps around: from the last page forward is the first one, which
+        comparing the indices would slide in backwards. A jump (mirror)
+        leaves it to the comparison."""
+        if direction is None:
+            direction = 1 if index > self.page_index else -1
         if index == self.page_index and self.screen_state == DASHBOARD:
             return
         was_dashboard = self.screen_state == DASHBOARD
@@ -1297,7 +1302,7 @@ class App:
         else:
             # Wraps to the first page rather than dropping to IDLE; the
             # dashboard timeout is what returns the panel to rest.
-            self.go_to_page((self.page_index + 1) % len(self.pages), now)
+            self.go_to_page((self.page_index + 1) % len(self.pages), now, 1)
 
     @property
     def current_page(self) -> str:
@@ -1401,7 +1406,7 @@ class App:
         if self.screen_state != DASHBOARD:
             self.tap(now)
             return
-        self.go_to_page((self.page_index + direction) % len(self.pages), now)
+        self.go_to_page((self.page_index + direction) % len(self.pages), now, direction)
 
     def drain_mirror(self, now: float) -> None:
         """Browser commands. Applied here, in the render loop, because the
