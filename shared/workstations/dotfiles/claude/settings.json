@@ -64,7 +64,8 @@
       "Bash(gt issue delete *)",
       "Bash(gt label delete *)",
       "Bash(gt milestone delete *)",
-      "Bash(gt project delete *)"
+      "Bash(gt project delete *)",
+      "Bash(gt issue comment delete *)"
     ]
   },
   "sandbox": {
