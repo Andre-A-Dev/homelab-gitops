@@ -446,15 +446,16 @@ def _gitea(base: str, path: str, token: str) -> tuple[Any, int | None]:
         return json.loads(response.read()), int(total) if total else None
 
 
-def _open_issues(base: str, path: str, token: str) -> list[dict]:
-    """Every open issue of one board column, page by page."""
+def _open_issues(base: str, path: str, token: str) -> tuple[list[dict], int]:
+    """Every open issue of one board column, page by page, and their count
+    (X-Total-Count)."""
     issues, page = [], 1
     while True:
         items, total = _gitea(base, f"{path}?state=open&limit={GITEA_PAGE}&page={page}",
                               token)
         issues += items
         if not items or len(issues) >= (total or 0):
-            return issues
+            return issues, total or len(issues)
         page += 1
 
 
@@ -481,9 +482,11 @@ def fetch_gitea(base: str, repo: str, project: int, token: str) -> dict:
     "due": [{"number", "title", "due"}], "contributions": {...}}.
 
     Per column the open issues (all of them, for their due dates; the first
-    GITEA_TOP go into "issues", in board order) and the closed count, from
-    X-Total-Count: the column endpoint lists closed issues too, and a closed
-    one stays in its column until moved. "due" is every open issue with a
+    GITEA_TOP go into "issues", in board order) and the closed count: all
+    issues of the column less the open ones, both from X-Total-Count. A
+    closed issue stays in its column until moved, and the column endpoint
+    filters state=open only: state=closed returns the open issues again
+    (Gitea 28.4.0, verified 2026-11-27). "due" is every open issue with a
     due date, as Gitea gives it: a date, stored as the end of that day in
     UTC, so only its date part counts. The client picks what is due soon."""
     login = _gitea(base, "user", token)[0]["login"]
@@ -491,11 +494,12 @@ def fetch_gitea(base: str, repo: str, project: int, token: str) -> dict:
     listed, _ = _gitea(base, f"repos/{repo}/projects/{project}/columns", token)
     for column in sorted(listed, key=lambda c: c.get("sorting", 0)):
         path = f"repos/{repo}/projects/{project}/columns/{column['id']}/issues"
-        issues = [issue for issue in _open_issues(base, path, token)
-                  if not issue.get("pull_request")]
-        _, closed = _gitea(base, f"{path}?state=closed&limit=1", token)
+        listed_open, open_total = _open_issues(base, path, token)
+        issues = [issue for issue in listed_open if not issue.get("pull_request")]
+        _, total = _gitea(base, f"{path}?limit=1", token)
         columns.append({
-            "title": column.get("title", "?"), "open": len(issues), "closed": closed or 0,
+            "title": column.get("title", "?"), "open": len(issues),
+            "closed": max(0, (total or 0) - open_total),
             "issues": [{"number": issue["number"], "title": issue.get("title", "")}
                        for issue in issues[:GITEA_TOP]],
         })

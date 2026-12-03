@@ -469,9 +469,11 @@ the feed: Diun image updates and CI results (no metric).
 
 - `user`: the token's login, for the heatmap
 - the columns of the project `gitea.project`, per column its open issues
-  page by page (50 a page, for their due dates) and its closed count from
-  `X-Total-Count` of a one-item request: the column endpoint lists closed
-  issues too, and a closed issue stays in its column until it is moved
+  page by page (50 a page, for their due dates) and its closed count: all
+  its issues (`X-Total-Count` of a one-item request without a filter) less
+  the open ones. A closed issue stays in its column until it is moved, and
+  the column endpoint filters `state=open` only: `state=closed` returns
+  the open issues again
 - `users/<login>/heatmap`: contributions in 15 min buckets, summed per
   local day
 
