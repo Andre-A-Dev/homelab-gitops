@@ -608,7 +608,12 @@ defaults" deletes it; a broken or hand-edited file falls back to
 the splash and console follow `config.txt`, which the client cannot change.
 At the bottom the commit the client runs and when it started ("4cb215c ·
 started Wed 20:28", read from `.git` at start, no `git` call): after a
-push it shows whether the new code is up.
+push it shows whether the new code is up. Behind it Eos's CPU use and SoC
+temperature ("· CPU 9 % · 50 °C"), read locally from `/proc/stat` and the
+first thermal zone, so they show without network too. CPU is the use over
+the last second; the page itself redraws once a second, so it shows the
+idle load, not that of an animation. For the first second after opening
+it says "CPU –".
 
 Power dialog, two steps: Restart / Shut down / Cancel, then "… Eos now?"
 with the confirm button on the side the choice was not on and Cancel in

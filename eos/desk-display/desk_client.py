@@ -1807,10 +1807,11 @@ class Painter:
                       rect.center, "center")
             self.hit(rect, ("set", key, option))
 
-    def options(self, settings: dict, saved: bool, version: str) -> None:
+    def options(self, settings: dict, saved: bool, version: str, load: str) -> None:
         """Settings page: theme of ACTIVE, brightness, night times, standby
         contrast. Every change applies and saves at once
-        (App.change_settings)."""
+        (App.change_settings). The footer adds the machine's CPU use and
+        temperature (SystemLoad) to the version."""
         t = self.t
         self.text("heading", "Settings", t.text, (64, 40))
         close = self.icon("close", 40, t.muted)
@@ -1838,7 +1839,8 @@ class Painter:
         if saved:
             self.text("label", "Saved", t.muted, (self.width - 64, self.height - 82), "topright")
         # The code that runs: after a push, whether the new one is up.
-        self.text("label", version, t.muted, (self.width // 2, self.height - 82), "midtop")
+        self.text("label", f"{version} · {load}", t.muted, (self.width // 2, self.height - 82),
+                  "midtop")
 
     DIALOG_SHADE = 170           # alpha of the black over the page behind the dialog
 
@@ -2342,6 +2344,50 @@ def wlan_status() -> str | None:
     return None
 
 
+class SystemLoad:
+    """CPU use and temperature of this machine for the options page footer,
+    "CPU 9 % · 50 °C": CPU from two /proc/stat samples at least a second
+    apart (a tap redraws at once, a few ms would be noise), temperature
+    from the first thermal zone (the SoC on a Pi). A baseline older than
+    STALE_S is dropped: the page was closed, and an average over that time
+    is not now; until the next sample CPU shows "–"."""
+
+    MIN_S = 1.0
+    STALE_S = 5.0
+
+    def __init__(self) -> None:
+        self._sample: tuple[float, int, int] | None = None   # monotonic, busy, total
+        self._cpu: int | None = None
+
+    def __call__(self, now: float) -> str:
+        if self._sample is None or now - self._sample[0] > self.STALE_S:
+            self._sample, self._cpu = self._read(now), None
+        elif now - self._sample[0] >= self.MIN_S:
+            sample = self._read(now)
+            if sample is not None:
+                busy, total = sample[1] - self._sample[1], sample[2] - self._sample[2]
+                self._cpu = round(100 * busy / total) if total > 0 else None
+            self._sample = sample
+        parts = [f"CPU {self._cpu} %" if self._cpu is not None else "CPU –"]
+        try:
+            millis = int(Path("/sys/class/thermal/thermal_zone0/temp").read_text(encoding="utf-8"))
+            parts.append(f"{millis / 1000:.0f} °C")
+        except (OSError, ValueError):
+            pass                                  # no thermal zone: CPU only
+        return " · ".join(parts)
+
+    @staticmethod
+    def _read(now: float) -> tuple[float, int, int] | None:
+        """Busy and total jiffies of all CPUs; idle and iowait count as idle."""
+        try:
+            with open("/proc/stat", encoding="utf-8") as stat:
+                fields = [int(v) for v in stat.readline().split()[1:]]
+        except (OSError, ValueError):
+            return None
+        total = sum(fields[:8])                   # guest time is already in user
+        return now, total - fields[3] - fields[4], total
+
+
 class Metrics:
     """Counters of the client for Prometheus, written as a node exporter
     textfile (metrics.path, README "Metrics"). Counters, not snapshots:
@@ -2582,6 +2628,8 @@ class App:
             parse_duration(config.get("metrics.interval"), 60.0), self.commit)
         # The footer's WLAN note when data stops coming; replaced in snapshots.
         self.wlan_probe = wlan_status
+        # CPU and temperature on the options page; replaced in snapshots.
+        self.load_probe = SystemLoad()
         # Overlays, ACTIVE only: None, "week", "options", "power" (choose),
         # "confirm", "busy" (command sent) or "failed".
         self.backend = backend
@@ -3305,7 +3353,8 @@ class App:
         p = self.painter
         if self.mode == ACTIVE and self.overlay == "options":
             p.options(self.settings, saved=now - self.saved_at < 2.0,
-                      version=f"{self.commit} · started {self.started_wall:%a %H:%M}")
+                      version=f"{self.commit} · started {self.started_wall:%a %H:%M}",
+                      load=self.load_probe(now))
         elif self.mode == ACTIVE and self.overlay == "busy":
             p.power_busy(now, self.power_action or "")
         elif self.mode == BOOT:
@@ -3686,6 +3735,8 @@ def snapshot(app: App, out_dir: Path) -> int:
     app.feed_read_at = app.feed_new_after = datetime(2026, 11, 16, 7, 0).timestamp()
     # The footer's WLAN note on "standby-stale", not this machine's network.
     app.wlan_probe = lambda: "WLAN -71 dBm"
+    # The options footer's load, not this machine's.
+    app.load_probe = lambda now: "CPU 9 % · 50 °C"
 
     def fresh(data: dict, wall: datetime) -> dict:
         data = copy.deepcopy(data)
