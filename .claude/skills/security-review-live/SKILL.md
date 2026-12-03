@@ -3,7 +3,7 @@ name: security-review-live
 description: Security review of the running homelab, not of a diff. Re-runs the regression checks from earlier reviews, reviews what changed since the last review in the repo and on the hosts, and writes the result as a new review note with measures in the knowledge base. Read-only on repo and hosts.
 argument-hint: "[full]"
 disable-model-invocation: true
-allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(python3 scripts/ci/check_configs.py) Bash(ssh mnemosyne-ro *) Bash(ssh boreas-ro *) Bash(ssh hephaestus-ro *) Bash(ssh zephyros-ro *) Bash(ssh daidalos-ro *) Bash(kubectl get *) Bash(flux get *)
+allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(gt issue list *) Bash(gt issue view *) Bash(python3 scripts/ci/check_configs.py) Bash(ssh mnemosyne-ro *) Bash(ssh boreas-ro *) Bash(ssh hephaestus-ro *) Bash(ssh zephyros-ro *) Bash(ssh daidalos-ro *) Bash(kubectl get *) Bash(flux get *)
 ---
 
 `repo-review` and the built-in `/security-review` look at a diff. This skill
@@ -42,16 +42,17 @@ run.
 - **Invoking this skill is the request to write one new review note** in the
   open-points folder of the knowledge base (location: row "Open points,
   reviews" in `CLAUDE.local.md`). Don't edit other notes; name the ones that
-  are now stale. The main open-points list is updated by the user or the
-  `open-points` skill, not here.
+  are now stale. The measures become Gitea issues through
+  `/open-points import <note>`, not here.
 - `checks.local.md` lives under `.claude/skills/`, which the sandbox does not
   let you write. Propose changes to it as text for the user.
 
 ## 1. Baseline
 
 1. Find the newest security review note in the open-points folder (title or
-   file name contains "Security"). Take its date, its HEAD, its open measures
-   and its "Nicht verifiziert" list.
+   file name contains "Security"). Take its date, its HEAD and its "Nicht
+   verifiziert" list. The open measures are Gitea issues now:
+   `gt issue list --state open --label Kind/Security --json number,title,milestone`.
 2. Read `checks.local.md`.
 3. `git log --since=<review date> --format='%h %ad %s' --date=short
    --name-only` gives the change set to review in step 3.
@@ -106,9 +107,9 @@ goes under "Nicht verifiziert", not under a severity.
 
 ## 4. Earlier measures
 
-For every open measure of the earlier review notes: `offen`, `erledigt`
-(commit or evidence) or `teilweise` (what is left). Repo and live state win
-over the note.
+For every open `Kind/Security` issue: `offen`, `erledigt` (commit or
+evidence) or `teilweise` (what is left). Repo and live state win over the
+issue. A measure in an earlier note that links no issue yet counts too.
 
 ## 5. Write the review note
 
@@ -123,11 +124,12 @@ Review_<YYYY-MM-DD>.md`, German prose, same structure as the earlier reviews:
 - Regressionen (if any), then findings by severity, each with
   Verifiziert / Szenario / Fix.
 - Regressions-Checks: one table, ID → result → evidence.
-- Status der früheren Reviews: table, one row per open measure.
+- Status der früheren Reviews: table, one row per open issue (`#n`).
 - Nicht verifiziert, with the user step that would settle each.
-- Maßnahmen: Obsidian Tasks, ordered by consequence of doing nothing,
-  priority 🔺 ⏫ 🔼 🔽.
-- Verwandt: links to the earlier review notes and the main list.
+- Maßnahmen: plain list without checkboxes, ordered by consequence of
+  doing nothing, priority 🔺 ⏫ 🔼 🔽. They become issues through
+  `/open-points import <note>`.
+- Verwandt: links to the earlier review notes and the board.
 
 ## 6. Hand-over
 
@@ -165,4 +167,5 @@ NICHT GEPRÜFT
 
 NOTIZ
 - <path of the new review note>; stale: <notes>
+- next: `/open-points import <note>` for the measures
 ```

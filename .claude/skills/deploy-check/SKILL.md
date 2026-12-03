@@ -2,7 +2,7 @@
 name: deploy-check
 description: Verify a pushed change on the live systems after the user says it is deployed or live. Read-only; reads deploy logs, container state, Prometheus and Flux, reports what happened and which manual steps remain.
 argument-hint: "[commit SHA, default: origin/main]"
-allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(git rev-parse *) Bash(ssh mnemosyne-ro *) Bash(ssh boreas-ro *) Bash(ssh hephaestus-ro *) Bash(ssh zephyros-ro *) Bash(flux get *) Bash(kubectl get *) Bash(kubectl describe *) Bash(kubectl logs *)
+allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(git rev-parse *) Bash(gt issue view *) Bash(ssh mnemosyne-ro *) Bash(ssh boreas-ro *) Bash(ssh hephaestus-ro *) Bash(ssh zephyros-ro *) Bash(flux get *) Bash(kubectl get *) Bash(kubectl describe *) Bash(kubectl logs *)
 ---
 
 The user pushed a change and says it is live. Check what the deploy actually
@@ -126,6 +126,15 @@ Prometheus API, see `CLAUDE.local.md`:
   Mnemosyne against the internal URL (GET only).
 - Physical devices (PrusaLink, Shelly): GET only, never any write.
 
+## 6. Issues
+
+If a commit in the range says `Closes #n` or `Refs #n`:
+`gt issue view <n> --json state,title`. A closed issue whose change is
+verified above: propose moving its card to Done (column 3, the move
+command is in `CLAUDE.local.md`). Not verified or with findings: say that
+the issue was closed too early and propose reopening it. Never write to
+Gitea from this skill; the `open-points` skill does that.
+
 ## Report
 
 German, informal "du"; identifiers, paths and commands in English. Exactly
@@ -147,6 +156,9 @@ MANUELL NÖTIG
 
 GEPRÜFT
 - <command> → <relevant output, one line>
+
+ISSUES
+- #<n> <closed|open> — <move to Done | reopen | nichts>
 
 NICHT GEPRÜFT
 - <what and why>
