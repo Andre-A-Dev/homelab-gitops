@@ -16,8 +16,11 @@ Screens:
                 morning's first event, then NIGHT; a swipe opens ACTIVE
     DARK        moon in the ACTIVE footer: black, backlight 0, until the
                 next tap, which wakes as from STANDBY or NIGHT
+    FOCUS       STANDBY while a focus timer runs: the minutes left, large,
+                over the drifting glow, at its own brightness
 
-A critical alert shows as a banner on STANDBY and ACTIVE, never at night.
+A critical alert shows as a banner on STANDBY, FOCUS and ACTIVE, never at
+night.
 
 Dry run on a workstation:
     DESK_DISPLAY_BACKEND=window \\
@@ -67,6 +70,7 @@ CONFIG_PATH = Path(os.environ.get("DESK_DISPLAY_CONFIG", HERE / "desk.yml"))
 STANDBY, ACTIVE, NIGHT, NIGHT_PEEK = "standby", "active", "night", "night_peek"
 DARK = "dark"                       # switched dark by hand, until the next tap
 BOOT = "boot"                       # boot screen after a system boot
+FOCUS = "focus"                     # STANDBY while a focus timer runs
 # Parts of the standby layout the boot screen reveals one by one.
 BOOT_PARTS = ("clock", "date", "calendar", "climate0", "climate1", "climate2", "footer")
 # A small delay per part, so parts that become ready together still arrive
@@ -1678,14 +1682,16 @@ class Painter:
         self.s.blit(image, image.get_rect(center=rect.center))
         self.hit(rect, action)
 
-    def stepper(self, right: int, y: int, key: str, value: str) -> None:
-        """- value + , right-aligned; the buttons show 72 px, tap 96."""
+    def stepper(self, right: int, y: int, key: str, value: str,
+                action: str = "step", slot: int = 168) -> None:
+        """- value + , right-aligned; the buttons show 72 px, tap 96, the
+        value gets slot px between them."""
         plus = pygame.Rect(right - 72, y - 36, 72, 72)
-        minus = pygame.Rect(plus.x - 72 - 168, y - 36, 72, 72)
+        minus = pygame.Rect(plus.x - 72 - slot, y - 36, 72, 72)
         for rect, sign, direction in ((minus, "−", -1), (plus, "+", 1)):
             pygame.draw.rect(self.s, self.t.flip_top, rect, border_radius=12)
             self.text("stepper", sign, self.t.text, rect.center, "center")
-            self.hit(rect, ("step", key, direction))
+            self.hit(rect, (action, key, direction))
         self.text("stepper", value, self.t.text, ((minus.right + plus.x) // 2, y), "center")
 
     def segmented(self, right: int, y: int, key: str, options: tuple, chosen: str) -> None:
@@ -1714,9 +1720,10 @@ class Painter:
         self.segmented(close_rect.centerx - self.HIT // 2 - 24, 64, "theme", THEMES,
                        settings["theme"])
         box = self.card(pygame.Rect(64, 120, 640, 470), "Brightness")
+        # Rows 100 px apart: the steppers' 96 px tap areas do not overlap.
         for i, (key, label) in enumerate((("standby", "Standby"), ("active", "Active"),
-                                          ("night_peek", "Night peek"))):
-            y = box.y + 60 + i * 130
+                                          ("night_peek", "Night peek"), ("focus", "Focus"))):
+            y = box.y + 50 + i * 100
             self.text("event", label, t.text, (box.x, y), "midleft")
             self.stepper(box.right, y, key, f"{round(settings[key] * 100)} %")
         box = self.card(pygame.Rect(736, 120, 480, 300), "Night")
@@ -1788,24 +1795,27 @@ class Painter:
         pygame.draw.rect(self.s, self.t.hairline, panel, width=2, border_radius=18)
         return panel
 
-    def focus_dialog(self, durations: list[float], left: float | None,
-                     ends: datetime) -> None:
-        """Tap on the clock: one button per focus.durations, or while a
-        timer runs, Stop. A tap beside the panel cancels, as in the power
-        dialog."""
+    def focus_dialog(self, pick: float, left: float | None, ends: datetime) -> None:
+        """Tap on the clock: a stepper (5 min steps, starting at the duration
+        last started) and Start, or while a timer runs, Stop. A tap beside
+        the panel cancels, as in the power dialog."""
         t = self.t
         panel = self.dialog_shade()
         self.hits.append((panel, ("none",)))
         title_at = (panel.centerx, panel.y + 32)
-        cancel = pygame.Rect(panel.centerx - 140, panel.bottom - 100, 280, 72)
         if left is None:
             self.text("heading", "Focus", t.text, title_at, "midtop")
-            gap = 24
-            width = (panel.w - 80 - gap * (len(durations) - 1)) // len(durations)
-            for i, seconds in enumerate(durations):
-                rect = pygame.Rect(panel.x + 40 + i * (width + gap), panel.y + 120, width, 120)
-                self.button(rect, duration_label(seconds), t.flip_top, ("focus", seconds))
-            self.button(cancel, "Cancel", t.surface, ("close",), colour=t.muted, border=False)
+            # Centred. A wider value slot: "120 min" is 182 px in the
+            # stepper face, the options page's 168 px fit "100 %".
+            slot = 232
+            self.stepper(panel.centerx + slot // 2 + 72, panel.y + 160, "focus",
+                         duration_label(pick), action="focus_step", slot=slot)
+            # Start where a second tap on the clock cannot land (the panel's
+            # top), Cancel beside it.
+            self.button(pygame.Rect(panel.x + 40, panel.y + 250, 280, 90), "Cancel",
+                        t.flip_top, ("close",))
+            self.button(pygame.Rect(panel.right - 320, panel.y + 250, 280, 90), "Start",
+                        t.accent, ("focus_start",), colour=t.bg, border=False)
         else:
             self.text("heading", f"Focus · {math.ceil(left / 60)} min left", t.text,
                       title_at, "midtop")
@@ -1828,6 +1838,27 @@ class Painter:
         self.text("label", f"{duration_label(total)} · finished {finished:%H:%M}", t.muted,
                   (panel.centerx, panel.y + 210), "midtop")
         self.text("label", "Tap to close", t.muted, (panel.centerx, panel.bottom - 72), "midtop")
+
+    def focus_screen(self, f: Frame, glow: float) -> None:
+        """FOCUS, at rest while a timer runs: the boot glow (focus.glow) and,
+        centred, the minutes left in the night clock's light face, the end
+        time, a bar that shrinks with the time left; the clock small in the
+        corner. No seconds: a ticking number pulls the eye."""
+        t, mid = self.t, self.width // 2
+        if glow > 0:
+            self.glow_field(f.now, glow)
+        left, total = f.focus or (0.0, 1.0)
+        minutes = self.text("clock_peek", f"{math.ceil(left / 60)}", t.text,
+                            (mid, self.height // 2 - 70), "center")
+        ends = f.wall + timedelta(seconds=left)
+        line = self.text("date", f"min left  ·  ends {ends:%H:%M}", t.muted,
+                         (mid, minutes.bottom - 4), "midtop")
+        bar = pygame.Rect(mid - 240, line.bottom + 28, 480, 4)
+        pygame.draw.rect(self.s, t.hairline, bar, border_radius=2)
+        share = min(1.0, max(0.0, left / total))
+        pygame.draw.rect(self.s, t.accent, (bar.x, bar.y, round(bar.w * share), bar.h),
+                         border_radius=2)
+        self.text("date", f"{f.wall:%H:%M}", t.muted, (64, self.height - 72))
 
     GLOW_RADIUS = 72
 
@@ -1914,6 +1945,9 @@ TOUCH_LOST_S = 10.0
 # done" panel holds until a tap. Eos has no speaker.
 FOCUS_PULSES = 3
 FOCUS_PULSE_S = 1.2
+# The focus dialog's stepper: 5 min steps from 5 min to 2 h.
+FOCUS_STEP_S = 300.0
+FOCUS_MAX_S = 7200.0
 
 
 # What the options page changed, on Eos only: desk.yml in the checkout holds
@@ -1924,7 +1958,10 @@ SETTINGS_PATH = Path.home() / ".config" / "desk-display" / "settings.yml"
 # AlertLog) and when the notification centre was last opened (Unix time).
 FEED_PATH = Path.home() / ".local" / "state" / "desk-display" / "feed.json"
 FEED_READ_PATH = FEED_PATH.with_name("feed_read")
-SETTING_LEVELS = ("standby", "active", "night_peek")       # brightness, 0.05..1
+# The focus duration last started, seconds: the stepper starts there, also
+# after a deploy restart.
+FOCUS_LAST_PATH = FEED_PATH.with_name("focus_last")
+SETTING_LEVELS = ("standby", "active", "night_peek", "focus")   # brightness, 0.05..1
 SETTING_TIMES = ("night_start", "night_end")                # "HH:MM"
 CONTRASTS = ("normal", "high")
 THEMES = ("dark", "light")                                  # ACTIVE only
@@ -1990,6 +2027,14 @@ def step_setting(key: str, value: Any, direction: int) -> Any:
     clock = parse_clock(value)
     minutes = (clock.hour * 60 + clock.minute + 15 * direction) % (24 * 60)
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def step_focus(seconds: float, direction: int) -> float:
+    """One step of the focus stepper, onto the FOCUS_STEP_S grid: a 30 s
+    focus.default (a test) steps up to 5 min, not to 5.5."""
+    steps = seconds / FOCUS_STEP_S
+    steps = math.floor(steps) + 1 if direction > 0 else math.ceil(steps) - 1
+    return min(FOCUS_MAX_S, max(FOCUS_STEP_S, steps * FOCUS_STEP_S))
 
 
 PLYMOUTH_PID = Path("/run/plymouth/pid")
@@ -2220,6 +2265,7 @@ class App:
             "standby": float(config.get("brightness.standby", 0.15)),
             "active": float(config.get("brightness.active", 1.0)),
             "night_peek": float(config.get("brightness.night_peek", 0.05)),
+            "focus": float(config.get("brightness.focus", 0.3)),
             "night_start": config.get("night.start", "23:00"),
             "night_end": config.get("night.end", "07:00"),
             "contrast": config.get("display.standby_contrast", "normal"),
@@ -2243,11 +2289,25 @@ class App:
         self.preview: tuple[float, float] | None = None   # level shown until
         self.saved_at = -math.inf
         # Focus timer, a tap on the clock in ACTIVE by day. Not persisted: a
-        # client restart (also a deploy) drops a running one.
-        self.focus_durations = [parse_duration(value) for value in
-                                config.get("focus.durations") or ("15m", "25m", "50m")]
-        if not 1 <= len(self.focus_durations) <= 4 or min(self.focus_durations) <= 0:
-            raise ValueError("focus.durations: one to four durations above 0")
+        # client restart (also a deploy) drops a running one. The stepper
+        # starts at the duration last started, else at focus.default.
+        default = parse_duration(config.get("focus.default"), 1500.0)
+        if not 0 < default <= FOCUS_MAX_S:
+            raise ValueError(f"focus.default must be above 0 and at most 2h: {default}")
+        try:
+            self.focus_last = float(FOCUS_LAST_PATH.read_text(encoding="utf-8"))
+            if not 0 < self.focus_last <= FOCUS_MAX_S:
+                raise ValueError(self.focus_last)
+        except (OSError, ValueError):
+            self.focus_last = default
+        self.focus_pick = self.focus_last  # the stepper's value while the dialog is open
+        # The focus screen's glow: strength (0 a plain background) and frames
+        # a second, at most the input poll rate (the loop then still polls
+        # at IDLE_POLL_HZ in between).
+        self.focus_glow = float(config.get("focus.glow", 1.0))
+        self.focus_fps = float(config.get("focus.glow_fps", 10))
+        if not 0 < self.focus_fps <= IDLE_POLL_HZ:
+            raise ValueError(f"focus.glow_fps must be above 0 and at most {IDLE_POLL_HZ}")
         self.focus: tuple[float, float] | None = None     # monotonic start, end
         # Ended by day: (monotonic end, duration, wall clock at the end) until a tap.
         self.focus_done: tuple[float, float, datetime] | None = None
@@ -2365,7 +2425,7 @@ class App:
     def apply_settings(self) -> None:
         s = self.settings
         self.levels.update({STANDBY: s["standby"], ACTIVE: s["active"],
-                            NIGHT_PEEK: s["night_peek"]})
+                            NIGHT_PEEK: s["night_peek"], FOCUS: s["focus"]})
         self.night_start = parse_clock(s["night_start"])
         self.night_end = parse_clock(s["night_end"])
         self.high_contrast = s["contrast"] == "high"
@@ -2448,10 +2508,12 @@ class App:
             if self.mode == ACTIVE and now - self.last_input < self.active_timeout:
                 return ACTIVE
             return NIGHT
-        if self.mode in (NIGHT, NIGHT_PEEK):
-            return STANDBY                # morning
+        # At rest by day: STANDBY, or FOCUS while a focus timer runs.
+        rest = FOCUS if self.focus else STANDBY
+        if self.mode in (NIGHT, NIGHT_PEEK, STANDBY, FOCUS):
+            return rest                   # also the morning
         if self.mode == ACTIVE and now - self.last_input >= self.active_timeout:
-            return STANDBY
+            return rest
         return self.mode
 
     # -- input --------------------------------------------------------------
@@ -2469,7 +2531,7 @@ class App:
             self.transition(NIGHT if self.night else STANDBY, now)
         if self.mode == NIGHT:
             self.transition(NIGHT_PEEK, now)
-        elif self.mode == STANDBY:
+        elif self.mode in (STANDBY, FOCUS):
             self.page = 0
             self.transition(ACTIVE, now)
         elif self.mode == NIGHT_PEEK:
@@ -2503,6 +2565,8 @@ class App:
                 style, span = "fade", self.close_s
             self.reveal = (now, span, style, self.surface.copy()) if span > 0 else None
         self.overlay, self.overlay_at = overlay, now
+        if overlay == "focus":
+            self.focus_pick = self.focus_last     # a cancelled change is forgotten
         if overlay == "notifications":
             # Opening marks the feed read; the dots keep showing what was new.
             self.feed_new_after, self.feed_read_at = self.feed_read_at, time.time()
@@ -2535,9 +2599,18 @@ class App:
         elif kind == "confirm":
             self.open_overlay("busy", now)
             self.power_request = self.power_action
-        elif kind == "focus":
-            self.focus = (now, now + action[1])
-            LOG.info("focus timer: %s started", duration_label(action[1]))
+        elif kind == "focus_step":
+            self.focus_pick = step_focus(self.focus_pick, action[2])
+            self.overlay_at = now         # stepping keeps the dialog open
+        elif kind == "focus_start":
+            self.focus = (now, now + self.focus_pick)
+            LOG.info("focus timer: %s started", duration_label(self.focus_pick))
+            if self.focus_pick != self.focus_last:
+                self.focus_last = self.focus_pick
+                try:
+                    write_atomic(FOCUS_LAST_PATH, f"{self.focus_last:.0f}\n")
+                except OSError as exc:
+                    LOG.warning("focus duration not saved: %s", exc)
             self.open_overlay(None, now)
         elif kind == "focus_stop":
             LOG.info("focus timer: stopped with %s left",
@@ -2559,6 +2632,8 @@ class App:
                 self.focus_done = (now, end - start, wall)
                 if self.overlay and self.overlay != "busy":
                     self.open_overlay(None, now)   # the panel shows over the page
+            if self.mode == FOCUS:
+                self.transition(STANDBY, now)      # the pulses start from there
         if quiet:
             self.focus_done = None        # the night began before anyone tapped
 
@@ -2643,7 +2718,8 @@ class App:
                 self.touch_start = (self._event_pos(event), now)
                 # Feedback where the finger lands, at once; never at night,
                 # where it would be the light the room should not get.
-                if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE) and not self.night:
+                if (self.touch_s > 0 and self.mode in (STANDBY, ACTIVE, FOCUS)
+                        and not self.night):
                     self.glow_at = self.trail_from = self.touch_start
                     self.glow_strength = 1.0
             elif event.type in (pygame.MOUSEMOTION, pygame.FINGERMOTION):
@@ -2814,6 +2890,11 @@ class App:
             self.boot_frame(now, state, frame)
         elif self.mode == NIGHT_PEEK:
             p.peek(state, frame)
+        elif self.mode == FOCUS:
+            p.focus_screen(frame, self.focus_glow)
+            critical = state.first_critical()
+            if critical:
+                p.banner(critical)        # as on STANDBY, which FOCUS stands in for
         elif self.mode not in (NIGHT, DARK):
             critical = state.first_critical()
             top = 104 if critical else 64
@@ -2843,13 +2924,13 @@ class App:
                 p.power_dialog(self.overlay, self.power_action or "", self.power_error)
             if self.mode == ACTIVE and self.overlay == "focus":
                 left = self.focus[1] - now if self.focus else None
-                p.focus_dialog(self.focus_durations, left,
+                p.focus_dialog(self.focus_pick, left,
                                frame.wall + timedelta(seconds=left or 0))
             if self.focus_done:
                 p.focus_done(self.focus_done[1], self.focus_done[2])
         if self.reveal:
             self.compose_reveal(now)      # under the touch glow, which stays put
-        if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE):
+        if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE, FOCUS):
             self.trail = [point for point in self.trail if now - point[1] < self.touch_s]
             p.trail(self.trail, now, self.touch_s)
             if self.glow_at:
@@ -3066,7 +3147,11 @@ class App:
                         startup_mark("first frame")
                         LOG.info("start-up, seconds since boot: %s",
                                  ", ".join(f"{step} {at:.1f}" for step, at in STARTUP.items()))
-                    drawn, next_frame = key, now + IDLE_FRAME_S
+                    # The focus screen's glow drifts at focus.glow_fps, not
+                    # as an animation: the loop keeps polling at IDLE_POLL_HZ.
+                    drawn, next_frame = key, now + (
+                        1 / self.focus_fps if self.mode == FOCUS and self.focus_glow > 0
+                        else IDLE_FRAME_S)
                     if self.power_request:
                         # After "Shutting down…" is on the panel.
                         self.run_power(self.power_request)
@@ -3210,17 +3295,23 @@ def snapshot(app: App, out_dir: Path) -> int:
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)
-    # Focus timer: 25 min with 16.5 left on standby, the dialog without and
-    # with a running timer, and "Focus done" after the pulses.
+    # Focus timer: 25 min with 16.5 left on the focus screen (with and
+    # without a critical alert) and on the home page, the dialog without
+    # and with a running timer, and "Focus done" after the pulses.
     running = (now - 510.0, now + 990.0)
+    app.focus_pick = 1500.0
     for name, mode, overlay, focus, done in (
-            ("standby-focus", STANDBY, None, running, None),
+            ("focus-screen", FOCUS, None, running, None),
+            ("focus-screen-critical", FOCUS, None, running, None),
+            ("active-focus", ACTIVE, None, running, None),
             ("focus-choose", ACTIVE, "focus", None, None),
             ("focus-running", ACTIVE, "focus", running, None),
             ("standby-focus-done", STANDBY, None, None, (now - 60.0, 1500.0, day))):
         app.mode, app.page, app.level = mode, 0, None
         app.overlay, app.focus, app.focus_done = overlay, focus, done
         app.source.state.data = fresh(base, day)
+        if name.endswith("critical"):
+            app.source.state.data = critical(app.source.state.data)
         app.source.state.fetched_at = now
         flip.shown, flip.prev = None, ""
         app.render(now, day)

@@ -58,6 +58,7 @@ Screens:
 | `NIGHT`      | `night.start` to `night.end`        | 0          |
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
 | `DARK`       | moon in the `ACTIVE` footer, until the next tap | 0 |
+| `FOCUS`      | instead of `STANDBY` while a focus timer runs | 30 %   |
 | `BOOT`       | client start within `boot.within` of a system boot, not at night | 0 → 40 % |
 
 `BOOT` in four steps: three soft glows (`theme.boot_glow_1..3`, deep teal
@@ -554,8 +555,9 @@ tap or swipe, which wakes as from `STANDBY` (day: `ACTIVE`) or `NIGHT`
 
 Options page: the theme of `ACTIVE` (Dark / Light in the header; light is
 for a sunlit room where the dark one no longer reads, `STANDBY`, night,
-boot and the power screen stay dark), brightness of standby, active and
-night peek (5 % steps, the panel shows a new level for 2 s), night start
+boot and the power screen stay dark), brightness of standby, active,
+night peek and the focus screen (5 % steps, the panel shows a new level
+for 2 s), night start
 and end (15 min steps) and the standby contrast (`high`: no grey text on
 `STANDBY`). Every change
 applies and saves at once to `~/.config/desk-display/settings.yml`, only
@@ -584,24 +586,44 @@ sudo reboot                                 # the lingering user manager picks u
 
 ### Focus timer
 
-A tap on the clock (`home` in `ACTIVE`, by day only) opens a dialog with
-one button per `focus.durations` (15, 25, 50 min) and Cancel. While a timer
-runs, a teal bar under the clock shrinks with the time left and the date
-line ends in "· 17 min" (without "Focus": the longest date ran into the
-climate column with it), on `STANDBY` too; another tap on the clock shows
-the minutes left, the end time, Stop and Keep going. A tap beside the
-dialog or 10 s without one cancels, as in the power dialog. No Pomodoro
-cycles, no break timer.
+A tap on the clock (`home` in `ACTIVE`, by day only) opens a dialog with a
+stepper (5 min steps, 5 min to 2 h) and Cancel / Start. The stepper starts
+at the duration last started, kept in
+`~/.local/state/desk-display/focus_last` (so a deploy restart keeps it;
+the first time `focus.default`, 25 min); Cancel forgets a change. While a
+timer runs, another tap on the clock shows the minutes left, the end time,
+Stop and Keep going. A tap beside the dialog or 10 s without one cancels,
+as in the power dialog; each step restarts the 10 s. No Pomodoro cycles,
+no break timer.
 
-The end, by day: the backlight pulses three times (1.2 s each; on
-`STANDBY` up to the active level, in `ACTIVE` down to the standby level),
+While a timer runs, `FOCUS` stands in for `STANDBY`: after
+`timeouts.active` the panel goes there instead, a tap opens `ACTIVE` as
+usual. It shows the boot glow over the whole panel (`focus.glow`, 1.0; 0
+a plain background), centred the minutes left in the night clock's light
+face (no seconds: a ticking number pulls the eye), "min left · ends
+22:03", a bar shrinking with the time left, and the clock small in the
+corner; a critical alert shows as a banner, as on `STANDBY`. Its own
+brightness (`brightness.focus`, 30 %, on the options page): at the standby
+level the glow all but vanishes. The glow is drawn at `focus.glow_fps`
+(10; measured in the loop on AstraeusNX: ~9, the loop draws at its first
+20 Hz poll after each 100 ms), not as an animation, so input is still
+polled at 20 Hz; the `ACTIVE` glow runs at 30. CPU and temperature on Eos
+with the focus screen up for a while are not measured yet. On the `home`
+page of `ACTIVE` a teal bar under the clock shrinks with the time left
+and the date line ends in "· 17 min" (without "Focus": the longest date
+ran into the climate column with it).
+
+The end, by day: `FOCUS` gives way to `STANDBY`, and the backlight pulses
+three times (1.2 s each; on `STANDBY` up to the active level, in `ACTIVE`
+down to the standby level),
 then "Focus done" with the duration and end time holds over the page until
 the next tap or swipe. That tap does nothing else in `ACTIVE`; on
 `STANDBY` it wakes as usual. Eos has no speaker, so a timer nobody looks at
 goes unnoticed: meant for focus at the desk, not as a kitchen timer. At
 night (also in an `ACTIVE` opened from the peek, which offers no timer) and
-in `DARK` it ends without light; the night also clears a "Focus done" left
-standing. The timer counts on the monotonic clock and is not persisted: a
+in `DARK` it ends without light; at night start `FOCUS` gives way to
+`NIGHT` like `STANDBY` (the timer counts on), and the night also clears a
+"Focus done" left standing. The timer counts on the monotonic clock and is not persisted: a
 client restart (also a deploy) drops it. The journal logs start, stop and
 end (`focus timer: ...`).
 

@@ -107,11 +107,20 @@ timeouts:
   peek: 15s         # NIGHT_PEEK -> NIGHT
 
 focus:
-  # Focus timer: a tap on the clock in ACTIVE (by day) offers one to four
-  # durations. By day its end pulses the backlight and holds "Focus done"
-  # until a tap; at night and while DARK it ends without light. Not kept
-  # across a client restart.
-  durations: [15m, 25m, 50m]
+  # Focus timer: a tap on the clock in ACTIVE (by day) opens a stepper,
+  # 5 min steps up to 2 h, starting at the duration last started (kept in
+  # ~/.local/state/desk-display/focus_last), the first time at this one.
+  # While it runs, the focus screen stands in for STANDBY. By day its end
+  # pulses the backlight and holds "Focus done" until a tap; at night and
+  # while DARK it ends without light. A running timer is not kept across a
+  # client restart.
+  default: 25m
+  # The focus screen's background: the boot glow at this strength (0: plain
+  # background, one frame a second), drawn at glow_fps (at most 20, the
+  # input poll). It drifts on 7.5-13 s cycles, 10 fps keeps it smooth at a
+  # third of the 30 fps the ACTIVE glow costs.
+  glow: 1.0
+  glow_fps: 10
 
 night:
   # Backlight off, no alerts. Quote the times: unquoted 23:00 is a base-60
@@ -124,6 +133,9 @@ brightness:
   standby: 0.15
   active: 1.0
   night_peek: 0.05
+  # Focus screen, STANDBY while a focus timer runs: bright enough for the
+  # glow, which all but vanishes at the standby level.
+  focus: 0.3
   # Boot screen, reached at the end of the intro.
   boot: 0.4
   # Left on the panel when the client stops; systemd-backlight restores it
