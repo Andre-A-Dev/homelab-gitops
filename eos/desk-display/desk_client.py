@@ -1810,10 +1810,13 @@ class Painter:
     def options(self, settings: dict, saved: bool, version: str, load: str) -> None:
         """Settings page: theme of ACTIVE, brightness, night times, standby
         contrast. Every change applies and saves at once
-        (App.change_settings). The footer adds the machine's CPU use and
-        temperature (SystemLoad) to the version."""
+        (App.change_settings). Beside the heading the machine's CPU, RAM and
+        temperature (SystemLoad), on the heading's baseline."""
         t = self.t
-        self.text("heading", "Settings", t.text, (64, 40))
+        heading = self.text("heading", "Settings", t.text, (64, 40))
+        baseline = heading.y + t.fonts["heading"].get_ascent()
+        self.text("label", load, t.muted,
+                  (heading.right + 40, baseline - t.fonts["label"].get_ascent()))
         close = self.icon("close", 40, t.muted)
         close_rect = self.s.blit(close, close.get_rect(center=(self.width - 64 - 20, 64)))
         self.hit(close_rect, ("close",))
@@ -1839,8 +1842,7 @@ class Painter:
         if saved:
             self.text("label", "Saved", t.muted, (self.width - 64, self.height - 82), "topright")
         # The code that runs: after a push, whether the new one is up.
-        self.text("label", f"{version} · {load}", t.muted, (self.width // 2, self.height - 82),
-                  "midtop")
+        self.text("label", version, t.muted, (self.width // 2, self.height - 82), "midtop")
 
     DIALOG_SHADE = 170           # alpha of the black over the page behind the dialog
 
@@ -2345,12 +2347,13 @@ def wlan_status() -> str | None:
 
 
 class SystemLoad:
-    """CPU use and temperature of this machine for the options page footer,
-    "CPU 9 % · 50 °C": CPU from two /proc/stat samples at least a second
-    apart (a tap redraws at once, a few ms would be noise), temperature
-    from the first thermal zone (the SoC on a Pi). A baseline older than
-    STALE_S is dropped: the page was closed, and an average over that time
-    is not now; until the next sample CPU shows "–"."""
+    """CPU, RAM and temperature of this machine for the options page header,
+    "CPU 9 % · RAM 18 % · 50 °C": CPU from two /proc/stat samples at least
+    a second apart (a tap redraws at once, a few ms would be noise), RAM as
+    the share not available (MemAvailable: page cache counts as free),
+    temperature from the first thermal zone (the SoC on a Pi). A baseline
+    older than STALE_S is dropped: the page was closed, and an average over
+    that time is not now; until the next sample CPU shows "–"."""
 
     MIN_S = 1.0
     STALE_S = 5.0
@@ -2369,6 +2372,13 @@ class SystemLoad:
                 self._cpu = round(100 * busy / total) if total > 0 else None
             self._sample = sample
         parts = [f"CPU {self._cpu} %" if self._cpu is not None else "CPU –"]
+        try:
+            with open("/proc/meminfo", encoding="utf-8") as meminfo:
+                kb = {k: int(v.split()[0]) for k, v in (line.split(":", 1) for line in meminfo)
+                      if k in ("MemTotal", "MemAvailable")}
+            parts.append(f"RAM {round(100 * (1 - kb['MemAvailable'] / kb['MemTotal']))} %")
+        except (OSError, ValueError, KeyError, ZeroDivisionError):
+            pass                                  # no meminfo: leave RAM out
         try:
             millis = int(Path("/sys/class/thermal/thermal_zone0/temp").read_text(encoding="utf-8"))
             parts.append(f"{millis / 1000:.0f} °C")
@@ -2628,7 +2638,7 @@ class App:
             parse_duration(config.get("metrics.interval"), 60.0), self.commit)
         # The footer's WLAN note when data stops coming; replaced in snapshots.
         self.wlan_probe = wlan_status
-        # CPU and temperature on the options page; replaced in snapshots.
+        # CPU, RAM and temperature on the options page; replaced in snapshots.
         self.load_probe = SystemLoad()
         # Overlays, ACTIVE only: None, "week", "options", "power" (choose),
         # "confirm", "busy" (command sent) or "failed".
@@ -3735,8 +3745,8 @@ def snapshot(app: App, out_dir: Path) -> int:
     app.feed_read_at = app.feed_new_after = datetime(2026, 11, 16, 7, 0).timestamp()
     # The footer's WLAN note on "standby-stale", not this machine's network.
     app.wlan_probe = lambda: "WLAN -71 dBm"
-    # The options footer's load, not this machine's.
-    app.load_probe = lambda now: "CPU 9 % · 50 °C"
+    # The options header's load, not this machine's.
+    app.load_probe = lambda now: "CPU 9 % · RAM 18 % · 50 °C"
 
     def fresh(data: dict, wall: datetime) -> dict:
         data = copy.deepcopy(data)
