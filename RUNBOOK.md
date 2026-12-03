@@ -517,6 +517,39 @@ Verify in a new session: `/sandbox` shows the sandbox enabled, then let Claude r
 
 ---
 
+## Phone SSH Key (Termius)
+
+The phone logs in with a Termius biometric key: ECDSA P-256, generated in the Android Keystore, not exportable, not synced to the Termius cloud, every use confirmed by fingerprint. Termius' `Export to…` appends the public key over an existing SSH login of the phone. With password login off (see [Disable SSH Password Login](#disable-ssh-password-login)), a host the phone can't reach yet gets the key from a workstation instead.
+
+### Add the key to a new host
+
+The public key is already in `authorized_keys` on every existing host. Copy the line from there, on a workstation with admin access to both hosts (fish):
+
+```fish
+set k (ssh mnemosyne 'grep "ecdsa-sha2-nistp256 " ~/.ssh/authorized_keys')
+count $k                                   # 1; more means a second ECDSA key, pick the line by fingerprint
+echo $k | ssh-keygen -lf -                 # 256 SHA256:<phone fingerprint> ... (ECDSA)
+ssh <new-host> 'grep -c "ecdsa-sha2-nistp256 " ~/.ssh/authorized_keys'   # 0 (exit code 1 is expected)
+echo $k | ssh <new-host> 'cat >> ~/.ssh/authorized_keys'
+```
+
+In Termius, add the host (LAN address, plus a second entry with the Tailscale address if needed), link the biometric key to every entry and store no password. Connect once and confirm with the fingerprint, then check on the host:
+
+```bash
+journalctl --since -1h -t sshd-session | grep "Accepted publickey"   # ECDSA SHA256:<phone fingerprint>
+```
+
+### New phone or new key
+
+1. Termius: `Keychain` → `+` → `New biometric key` → name → `Generate`.
+2. Get its public key to a workstation and append it on every host as above (`echo $k | ssh $h 'cat >> ~/.ssh/authorized_keys'` per host). `Export to…` only works where the phone can already log in.
+3. Link the key in every Termius host entry, then log in once per host.
+4. Remove the old phone's line on every host. Both keys are ECDSA, so match on the old key's base64 part, not on the key type.
+
+Android 17 blocks LAN connections per app: without the permission "Nearby devices", Termius fails with "No address" or a timeout, even by IP, and sshd sees nothing. Settings → Apps → Termius → Permissions → Nearby devices → Allow.
+
+---
+
 ## Disable SSH Password Login
 
 Every client needs a working key first (workstations, phone). Check that no password logins remain:
