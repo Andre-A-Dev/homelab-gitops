@@ -1715,20 +1715,20 @@ class Painter:
             if critical:
                 summary += f" · {critical} critical"
         else:
-            # Without the watchdog "ok" is a claim nobody checked.
-            summary = "No alerts" if silent else "All systems ok"
+            # Without the watchdog "ok" is a claim nobody checked. Checked,
+            # the green dot says it alone: text only where something is off.
+            summary = "No alerts" if silent else ""
         if f.stale:
             colour = self.t.muted
         elif silent and state.overall == "ok":
             colour = self.t.warning
         else:
             colour = self.t.status(state.overall)
-        self.dot(colour, (74, y + self.text_mid("label")), ring=f.stale)
-        left = self.text("label", summary, self.t.muted, (96, y))
-        new = sum(1 for item in state.feed if item.get("at", 0) > f.feed_read_at)
-        if new:
-            left = left.union(self.text("label", f" · {new} new", self.t.accent,
-                                        (left.right, y)))
+        mid = y + self.text_mid("label")
+        self.dot(colour, (74, mid), ring=f.stale)
+        # What is new the pill at the top shows (App.draw_pill).
+        left = (self.text("label", summary, self.t.muted, (96, y)) if summary
+                else pygame.Rect(65, mid - 9, 18, 18))
         if alerts or state.feed:
             self.hit(left.union(pygame.Rect(64, y, 0, left.h)), ("open", "notifications"))
         # Data health on the right: the homelab part, then each calendar
@@ -4318,6 +4318,11 @@ def snapshot(app: App, out_dir: Path) -> int:
         data["watchdog"], data["alerts"], data["overall"] = False, [], "ok"
         return data
 
+    def all_ok(data: dict) -> dict:
+        """Watchdog there, nothing firing: the footer's dot alone."""
+        data["alerts"], data["overall"] = [], "ok"
+        return data
+
     def gitea_stale(data: dict) -> dict:
         """Gitea unreachable for 2 h; nothing in progress, nothing due."""
         data["gitea"]["updated"] = day.timestamp() - 2 * 3600
@@ -4334,6 +4339,7 @@ def snapshot(app: App, out_dir: Path) -> int:
     # flip in progress (previous digits, share of the flip duration) or None
     scenarios = [
         ("standby", STANDBY, 0, day, fresh(base, day), 0, None),
+        ("standby-ok", STANDBY, 0, day, all_ok(fresh(base, day)), 0, None),
         ("active-home", ACTIVE, 0, day, fresh(base, day), 0, None),
         ("active-homelab", ACTIVE, 1, day, fresh(base, day), 0, None),
         ("active-heating", ACTIVE, 2, day, fresh(base, day), 0, None),

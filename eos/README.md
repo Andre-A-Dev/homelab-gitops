@@ -57,9 +57,15 @@ footer says "Work calendar 2 h old" past `source.calendar_stale_after`, or
 
 Alertmanager answering without the `Watchdog` alert means alerting itself
 may be broken, so "no alerts" proves nothing: the footer then says "No
-alerts" instead of "All systems ok" with an amber dot and "Watchdog silent"
-on the right, and the alert card says "Watchdog silent · Alerting may be
-broken". Same signal as the rack panel's watchdog row.
+alerts" with an amber dot and "Watchdog silent" on the right, and the
+alert card says "Watchdog silent · Alerting may be broken". Same signal as
+the rack panel's watchdog row.
+
+With the watchdog there and nothing firing, the footer shows the green dot
+alone: on a panel that sits on the desk all day a standing "All systems
+ok" is noise. Text appears only where something is off (alerts, "No
+alerts" without the watchdog, "Status unknown"), so the colour never
+carries the state on its own.
 
 Screens:
 
@@ -428,23 +434,24 @@ finger landing in the top 100 px and moving down pulls it, on `STANDBY`
 too (which wakes into `ACTIVE`); let go, it follows a flick, else it opens
 once past a third of the way. On the open centre a push up closes it the
 same way. A tap on the pill at the top, on the alert summary in the footer
-("2 alerts · 1 critical · 1 new") or on the critical banner slides it in,
-any tap slides it out. The pill is the shade's handle: grey in `ACTIVE`,
-on `STANDBY` only while something is new (then in the accent colour, as in
-`ACTIVE`), at the shade's lower edge while it moves or is open, never over
-a critical banner. Taps while it slides are ignored. A new feed entry by
-day makes it fade and come back three times (1.2 s each), then it holds
-the accent colour: once, since a pill that kept pulsing while something
-stays unread would pull the eye for hours. Not at night, not for the
-entries already there when the client starts (a deploy restarts it).
+("2 alerts · 1 critical", or the dot alone) or on the critical banner slides
+it in, any tap slides it out. The pill is the shade's handle: grey in
+`ACTIVE`, on `STANDBY` only while something is new (then in the accent
+colour, as in `ACTIVE`), at the shade's lower edge while it moves or is
+open, never over a critical banner. Taps while it slides are ignored. A new
+feed entry by day makes it fade and come back three times (1.2 s each), then
+it holds the accent colour: once, since a pill that kept pulsing while
+something stays unread would pull the eye for hours. Not at night, not for
+the entries already there when the client starts (a deploy restarts it).
 On top "Active · N": what fires now, critical first, with host, "since 6 h"
 from Alertmanager's `startsAt` (`since` in the state document, Unix seconds)
 and the summary. Below, the feed of the last `feed.days` (7), newest first,
 under a header per day ("Today", "Yesterday", "Monday 23"): an icon per
 kind, title, detail line and time. What does not fit counts as "+N older".
-A teal dot marks what is new since the centre was last opened; the footer
-counts it ("· 1 new", also on `STANDBY`, so the morning shows what happened
-at night), and opening the centre marks it read. That time lives on Eos in
+A teal dot marks what is new since the centre was last opened; the pill
+shows that there is some (in the accent colour, also on `STANDBY`, so the
+morning shows what happened at night), and opening the centre marks it
+read. That time lives on Eos in
 `~/.local/state/desk-display/feed_read`.
 
 `feed`: entries `{"at", "kind", "title", "detail", "severity"}`, `at` in
