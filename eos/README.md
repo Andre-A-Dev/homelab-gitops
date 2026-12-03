@@ -39,7 +39,9 @@ credentials (no auth, secrets or Caddy route of its own), and the
 rack-display collector stays the rack panel's alone.
 
 A failed refresh keeps the last good copy: homelab and climate as one block
-(the footer then says "No data for N min"), each calendar on its own.
+(the footer then says "No data for N min"), each calendar on its own (the
+footer says "Work calendar 2 h old" past `source.calendar_stale_after`, or
+"Work calendar: no data" if it never loaded).
 
 Screens:
 
@@ -166,7 +168,8 @@ Work; moved there from Outlook.com on 2026-11-16). Every 15 minutes
 (RFC 4791) with a time range of today to today + 8 days and `<C:expand>`:
 Nextcloud returns only that window, recurrences already resolved into single
 instances (date-times in UTC). `icalendar` parses each instance; cancelled
-events are dropped. Credentials: `DESK_CALENDAR_USER` plus an app password
+events are dropped, an unreadable one is skipped and counted in the log, so
+it cannot pin its calendar to the last copy. Credentials: `DESK_CALENDAR_USER` plus an app password
 of its own (`DESK_CALENDAR_PASSWORD`, revocable for Eos alone), URLs from
 `DESK_CALENDAR_PRIVATE_URL` / `DESK_CALENDAR_WORK_URL`. None of it is
 logged, only the calendar name and HTTP status. An unset URL leaves that
@@ -182,12 +185,17 @@ calendar out.
 
 No `calendar` key shows "No calendar data"; an empty list "Nothing planned".
 
+`calendar_updated`: per configured calendar, the Unix time of its last
+successful fetch, `null` until the first one. The footer warns from it (see
+above); without the key there is no calendar warning.
+
 The `week` page shows the next seven days from today (rolling, not Mon–Sun)
 as an agenda in two columns: a header per day, one line per event (marker,
 time or "all day", title in 26 px), all-day events first, today's finished
 events dimmed, a free day in one line ("Sat 21 · free"). A day stays in one
 column if it fits; a longer one continues on the right under "(cont.)";
-what does not fit at all shows as "+N more". A grid of seven columns was
+what does not fit at all shows as "+N more", or, when only free days are
+left, as "Sat 21 – Sun 22 · free". A grid of seven columns was
 tried first: at the real 7" size its 148 px columns left 2.4 mm text,
 unreadable at arm's length. A month view was rejected for the same reason.
 
@@ -220,6 +228,18 @@ unreadable at arm's length. A month view was rejected for the same reason.
   AstraeusNX in the LAN (CalDAV test 2026-11-16); Eos sits in the same LAN.
 - Node setup: `claude-ro`, Node Exporter, scrape target, heartbeat alert,
   pull deploy, systemd unit for the client.
+- Backlight during boot: until the client runs, the panel sits at the
+  kernel's default brightness, full at 3 a.m. after a power cut. Find a way
+  to boot dark (overlay parameter or a udev rule writing `brightness` 0 on
+  `add`) and check it at night.
+- Time zone: `timedatectl` must say `Europe/Berlin`; Raspberry Pi OS does
+  not set it on its own. Night mode and every calendar time (`to_local`)
+  follow the system zone.
+- Clock before NTP: the Pi 4 has no RTC, so after a power cut the time is
+  the last saved one (`fake-hwclock`) until NTP syncs, and night mode can
+  pick the wrong side. Decide between `After=time-sync.target` with
+  `systemd-time-wait-sync.service` (no clock at all without network) and
+  starting at once (wrong clock for a few seconds when WLAN is up).
 
 Settled: the panel ships with DSI cables for Pi 1–4 and for Pi 5, a GPIO
 power cable and screws (product data; Berrybase lists it as "Portrait", same

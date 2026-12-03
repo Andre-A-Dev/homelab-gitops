@@ -146,6 +146,10 @@
       "all_day": false
     }
   ],
+  "calendar_updated": {
+    "private": 1794861600,
+    "work": 1794861600
+  },
   "climate": {
     "indoor": {
       "temperature_c": 20.3,

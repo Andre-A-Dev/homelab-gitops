@@ -3,8 +3,8 @@
 
 Desk panel in the office, which is also the bedroom: clock and room climate
 at rest, the homelab on touch, dark at night. Draws everything locally from
-one JSON state document (the planned "desk" view of the rack-display
-collector; until that exists, mock_state.json).
+one JSON state document, built on Eos itself by sources.py (or read from
+mock_state.json for development).
 
 Screens:
     STANDBY     clock, date, room climate, homelab status line. Dimmed.
@@ -206,6 +206,13 @@ class State:
         end = day + timedelta(days=1)
         hits = [item for item in events if item[0] < end and item[1] > day]
         return sorted(hits, key=lambda item: not item[2].get("all_day"))
+
+    def calendar_ages(self, wall: datetime) -> list[tuple[str, float | None]]:
+        """(calendar, seconds since its last successful fetch or None if it
+        never loaded) per configured calendar. Empty without the key (mock)."""
+        updated = self.data.get("calendar_updated") or {}
+        return [(name, None if at is None else wall.timestamp() - at)
+                for name, at in updated.items()]
 
     def first_critical(self) -> dict | None:
         return next((a for a in self.alerts if a.get("severity") == "critical"),
@@ -413,6 +420,7 @@ class Frame:
     now: float                # monotonic, drives animations
     state_age: float          # seconds since the last successful poll
     stale_after: float
+    calendar_stale_after: float
     climate_stale_after: float
     co2_warning: float
     co2_critical: float
@@ -635,6 +643,7 @@ class Painter:
         bottom = columns[0].bottom
         day_h, event_h = self.AGENDA_DAY_H, self.AGENDA_EVENT_H
         column, y, hidden = 0, top, 0
+        free: list[datetime] = []          # trailing free days that did not fit
         for i, (day, is_today, events) in enumerate(days):
             block = day_h + len(events) * event_h
             head = day_h + (event_h if events else 0)    # header plus first event
@@ -645,6 +654,8 @@ class Painter:
                 column, y = 1, top
             elif y + head > bottom:
                 hidden = sum(len(d[2]) for d in days[i:])
+                # Only free days left: say so, or the week seems to end here.
+                free = [] if hidden else [d[0] for d in days[i:]]
                 break
             self.agenda_day(columns[column], y, day, is_today, not events)
             y += day_h
@@ -663,6 +674,12 @@ class Painter:
                 break
         if hidden:
             self.text("label", f"+{hidden} more", self.t.muted,
+                      (columns[1].x, min(y, bottom - 28)))
+        elif free:
+            span = f"{free[0]:%a} {free[0].day}"
+            if len(free) > 1:
+                span += f" – {free[-1]:%a} {free[-1].day}"
+            self.text("label", f"{span} · free", self.t.muted,
                       (columns[1].x, min(y, bottom - 28)))
 
     def agenda_day(self, col: pygame.Rect, y: int, day: datetime,
@@ -737,10 +754,21 @@ class Painter:
         else:
             summary = "All systems ok"
         self.dot(self.t.status(state.overall), (74, y + 16))
-        self.text("label", summary, self.t.muted, (96, y))
+        left = self.text("label", summary, self.t.muted, (96, y))
+        # Data health on the right: the homelab part, then each calendar
+        # that failed for longer than calendar_stale_after or never loaded.
+        notes = []
         if f.state_age > f.stale_after:
-            self.text("label", f"No data for {age_text(f.state_age)}",
-                      self.t.warning, (self.width - 64, y), "topright")
+            notes.append(f"No data for {age_text(f.state_age)}")
+        for name, age in state.calendar_ages(f.wall):
+            if age is None:
+                notes.append(f"{name.title()} calendar: no data")
+            elif age > f.calendar_stale_after:
+                notes.append(f"{name.title()} calendar {age_text(age)} old")
+        if notes:
+            self.text("label", " · ".join(notes), self.t.warning,
+                      (self.width - 64, y), "topright",
+                      max_width=self.width - 64 - left.right - 48)
 
     def banner(self, alert: dict) -> None:
         pygame.draw.rect(self.s, self.t.critical, (0, 0, self.width, 64))
@@ -875,6 +903,8 @@ class App:
                 calendar_refresh=parse_duration(config.get("source.calendar_refresh"), 900.0),
             ))
         self.stale_after = parse_duration(config.get("source.stale_after"), 120.0)
+        self.calendar_stale_after = parse_duration(
+            config.get("source.calendar_stale_after"), 3600.0)
         self.climate_stale_after = parse_duration(config.get("climate.stale_after"), 2700.0)
         self.co2_warning = float(config.get("climate.co2_warning", 1000))
         self.co2_critical = float(config.get("climate.co2_critical", 1400))
@@ -1029,6 +1059,7 @@ class App:
             now=now,
             state_age=now - state.fetched_at if state.ever_fetched else 0.0,
             stale_after=self.stale_after,
+            calendar_stale_after=self.calendar_stale_after,
             climate_stale_after=self.climate_stale_after,
             co2_warning=self.co2_warning,
             co2_critical=self.co2_critical,
@@ -1145,6 +1176,8 @@ def snapshot(app: App, out_dir: Path) -> int:
         data = copy.deepcopy(data)
         for module in (data.get("climate") or {}).values():
             module["updated"] = wall.timestamp() - 240
+        for name in data.get("calendar_updated") or {}:
+            data["calendar_updated"][name] = wall.timestamp() - 300
         return data
 
     def critical(data: dict) -> dict:
@@ -1154,9 +1187,12 @@ def snapshot(app: App, out_dir: Path) -> int:
             "summary": "Local backup has not succeeded in over 30 hours"})
         return data
 
-    def stale_climate(data: dict) -> dict:
+    def stale(data: dict) -> dict:
         data["climate"]["indoor"]["updated"] = day.timestamp() - 3600
         data["climate"]["indoor"]["co2_ppm"] = 0
+        # One calendar failing for hours, the other never loaded.
+        data["calendar_updated"] = {"private": day.timestamp() - 3 * 3600,
+                                    "work": None}
         return data
 
     flip = app.painter.flip
@@ -1171,7 +1207,7 @@ def snapshot(app: App, out_dir: Path) -> int:
         ("active-homelab", ACTIVE, 2, day, fresh(base, day), 0, None),
         ("night-peek", NIGHT_PEEK, 0, night, fresh(base, night), 0, None),
         ("active-critical", ACTIVE, 0, day, critical(fresh(base, day)), 0, None),
-        ("standby-stale", STANDBY, 0, day, stale_climate(fresh(base, day)), 300, None),
+        ("standby-stale", STANDBY, 0, day, stale(fresh(base, day)), 300, None),
         ("flip-early", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.5)),
         ("flip-late", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.85)),
     ]

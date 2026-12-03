@@ -205,29 +205,42 @@ def fetch_calendar(url: str, name: str, auth: str | None) -> list[dict]:
     with urllib.request.urlopen(request, timeout=20) as response:
         tree = ElementTree.fromstring(response.read())
 
-    events = []
+    events, skipped = [], 0
     for data in tree.iter(f"{CALDAV}calendar-data"):
         if not (data.text or "").strip():
             continue
         for event in icalendar.Calendar.from_ical(data.text).walk("VEVENT"):
             if str(event.get("STATUS", "")).upper() == "CANCELLED":
                 continue
-            start_value = event["DTSTART"].dt
-            all_day = not isinstance(start_value, datetime)
-            if "DTEND" in event:
-                end_value = event["DTEND"].dt
-            elif "DURATION" in event:
-                end_value = start_value + event["DURATION"].dt
-            else:   # RFC 5545: a date lasts one day, a date-time no time at all
-                end_value = start_value + timedelta(days=1) if all_day else start_value
-            events.append({
-                "start": _ical_iso(start_value),
-                "end": _ical_iso(end_value),
-                "title": str(event.get("SUMMARY", "")),
-                "calendar": name,
-                "all_day": all_day,
-            })
+            # One unreadable event (no DTSTART, say) is skipped, not allowed
+            # to fail the calendar: that would pin the whole calendar to its
+            # last copy for as long as the event stays in the window.
+            try:
+                events.append(_event(event, name))
+            except (KeyError, TypeError, ValueError, AttributeError):
+                skipped += 1
+    if skipped:
+        # A count only: the event itself would put its title in the log.
+        LOG.warning("calendar %s: skipped %d unreadable events", name, skipped)
     return events
+
+
+def _event(event: Any, name: str) -> dict:
+    start_value = event["DTSTART"].dt
+    all_day = not isinstance(start_value, datetime)
+    if "DTEND" in event:
+        end_value = event["DTEND"].dt
+    elif "DURATION" in event:
+        end_value = start_value + event["DURATION"].dt
+    else:   # RFC 5545: a date lasts one day, a date-time no time at all
+        end_value = start_value + timedelta(days=1) if all_day else start_value
+    return {
+        "start": _ical_iso(start_value),
+        "end": _ical_iso(end_value),
+        "title": str(event.get("SUMMARY", "")),
+        "calendar": name,
+        "all_day": all_day,
+    }
 
 
 def basic_auth(user: str, password: str) -> str | None:
@@ -262,6 +275,10 @@ class Collector:
         self.homelab_at = 0.0              # monotonic time of the last success
         self.calendars: dict[str, list[dict]] = {}
         self.calendar: list[dict] | None = None
+        # name -> Unix time of the last successful fetch, None until then.
+        # A failed fetch keeps the last copy; this lets the client say how old
+        # it is instead of showing old data as current.
+        self.calendar_updated: dict[str, float | None] = dict.fromkeys(calendars)
         self._stop = threading.Event()
 
     def start(self) -> None:
@@ -280,6 +297,8 @@ class Collector:
             document = dict(self.homelab)
             if self.calendar is not None:
                 document["calendar"] = self.calendar
+            if self.calendar_updated:
+                document["calendar_updated"] = dict(self.calendar_updated)
             return document, self.homelab_at
 
     def _run(self) -> None:
@@ -321,6 +340,8 @@ class Collector:
         for name, url in self.calendar_urls.items():
             try:
                 self.calendars[name] = fetch_calendar(url, name, self.calendar_auth)
+                with self.lock:
+                    self.calendar_updated[name] = time.time()
             except Exception as exc:  # noqa: BLE001 - parse errors too
                 # Name the calendar, never the link. Only the type and an
                 # HTTP status: some exception texts (InvalidURL, for one)

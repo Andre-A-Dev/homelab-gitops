@@ -9,7 +9,8 @@ display:
   active_area_mm: [154.56, 86.94]
   # "kmsdrm" on Eos, "window" on a workstation (or DESK_DISPLAY_BACKEND=window).
   backend: kmsdrm
-  # Nothing animates, so a low rate only costs touch latency.
+  # Frame rate at rest; the loop runs at 30 fps only while something
+  # animates (see animation). A low rate here only costs touch latency.
   fps: 10
 
 source:
@@ -27,6 +28,10 @@ source:
   calendar_refresh: 15m
   # No homelab data within this window -> the footer says so.
   stale_after: 2m
+  # A calendar whose last successful fetch is older -> the footer says so
+  # ("Work calendar 2 h old"); four missed refreshes. A calendar that never
+  # loaded shows at once ("Work calendar: no data").
+  calendar_stale_after: 1h
 
 hosts:
   # Homelab page and footer, in this order. A host is up when any of its
