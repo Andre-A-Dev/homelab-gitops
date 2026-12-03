@@ -40,6 +40,16 @@
       "since": 1794603600
     }
   ],
+  "feed": [
+    {"at": 1794835200, "start": 1794834120, "kind": "alert", "title": "ExporterDown resolved", "detail": "zephyros · Exporter not reachable", "severity": "warning"},
+    {"at": 1794805380, "kind": "backup", "title": "Backups ok", "detail": "local 02:15 · offsite 02:15, 06:03 · verified 04:02", "severity": "ok"},
+    {"at": 1794745440, "kind": "deploy", "title": "Deploy ok", "detail": "1 stack · 06fe0f4", "severity": "ok"},
+    {"at": 1794741480, "kind": "household", "title": "Washing machine finished", "detail": "", "severity": "info"},
+    {"at": 1794718860, "kind": "backup", "title": "Backups ok", "detail": "local 02:15 · offsite 02:15, 06:01 · verified 04:02", "severity": "ok"},
+    {"at": 1794632460, "kind": "backup", "title": "Backups ok", "detail": "local 02:15 · offsite 02:15, 06:01 · verified 04:02", "severity": "ok"},
+    {"at": 1794546120, "kind": "backup", "title": "Backups ok", "detail": "local 02:15 · offsite 02:15, 06:02 · verified 04:02 · maintenance 05:06", "severity": "ok"},
+    {"at": 1794302460, "kind": "update", "title": "System update · 5 hosts", "detail": "68 packages · reboot: Daidalos", "severity": "ok"}
+  ],
   "calendar": [
     {
       "start": "2026-11-16T09:30:00+01:00",

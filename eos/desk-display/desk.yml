@@ -55,6 +55,18 @@ source:
   # loaded shows at once ("Work calendar: no data").
   calendar_stale_after: 1h
 
+feed:
+  # Notification centre (tap on the alert summary or the banner): alerts as
+  # Alertmanager sends them to ntfy (no silenced, muted or watchdog ones),
+  # recorded while the client runs, plus backups, system updates and deploys
+  # from Prometheus. Older entries drop out.
+  days: 7
+  # Backups, updates and deploys: one round of range queries this often.
+  refresh: 5m
+  # Deploys name these stacks only as a count ("1 stack"): the job search
+  # never shows on the panel.
+  hide_stacks: [jobiris]
+
 hosts:
   # Homelab page and footer, in this order. A host is up when any of its
   # sources has up == 1; otherwise off (grey) if a source carries

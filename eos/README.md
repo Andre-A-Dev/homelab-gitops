@@ -30,7 +30,8 @@ background thread of the client, so a slow network never stalls the clock:
 | Data             | Source                                                  | Every |
 |------------------|---------------------------------------------------------|-------|
 | hosts, `overall` | Prometheus `up`, host list in `desk.yml`                | 15 s  |
-| alerts           | Alertmanager API (silences respected; no watchdog/info) | 15 s  |
+| alerts           | Alertmanager API (silences and mute intervals respected; no watchdog/info) | 15 s  |
+| feed             | alerts as above (info included) plus Prometheus: backups, system updates, deploys | 15 s / 5 min |
 | climate          | Prometheus, Netatmo exporter                            | 15 s  |
 | climate_history  | Prometheus range query, Netatmo exporter, last 24 h     | 5 min |
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
@@ -202,7 +203,7 @@ Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans/Mono.
 `name` and `state` (`up`, `off` for a missing host with `ephemeral="true"`,
 `down` otherwise; same rule as the rack panel). `alerts` and `overall` follow
 the rack panel's `state.json`; each alert also carries `since` (see the
-alert list below).
+notification centre below).
 
 | Field                            | Source (Prometheus, verified 2026-11-16)                   |
 |----------------------------------|------------------------------------------------------------|
@@ -317,12 +318,43 @@ normal-vision separation, contrast); `accent` with `cal_work` failed it.
 The light pair (`theme_light`) passed the same check against its `bg`.
 Lines are 3 px, drawn at 2x and scaled down, cached per minute.
 
-A tap on the alert summary in the footer ("2 alerts · 1 critical") or on
-the critical banner opens the alert list, any tap closes it: a header per
-severity ("Critical · 1", so the dot colour is not the only cue), per
-alert the name, host, "since 6 h" from Alertmanager's `startsAt` (`since`
-in the state document, Unix seconds) and the summary below. What does not
-fit shows as "+N more".
+A tap on the alert summary in the footer ("2 alerts · 1 critical · 1 new")
+or on the critical banner opens the notification centre, any tap closes it.
+On top "Active · N": what fires now, critical first, with host, "since 6 h"
+from Alertmanager's `startsAt` (`since` in the state document, Unix seconds)
+and the summary. Below, the feed of the last `feed.days` (7), newest first,
+under a header per day ("Today", "Yesterday", "Monday 23"): an icon per
+kind, title, detail line and time. What does not fit counts as "+N older".
+A teal dot marks what is new since the centre was last opened; the footer
+counts it ("· 1 new", also on `STANDBY`, so the morning shows what happened
+at night), and opening the centre marks it read. That time lives on Eos in
+`~/.local/state/desk-display/feed_read`.
+
+`feed`: entries `{"at", "kind", "title", "detail", "severity"}`, `at` in
+Unix seconds, plus `start` for a resolved alert:
+
+| Kind        | Source | Entry |
+|-------------|--------|-------|
+| `alert`     | Alertmanager, recorded by the client | once resolved: "ExporterDown resolved", host and summary, "14:02–14:20"; while it fires it is under "Active" |
+| `household`, `notice` | info alerts (`notify="appliance"`: washer, dryer; else the update window) | when it starts: its summary |
+| `backup`    | `backup_last_success_timestamp`, `restic_offsite_last_success_timestamp`, `backup_verify_last_run_timestamp` (+ `_exit_code`, `_fail_count`), `restic_maintenance_last_run_timestamp` (+ `_exit_code`) | one per night: "local 02:15 · offsite 02:15, 06:03 · verified 04:02" |
+| `update`    | `system_update_last_run_timestamp_seconds`, `_packages_upgraded_total`, `_exit_code`, `_reboot_required` per host | one per update window (runs within an hour): hosts, packages, failures, "reboot: Daidalos" |
+| `deploy`    | `deploy_last_info` from `mnemosyne/scripts/deploy-handler.sh` | only deploys that applied a stack, need a manual step or failed (2 of 31 on 2026-11-24/25) |
+
+The feed holds what the phone gets from ntfy, without ntfy: no topic names
+(write access to the phone) on Eos, no internet. Alerts come from
+Alertmanager, not Prometheus' `ALERTS`, which knows neither silences nor
+mute intervals (Nextcloud's `ServiceDown` fires every night in the
+`backup-window`, `status.mutedBy` drops it) and carries no summary.
+Alertmanager keeps no history, so the client records firings in
+`~/.local/state/desk-display/feed.json` (written safe against a power cut,
+kept `feed.days`). Gap: a firing that starts and ends while Eos is off is
+missing, Eos's own `NodeDown` first of all; one still firing at the start
+is picked up with its real start. Backups, updates and deploys come from
+Prometheus (hourly samples of the timestamp gauges, one `max_over_time` for
+the deploys) and are complete however long Eos was off. Stacks in
+`feed.hide_stacks` (`jobiris`) appear only as a count ("1 stack"). Not in
+the feed: Diun image updates and CI results (no metric).
 
 ## On the device (2026-11-20)
 

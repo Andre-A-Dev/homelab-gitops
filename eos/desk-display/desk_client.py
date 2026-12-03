@@ -55,7 +55,7 @@ from typing import Any, ClassVar
 
 import pygame
 import yaml
-from sources import Collector, basic_auth
+from sources import Collector, basic_auth, write_atomic
 
 LOG = logging.getLogger("desk-display")
 
@@ -81,7 +81,7 @@ HEATING_MODES = (1, 2, 3)
 # Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
 # page, on a climate card, on the alert summary or banner) and closed by
 # any tap.
-DETAILS = ("week", "rooms", "trends", "alerts")
+DETAILS = ("week", "rooms", "trends", "notifications")
 
 
 # --------------------------------------------------------------------------
@@ -188,6 +188,11 @@ class State:
         # (2026-11-16: four exact zeros in 7 days). 0 is missing, not fresh air.
         value = reading(self.climate("indoor"), "co2_ppm")
         return value if value and value > 0 else None
+
+    @property
+    def feed(self) -> list[dict]:
+        """Notification feed, newest first (sources.py, "notification feed")."""
+        return self.data.get("feed") or []
 
     @property
     def climate_history(self) -> dict:
@@ -523,6 +528,8 @@ class Frame:
     co2_warning: float
     co2_critical: float
     night: tuple[dtime, dtime]   # start, end: the band on the trends overlay
+    feed_read_at: float = 0.0    # Unix time: feed entries after it count as new
+    feed_new_after: float = 0.0  # the same before the centre was opened: its dots
 
 
 class FlipClock:
@@ -1173,55 +1180,89 @@ class Painter:
             pygame.draw.circle(self.s, colour, (x + 14, round(y)), 5)
             self.text("label", text, self.t.text, (x + 26, y), "midleft")
 
-    ALERT_H = 84
+    FEED_ROW_H, FEED_LINE_H = 76, 52     # with a detail line, without
+    FEED_ICONS: ClassVar[dict[str, str]] = {
+        "alert": "ring", "notice": "ring", "backup": "check",
+        "deploy": "deploy", "update": "update", "household": "washer"}
 
-    def alerts(self, state: State, f: Frame, top: int) -> None:
-        """Active alerts, critical first, under a header per severity (the
-        dot colour is not the only cue): name, host, since when, summary.
-        Opened by a tap on the alert summary or the banner."""
+    def notifications(self, state: State, f: Frame, top: int) -> None:
+        """Notification centre, opened by a tap on the alert summary or the
+        banner: what fires now, critical first, then the feed of the last
+        days, newest first, under a header per day. A teal dot marks what is
+        new since the centre was last opened; what does not fit is counted."""
         t = self.t
-        if not state.alerts:
-            self.text("event", "All systems ok", t.muted,
+        critical = [a for a in state.alerts if a.get("severity") == "critical"]
+        active = critical + [a for a in state.alerts if a not in critical]
+        rows = [(f"Active · {len(active)}", alert, True) for alert in active]
+        rows += [(self.feed_day(item["at"], f.wall), item, False) for item in state.feed]
+        if not rows:
+            self.text("event", "All systems ok · nothing new", t.muted,
                       (self.width // 2, (top + self.content_bottom) // 2), "center")
             return
         left, right = 64, self.width - 64
-        critical = [a for a in state.alerts if a.get("severity") == "critical"]
-        groups = (("Critical", critical),
-                  ("Warning", [a for a in state.alerts if a not in critical]))
-        y, shown = top + 8, 0
-        for title, group in groups:
-            if not group:
-                continue
-            if y + self.AGENDA_DAY_H + self.ALERT_H > self.content_bottom:
+        y, section, shown = top + 8, None, 0
+        for title, item, firing in rows:
+            height = self.FEED_ROW_H if firing or item.get("detail") else self.FEED_LINE_H
+            head = self.AGENDA_DAY_H + (8 if section else 0) if title != section else 0
+            # Room for "+N older" below unless this is the last row.
+            reserve = 34 if shown < len(rows) - 1 else 0
+            if y + head + height > self.content_bottom - reserve:
                 break
-            head = self.text("agenda_day", f"{title} · {len(group)}", t.muted, (left, y))
-            pygame.draw.line(self.s, t.hairline, (head.right + 14, head.centery),
-                             (right, head.centery))
-            y += self.AGENDA_DAY_H
-            for alert in group:
-                if y + self.ALERT_H > self.content_bottom:
-                    break
-                mid = y + 18
-                self.dot(t.status(alert.get("severity", "")), (left + 10, mid))
-                since = alert.get("since")
-                when = (self.text("label", f"since {age_text(f.wall.timestamp() - since)}",
-                                  t.muted, (right, mid), "midright")
-                        if since else pygame.Rect(right, mid, 0, 0))
-                name = self.text("event", alert.get("name", "?"), t.text,
-                                 (left + 34, mid), "midleft",
-                                 max_width=when.left - left - 34 - 24)
-                if alert.get("instance") and name.right + 16 < when.left - 24:
-                    self.text("label", alert["instance"], t.muted, (name.right + 16, mid),
-                              "midleft", max_width=when.left - 24 - name.right - 16)
-                if alert.get("summary"):
-                    self.text("agenda", alert["summary"], t.muted, (left + 34, mid + 22),
-                              max_width=right - left - 34)
-                y += self.ALERT_H
-                shown += 1
-            y += 8
-        if shown < len(state.alerts):
-            self.text("label", f"+{len(state.alerts) - shown} more", t.muted,
-                      (left + 34, min(y, self.content_bottom - 30)))
+            if title != section:
+                y += head - self.AGENDA_DAY_H
+                label = self.text("agenda_day", title, t.muted, (left, y))
+                pygame.draw.line(self.s, t.hairline, (label.right + 14, label.centery),
+                                 (right, label.centery))
+                y, section = y + self.AGENDA_DAY_H, title
+            mid = y + 18
+            if firing:
+                self.dot(t.status(item.get("severity", "")), (left + 16, mid))
+                since = item.get("since")
+                when = f"since {age_text(f.wall.timestamp() - since)}" if since else ""
+                title_text = item.get("name", "?")
+                detail, host = item.get("summary"), item.get("instance", "")
+            else:
+                self.feed_icon(item, (left + 16, mid))
+                start = item.get("start")
+                when = f"{datetime.fromtimestamp(item['at']):%H:%M}"
+                if start:
+                    when = f"{datetime.fromtimestamp(start):%H:%M}–{when}"
+                title_text = item.get("title", "?")
+                detail, host = item.get("detail"), ""
+            when_rect = self.text("label", when, t.muted, (right, mid), "midright")
+            if not firing and item["at"] > f.feed_new_after:
+                self.dot(t.accent, (when_rect.left - 18, mid), 5)
+            limit = when_rect.left - 48
+            name = self.text("event", title_text, t.text, (left + 48, mid), "midleft",
+                             max_width=limit - left - 48)
+            if host and name.right + 16 < limit:
+                self.text("label", host, t.muted, (name.right + 16, mid), "midleft",
+                          max_width=limit - name.right - 16)
+            if detail:
+                self.text("agenda", detail, t.muted, (left + 48, mid + 22),
+                          max_width=right - left - 48)
+            y += height
+            shown += 1
+        if shown < len(rows):
+            self.text("label", f"+{len(rows) - shown} older", t.muted,
+                      (left + 48, self.content_bottom - 34))
+
+    @staticmethod
+    def feed_day(at: float, wall: datetime) -> str:
+        day = datetime.fromtimestamp(at)
+        days = (wall.date() - day.date()).days
+        return "Today" if days == 0 else "Yesterday" if days == 1 else f"{day:%A} {day.day}"
+
+    def feed_icon(self, item: dict, center: tuple[int, int]) -> None:
+        """The kind's icon; status colour where something went wrong, green
+        for a good backup, grey otherwise."""
+        kind, severity = item.get("kind", ""), item.get("severity", "")
+        if kind in ("alert", "notice") or severity in ("warning", "critical"):
+            colour = self.t.status(severity)
+        else:
+            colour = self.t.ok if kind == "backup" else self.t.muted
+        image = self.icon(self.FEED_ICONS.get(kind, "ring"), 32, colour)
+        self.s.blit(image, image.get_rect(center=center))
 
     # -- overlays -----------------------------------------------------------
 
@@ -1245,8 +1286,12 @@ class Painter:
             summary = "All systems ok"
         self.dot(self.t.status(state.overall), (74, y + self.text_mid("label")))
         left = self.text("label", summary, self.t.muted, (96, y))
-        if alerts:
-            self.hit(left.union(pygame.Rect(64, y, 0, left.h)), ("open", "alerts"))
+        new = sum(1 for item in state.feed if item.get("at", 0) > f.feed_read_at)
+        if new:
+            left = left.union(self.text("label", f" · {new} new", self.t.accent,
+                                        (left.right, y)))
+        if alerts or state.feed:
+            self.hit(left.union(pygame.Rect(64, y, 0, left.h)), ("open", "notifications"))
         # Data health on the right: the homelab part, then each calendar
         # that failed for longer than calendar_stale_after or never loaded.
         notes = []
@@ -1264,7 +1309,7 @@ class Painter:
 
     def banner(self, alert: dict) -> None:
         pygame.draw.rect(self.s, self.t.critical, (0, 0, self.width, 64))
-        self.hit(pygame.Rect(0, 0, self.width, 64), ("open", "alerts"))
+        self.hit(pygame.Rect(0, 0, self.width, 64), ("open", "notifications"))
         line = alert.get("name", "critical alert")
         if alert.get("summary"):
             line += f" — {alert['summary']}"
@@ -1384,13 +1429,30 @@ class Painter:
     FOOTER_ICONS_W = 316         # moon, gear and power with their tap areas
 
     def icon(self, kind: str, size: int, colour) -> pygame.Surface:
-        """Gear, power, moon, close or wind, drawn at 4x and scaled down for smooth
-        curves (pygame draws thick arcs without anti-aliasing). Cached."""
+        """Gear, power, moon, close, wind and the feed's check, deploy, update,
+        washer and ring, drawn at 4x and scaled down for smooth curves (pygame
+        draws thick arcs without anti-aliasing). Cached."""
         key = (kind, size, tuple(colour))
         if key not in self._icons:
             s = 4 * size
             big = pygame.Surface((s, s), pygame.SRCALPHA)
             c, r, lw = s // 2, int(s * 0.36), max(1, int(s * 0.09))
+
+            def stroke(path: list[tuple[float, float]]) -> None:
+                """Stamped as dots along the path: round caps, no gaps in a curve."""
+                for (x0, y0), (x1, y1) in itertools.pairwise(path):
+                    n = max(1, int(math.hypot(x1 - x0, y1 - y0) * 6 / lw))
+                    for i in range(n + 1):
+                        pygame.draw.circle(big, colour, (round(x0 + (x1 - x0) * i / n),
+                                                         round(y0 + (y1 - y0) * i / n)),
+                                           lw // 2)
+
+            def circle(cx: float, cy: float, radius: float, a0: float = 0.0,
+                       a1: float = 2 * math.pi) -> list[tuple[float, float]]:
+                """Points of an arc, angles counter-clockwise from 3 o'clock."""
+                return [(cx + radius * math.cos(a), cy - radius * math.sin(a))
+                        for a in (a0 + (a1 - a0) * i / 48 for i in range(49))]
+
             if kind == "power":
                 rect = pygame.Rect(c - r, c - r, 2 * r, 2 * r)
                 pygame.draw.arc(big, colour, rect, math.radians(125), math.radians(415), lw)
@@ -1411,24 +1473,38 @@ class Painter:
                 pygame.draw.circle(big, (0, 0, 0, 0), (c + int(r * 0.55), c - int(r * 0.4)),
                                    int(r * 0.9))
             elif kind == "wind":
-                # Three air streams, the outer ones ending in a curl. Stamped
-                # as dots along the path: round caps and no gaps in the curl.
+                # Three air streams, the outer ones ending in a curl.
                 curl = 0.28 * r
                 for y, end, turn in ((c - 0.55 * r, c + 0.35 * r, 1),
                                      (c + 0.02 * r, c + 1.05 * r, 0),
                                      (c + 0.6 * r, c + 0.05 * r, -1)):
                     path = [(c - 1.05 * r, y), (end, y)]
                     if turn:                        # up and over (1) or down and under (-1)
-                        cy = y - turn * curl
-                        path += [(end + curl * math.cos(a), cy - curl * math.sin(a))
-                                 for a in (turn * math.pi * (-0.5 + 1.5 * i / 48)
-                                           for i in range(49))]
-                    for (x0, y0), (x1, y1) in itertools.pairwise(path):
-                        n = max(1, int(math.hypot(x1 - x0, y1 - y0) * 6 / lw))
-                        for i in range(n + 1):
-                            pygame.draw.circle(big, colour, (round(x0 + (x1 - x0) * i / n),
-                                                             round(y0 + (y1 - y0) * i / n)),
-                                               lw // 2)
+                        path += circle(end, y - turn * curl, curl,
+                                       -turn * math.pi / 2, turn * math.pi)
+                    stroke(path)
+            elif kind == "check":
+                stroke([(c - 0.8 * r, c + 0.05 * r), (c - 0.25 * r, c + 0.6 * r),
+                        (c + 0.9 * r, c - 0.6 * r)])
+            elif kind == "deploy":                  # arrow up out of a tray
+                stroke([(c, c + 0.35 * r), (c, c - 0.95 * r)])
+                stroke([(c - 0.5 * r, c - 0.45 * r), (c, c - 0.95 * r),
+                        (c + 0.5 * r, c - 0.45 * r)])
+                stroke([(c - 0.95 * r, c + 0.2 * r), (c - 0.95 * r, c + 0.95 * r),
+                        (c + 0.95 * r, c + 0.95 * r), (c + 0.95 * r, c + 0.2 * r)])
+            elif kind == "update":                  # circular arrow
+                path = circle(c, c, 0.85 * r, math.radians(60), math.radians(340))
+                stroke(path)
+                tip = path[0]
+                stroke([(tip[0] - 0.55 * r, tip[1] - 0.05 * r), tip,
+                        (tip[0] - 0.1 * r, tip[1] + 0.5 * r)])
+            elif kind == "washer":
+                stroke([(c - 0.85 * r, c - r), (c + 0.85 * r, c - r), (c + 0.85 * r, c + r),
+                        (c - 0.85 * r, c + r), (c - 0.85 * r, c - r)])
+                stroke([(c - 0.85 * r, c - 0.55 * r), (c + 0.85 * r, c - 0.55 * r)])
+                stroke(circle(c, c + 0.22 * r, 0.45 * r))
+            elif kind == "ring":                    # a resolved alert, a notice
+                stroke(circle(c, c, 0.6 * r))
             else:                                   # close
                 d = int(r * 0.8)
                 pygame.draw.line(big, colour, (c - d, c - d), (c + d, c + d), lw)
@@ -1614,6 +1690,10 @@ IDLE_POLL_HZ = 20
 # the defaults, a deploy never touches this file, "Reset to defaults" deletes
 # it. Only the keys that differ from desk.yml are kept.
 SETTINGS_PATH = Path.home() / ".config" / "desk-display" / "settings.yml"
+# State, not settings: the alert log of the notification feed (sources.py,
+# AlertLog) and when the notification centre was last opened (Unix time).
+FEED_PATH = Path.home() / ".local" / "state" / "desk-display" / "feed.json"
+FEED_READ_PATH = FEED_PATH.with_name("feed_read")
 SETTING_LEVELS = ("standby", "active", "night_peek")       # brightness, 0.05..1
 SETTING_TIMES = ("night_start", "night_end")                # "HH:MM"
 CONTRASTS = ("normal", "high")
@@ -1885,6 +1965,10 @@ class App:
                 refresh=refresh,
                 calendar_refresh=parse_duration(config.get("source.calendar_refresh"), 900.0),
                 history_refresh=parse_duration(config.get("source.history_refresh"), 300.0),
+                feed_path=FEED_PATH,
+                feed_span=float(config.get("feed.days", 7)) * 86400,
+                feed_refresh=parse_duration(config.get("feed.refresh"), 300.0),
+                feed_hide_stacks=frozenset(config.get("feed.hide_stacks") or ()),
             ))
         self.stale_after = parse_duration(config.get("source.stale_after"), 120.0)
         self.calendar_stale_after = parse_duration(
@@ -1911,6 +1995,11 @@ class App:
         }
         self.settings = load_settings(SETTINGS_PATH, self.defaults)
         self.apply_settings()
+        try:
+            self.feed_read_at = float(FEED_READ_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.feed_read_at = 0.0               # never opened: all of it is new
+        self.feed_new_after = self.feed_read_at
         # Overlays, ACTIVE only: None, "week", "options", "power" (choose),
         # "confirm", "busy" (command sent) or "failed".
         self.backend = backend
@@ -2133,6 +2222,13 @@ class App:
 
     def open_overlay(self, overlay: str | None, now: float) -> None:
         self.overlay, self.overlay_at = overlay, now
+        if overlay == "notifications":
+            # Opening marks the feed read; the dots keep showing what was new.
+            self.feed_new_after, self.feed_read_at = self.feed_read_at, time.time()
+            try:
+                write_atomic(FEED_READ_PATH, f"{self.feed_read_at:.0f}\n")
+            except OSError as exc:
+                LOG.warning("feed read marker not saved: %s", exc)
 
     def act(self, action: tuple, now: float) -> None:
         kind = action[0]
@@ -2304,6 +2400,8 @@ class App:
             co2_warning=self.co2_warning,
             co2_critical=self.co2_critical,
             night=(self.night_start, self.night_end),
+            feed_read_at=self.feed_read_at,
+            feed_new_after=self.feed_new_after,
         )
         p = self.painter
         p.hits.clear()                    # this frame's tap targets, see press()
@@ -2545,6 +2643,9 @@ def snapshot(app: App, out_dir: Path) -> int:
     base = app.source.state.data
     day = datetime(2026, 11, 16, 21, 47)
     night = datetime(2026, 11, 17, 3, 12)
+    # Feed entries after 07:00 that day count as new, whatever the marker
+    # file on this machine says.
+    app.feed_read_at = app.feed_new_after = datetime(2026, 11, 16, 7, 0).timestamp()
 
     def fresh(data: dict, wall: datetime) -> dict:
         data = copy.deepcopy(data)
@@ -2629,7 +2730,8 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-week", "week", None, day, fresh(base, day)),
             ("active-rooms", "rooms", None, day, fresh(base, day)),
             ("active-trends", "trends", None, afternoon, fresh(base, afternoon)),
-            ("active-alerts", "alerts", None, day, critical(fresh(base, day))),
+            ("active-notifications", "notifications", None, day,
+             critical(fresh(base, day))),
             ("options", "options", None, day, fresh(base, day)),
             ("power-choose", "power", None, day, fresh(base, day)),
             ("power-confirm", "confirm", "shutdown", day, fresh(base, day))):
@@ -2654,7 +2756,8 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-week", ACTIVE, 0, "week", None, day, fresh(base, day)),
             ("active-rooms", ACTIVE, 0, "rooms", None, day, fresh(base, day)),
             ("active-trends", ACTIVE, 0, "trends", None, afternoon, fresh(base, afternoon)),
-            ("active-alerts", ACTIVE, 0, "alerts", None, day, critical(fresh(base, day))),
+            ("active-notifications", ACTIVE, 0, "notifications", None, day,
+             critical(fresh(base, day))),
             ("options", ACTIVE, 0, "options", None, day, fresh(base, day)),
             ("power-confirm", ACTIVE, 0, "confirm", "shutdown", day, fresh(base, day))):
         app.mode, app.page, app.level = mode, page, None

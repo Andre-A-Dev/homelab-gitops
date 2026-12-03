@@ -19,11 +19,13 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import os
 import threading
 import time
 import urllib.parse
 import urllib.request
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
@@ -141,14 +143,17 @@ def _unix_time(value: str | None) -> float | None:
 
 
 def fetch_alerts(alertmanager: str) -> list[dict]:
-    """Alertmanager rather than Prometheus ALERTS, so silences are respected."""
+    """Alertmanager rather than Prometheus ALERTS, so silences are respected,
+    and so are mute time intervals (Nextcloud's ServiceDown in the backup
+    window): /alerts has no filter for those, its status.mutedBy names them.
+    Info alerts are included; the caller keeps them out of the alert list."""
     raw = _get(f"{alertmanager}/api/v2/alerts"
                "?active=true&silenced=false&inhibited=false")
     alerts = []
     for item in raw:
         labels = item.get("labels", {})
         name = labels.get("alertname", "unknown")
-        if name == WATCHDOG_ALERT or labels.get("severity") == INFO_SEVERITY:
+        if name == WATCHDOG_ALERT or (item.get("status") or {}).get("mutedBy"):
             continue
         alerts.append({
             "name": name,
@@ -156,6 +161,8 @@ def fetch_alerts(alertmanager: str) -> list[dict]:
             "severity": labels.get("severity", "warning"),
             "summary": item.get("annotations", {}).get("summary", ""),
             "since": _unix_time(item.get("startsAt")),
+            "fingerprint": item.get("fingerprint", ""),
+            "household": labels.get("notify") == "appliance",
         })
     # Deterministic, so the banner does not swap between equal alerts.
     alerts.sort(key=lambda a: (0 if a["severity"] == "critical" else 1,
@@ -371,18 +378,269 @@ def basic_auth(user: str, password: str) -> str | None:
 
 
 # --------------------------------------------------------------------------
+# notification feed
+# --------------------------------------------------------------------------
+# Entries: {"at": Unix time, "kind", "title", "detail", "severity"}, plus
+# "start" for a resolved alert. Newest first in the state document.
+
+def write_atomic(path: Path, text: str) -> None:
+    """Temporary file, fsync, rename, fsync the directory: a power cut leaves
+    the old or the new file, never half of one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    with temporary.open("w", encoding="utf-8") as handle:
+        handle.write(text)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, path)
+    directory = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+class AlertLog:
+    """Alert firings for the feed, recorded from Alertmanager while the
+    client runs and kept in a file across restarts.
+
+    Alertmanager keeps no history. Prometheus' ALERTS does, but knows neither
+    silences nor mute intervals (Nextcloud's ServiceDown fires every night in
+    the backup window) and carries no summary. The price: a firing that starts
+    and ends while Eos is off is missing, Eos's own NodeDown first of all.
+    """
+
+    # While an alert fires, its "seen" is saved this often: after a restart
+    # it closes at the time it was last seen, not at the restart.
+    SAVE_FIRING = 300.0
+
+    def __init__(self, path: Path, span: float):
+        self.path, self.span = path, span
+        self.events: dict[str, dict] = {}
+        self.saved_at = 0.0
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.events = {event["key"]: event for event in stored["alerts"]}
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            LOG.warning("feed log %s unreadable, starting empty: %s", path, exc)
+
+    def track(self, alerts: list[dict], now: float) -> None:
+        """One Alertmanager poll: a new firing opens an event, one gone since
+        the last poll closes at the time it was last seen."""
+        current, changed = set(), False
+        for alert in alerts:
+            # The fingerprint is the label set; a later firing of the same
+            # alert is a new event, told apart by its start.
+            key = f"{alert['fingerprint']}@{alert['since']}"
+            current.add(key)
+            event = self.events.get(key)
+            if event is None:
+                event = self.events[key] = {
+                    "key": key, "start": alert["since"] or now, "end": None,
+                    **{field: alert[field] for field in
+                       ("name", "instance", "severity", "summary", "household")}}
+                changed = True
+            event["seen"] = now
+        for key, event in self.events.items():
+            if event["end"] is None and key not in current:
+                event["end"] = event.get("seen", now)
+                changed = True
+        for key in [key for key, event in self.events.items()
+                    if (event["end"] or now) < now - self.span]:
+            del self.events[key]
+            changed = True
+        firing = any(event["end"] is None for event in self.events.values())
+        if changed or (firing and now - self.saved_at > self.SAVE_FIRING):
+            self.saved_at = now
+            try:
+                write_atomic(self.path, json.dumps({"alerts": list(self.events.values())}))
+            except OSError as exc:
+                LOG.warning("feed log %s not saved: %s", self.path, exc)
+
+    def items(self) -> list[dict]:
+        """An info alert (a finished washer) is an entry when it starts; any
+        other alert once it is resolved: while it fires, it is in the alert
+        list above the feed."""
+        items = []
+        for event in self.events.values():
+            if event["severity"] == INFO_SEVERITY:
+                items.append({"at": event["start"],
+                              "kind": "household" if event["household"] else "notice",
+                              "title": event["summary"] or event["name"], "detail": "",
+                              "severity": INFO_SEVERITY})
+            elif event["end"] is not None:
+                items.append({"at": event["end"], "start": event["start"], "kind": "alert",
+                              "title": f"{event['name']} resolved",
+                              "detail": " · ".join(part for part in
+                                                   (event["instance"], event["summary"]) if part),
+                              "severity": event["severity"]})
+        return items
+
+
+# Backups, updates and deploys come from Prometheus, so they are complete
+# however long Eos was off. Hourly samples: a run's timestamp gauge holds its
+# value until the next run, hours later.
+FEED_STEP = 3600
+
+# Backup runs of a night, in the order the entry lists them.
+BACKUP_RUNS = (
+    ("backup_last_success_timestamp", "local"),
+    ("restic_offsite_last_success_timestamp", "offsite"),
+    ("backup_verify_last_run_timestamp", "verified"),
+    ("restic_maintenance_last_run_timestamp", "maintenance"),
+)
+# A run is fine when these read 0 at its first sample; otherwise its label.
+BACKUP_CHECKS = {
+    "backup_verify_last_run_timestamp":
+        (("backup_verify_exit_code", "backup_verify_fail_count"), "verify failed"),
+    "restic_maintenance_last_run_timestamp":
+        (("restic_maintenance_exit_code",), "maintenance failed"),
+}
+UPDATE_METRICS = ("system_update_last_run_timestamp_seconds",
+                  "system_update_packages_upgraded_total",
+                  "system_update_exit_code", "system_update_reboot_required")
+
+
+def _hourly(prometheus: str, names: list[str], start: float,
+            end: float) -> list[tuple[dict, dict[float, float]]]:
+    """(labels, {sample time: value}) per series of the named metrics."""
+    result = query_range(prometheus, f'{{__name__=~"{"|".join(names)}"}}',
+                         start, end, FEED_STEP)
+    return [(series["metric"], {float(at): float(value) for at, value in series["values"]})
+            for series in result]
+
+
+def _runs(samples: dict[float, float], start: float,
+          end: float) -> list[tuple[float, float]]:
+    """Each distinct value of a timestamp gauge inside [start, end] with the
+    first sample that showed it: [(run time, sample time)]."""
+    runs: dict[float, float] = {}
+    for at in sorted(samples):
+        if start <= samples[at] <= end:
+            runs.setdefault(samples[at], at)
+    return sorted(runs.items())
+
+
+def backup_events(prometheus: str, start: float, end: float) -> list[dict]:
+    """One entry per night: every backup run of that date."""
+    names = [metric for metric, _ in BACKUP_RUNS]
+    names += [check for checks, _ in BACKUP_CHECKS.values() for check in checks]
+    series = {labels["__name__"]: samples
+              for labels, samples in _hourly(prometheus, names, start, end)}
+    nights: dict[date, list[tuple[str, float, bool]]] = {}
+    for metric, label in BACKUP_RUNS:
+        checks, failed_label = BACKUP_CHECKS.get(metric, ((), label))
+        for run, sampled in _runs(series.get(metric, {}), start, end):
+            ok = all(series.get(check, {}).get(sampled, 0) == 0 for check in checks)
+            nights.setdefault(datetime.fromtimestamp(run).date(), []).append(
+                (label if ok else failed_label, run, ok))
+    # "local", "offsite", "verified", "verify failed", "maintenance", ...
+    order = dict.fromkeys(name for metric, label in BACKUP_RUNS
+                          for name in (label, BACKUP_CHECKS.get(metric, ((), label))[1]))
+    events = []
+    for runs in nights.values():
+        parts = []
+        for label in order:
+            times = [f"{datetime.fromtimestamp(run):%H:%M}"
+                     for name, run, _ in sorted(runs, key=lambda r: r[1]) if name == label]
+            if times:
+                parts.append(f"{label} {', '.join(times)}")
+        ok = all(good for _, _, good in runs)
+        events.append({"at": max(run for _, run, _ in runs), "kind": "backup",
+                       "title": "Backups ok" if ok else "Backup check failed",
+                       "detail": " · ".join(parts), "severity": "ok" if ok else "warning"})
+    return events
+
+
+def update_events(prometheus: str, start: float, end: float) -> list[dict]:
+    """One entry per update window: system-update runs on all hosts that
+    started within an hour of each other."""
+    hosts: dict[str, dict[str, dict[float, float]]] = {}
+    for labels, samples in _hourly(prometheus, list(UPDATE_METRICS), start, end):
+        host = labels.get("host") or labels.get("instance", "?")
+        hosts.setdefault(host, {})[labels["__name__"]] = samples
+    runs = []
+    for host, series in hosts.items():
+        packages, exit_code, reboot = (series.get(name, {}) for name in UPDATE_METRICS[1:])
+        for run, sampled in _runs(series.get(UPDATE_METRICS[0], {}), start, end):
+            runs.append((run, host, int(packages.get(sampled, 0)),
+                         exit_code.get(sampled, 0) != 0, reboot.get(sampled, 0) == 1))
+    groups: list[list[tuple]] = []
+    for run in sorted(runs):
+        if groups and run[0] - groups[-1][-1][0] <= 3600:
+            groups[-1].append(run)
+        else:
+            groups.append([run])
+    events = []
+    for group in groups:
+        failed = [host for _, host, _, bad, _ in group if bad]
+        reboot = [host for _, host, _, _, needs in group if needs]
+        parts = [f"{sum(packages for _, _, packages, _, _ in group)} packages"]
+        if failed:
+            parts.append("failed: " + ", ".join(failed))
+        if reboot:
+            parts.append("reboot: " + ", ".join(reboot))
+        count = len(group)
+        events.append({"at": group[-1][0], "kind": "update",
+                       "title": f"System update · {count} host{'s' if count > 1 else ''}",
+                       "detail": " · ".join(parts),
+                       "severity": "warning" if failed else "ok"})
+    return events
+
+
+def deploy_events(prometheus: str, start: float, end: float,
+                  hide_stacks: frozenset[str]) -> list[dict]:
+    """Mnemosyne deploys that reached a container, need a hand or failed,
+    from deploy_last_info (mnemosyne/scripts/deploy-handler.sh): one series
+    per deploy, its value the finish time. Most pushes apply nothing (docs,
+    other nodes; 29 of 31 on 2026-11-24/25) and are left out. A stack in
+    hide_stacks is only counted, never named."""
+    events = []
+    for series in query(prometheus, f"max_over_time(deploy_last_info[{int(end - start)}s])"):
+        labels, at = series["metric"], float(series["value"][1])
+        lists = {key: [stack for stack in labels.get(key, "").split(",") if stack]
+                 for key in ("applied", "manual", "failed")}
+        result = labels.get("result", "")
+        if not start <= at <= end or (not any(lists.values()) and result != "failed"):
+            continue
+        parts = []
+        for key, prefix in (("applied", ""), ("manual", "manual: "), ("failed", "failed: ")):
+            names = [stack for stack in lists[key] if stack.split(":")[0] not in hide_stacks]
+            hidden = len(lists[key]) - len(names)
+            if hidden:
+                names.append(f"+{hidden}" if names
+                             else f"{hidden} stack{'s' if hidden > 1 else ''}")
+            if names:
+                parts.append(prefix + ", ".join(names))
+        if labels.get("sha"):
+            parts.append(labels["sha"])
+        title, severity = (("Deploy failed", "critical") if result == "failed"
+                           else ("Deploy · manual step", "warning") if lists["manual"]
+                           else ("Deploy ok", "ok"))
+        events.append({"at": at, "kind": "deploy", "title": title,
+                       "detail": " · ".join(parts), "severity": severity})
+    return events
+
+
+# --------------------------------------------------------------------------
 # background collector
 # --------------------------------------------------------------------------
 
 class Collector:
     """Refreshes homelab, climate and heating every `refresh`, calendars
     every `calendar_refresh`, the climate history every `history_refresh`,
-    each keeping its last good copy on failure."""
+    the feed's backups, updates and deploys every `feed_refresh`, each
+    keeping its last good copy on failure. Alerts enter the feed log
+    (`feed_path`) with every homelab refresh."""
 
     def __init__(self, prometheus: str, alertmanager: str, hosts: list[dict],
                  calendars: dict[str, str], refresh: float,
                  calendar_refresh: float, calendar_auth: str | None = None,
-                 history_refresh: float = 300.0):
+                 history_refresh: float = 300.0, feed_path: Path | None = None,
+                 feed_span: float = 7 * 86400, feed_refresh: float = 300.0,
+                 feed_hide_stacks: frozenset[str] = frozenset()):
         self.prometheus = prometheus.rstrip("/")
         self.alertmanager = alertmanager.rstrip("/")
         self.hosts = hosts
@@ -396,6 +654,11 @@ class Collector:
         self.history_refresh = history_refresh
         self.lock = threading.Lock()
         self.history: dict | None = None
+        self.feed_span, self.feed_refresh = feed_span, feed_refresh
+        self.feed_hide_stacks = feed_hide_stacks
+        self.alert_log = AlertLog(feed_path, feed_span) if feed_path else None
+        self.feed_events: list[dict] = []       # backups, updates, deploys
+        self.feed: list[dict] | None = None     # both, newest first
         self.homelab: dict = {}
         self.homelab_at = 0.0              # monotonic time of the last success
         self.heating: dict = {}
@@ -427,10 +690,12 @@ class Collector:
                 document["calendar_updated"] = dict(self.calendar_updated)
             if self.history is not None:
                 document["climate_history"] = self.history
+            if self.feed is not None:
+                document["feed"] = self.feed
             return document, self.homelab_at
 
     def _run(self) -> None:
-        next_calendar = next_history = 0.0
+        next_calendar = next_history = next_feed = 0.0
         while not self._stop.is_set():
             # A dead thread would freeze the panel on old data, so nothing
             # may end this loop but stop().
@@ -443,6 +708,8 @@ class Collector:
                 # history_refresh: at boot the network may not be up yet.
                 if time.monotonic() >= next_history and self.refresh_history():
                     next_history = time.monotonic() + self.history_refresh
+                if time.monotonic() >= next_feed and self.refresh_feed():
+                    next_feed = time.monotonic() + self.feed_refresh
             except Exception:
                 LOG.exception("collector cycle failed")
             self._stop.wait(self.refresh)
@@ -464,6 +731,11 @@ class Collector:
         # would vanish for a poll; with it, its "updated" tells the age.
         if "mode" in heating:
             self.heating = heating
+        if self.alert_log:
+            self.alert_log.track(alerts, time.time())
+        # Info alerts (a finished washer, the update window) are feed entries
+        # with their own ntfy route; in the alert list they would only add noise.
+        alerts = [alert for alert in alerts if alert["severity"] != INFO_SEVERITY]
         document = {
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             "overall": overall(hosts, alerts),
@@ -476,6 +748,32 @@ class Collector:
         with self.lock:
             self.homelab = document
             self.homelab_at = time.monotonic()
+            self.merge_feed()
+
+    def refresh_feed(self) -> bool:
+        now = time.time()
+        try:
+            events = [*backup_events(self.prometheus, now - self.feed_span, now),
+                      *update_events(self.prometheus, now - self.feed_span, now),
+                      *deploy_events(self.prometheus, now - self.feed_span, now,
+                                     self.feed_hide_stacks)]
+        except Exception as exc:  # noqa: BLE001 - any failure keeps the last copy
+            LOG.warning("feed fetch failed: %s", exc)
+            return False
+        with self.lock:
+            self.feed_events = events
+            self.merge_feed()
+        return True
+
+    def merge_feed(self) -> None:
+        """Alert log and Prometheus events, newest first, as one new list only
+        when either changes (called under the lock)."""
+        if self.alert_log is None:
+            return
+        feed = sorted([*self.alert_log.items(), *self.feed_events],
+                      key=lambda item: item["at"], reverse=True)
+        if feed != self.feed:
+            self.feed = feed
 
     def refresh_history(self) -> bool:
         try:
