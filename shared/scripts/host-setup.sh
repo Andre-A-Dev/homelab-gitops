@@ -362,7 +362,7 @@ case "$HOST" in
       # landscape. Scanout stays portrait (vc4 cannot turn by 90), so the
       # desk client still turns its frame itself (eos/README.md).
       "display_auto_detect=0"
-      "dtoverlay=vc4-kms-dsi-ili9881-7inch,rotation=90"
+      "dtoverlay=vc4-kms-dsi-ili9881-7inch,rotation=270"   # 90 showed console and splash upside down
     )
     CMDLINE_FILE=/boot/firmware/cmdline.txt
     # splash starts Plymouth; console=serial0 is on the line too, and without

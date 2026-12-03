@@ -272,12 +272,13 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   repo: `eos/journald/50-persistent.conf`.
 - Host setup: `shared/scripts/host-setup.sh` has an `eos` branch (packages,
   links, both copies above, units, cron); run it on Eos as the login user.
-- Panel orientation: `dtoverlay=vc4-kms-dsi-ili9881-7inch,rotation=90` in
+- Panel orientation: `dtoverlay=vc4-kms-dsi-ili9881-7inch,rotation=270` in
   `config.txt` (with `display_auto_detect=0`) loads the Touch Display 2
   explicitly and marks the panel as turned. The console and Plymouth honour
   that and come out landscape; scanout stays portrait, since vc4 turns by
   0 or 180 only, so the desk client keeps turning its frame on the GPU
-  (`display.rotate`). Quiet console: `quiet loglevel=3 logo.nologo
+  (`display.rotate: 90`; the overlay's angle counts the other way:
+  `rotation=90` put console and splash upside down, 2026-11-25). Quiet console: `quiet loglevel=3 logo.nologo
   vt.global_cursor_default=0` on the kernel command line and
   `getty@tty1` masked, so no text shows on the panel; Ctrl+Alt+F2 with a
   keyboard still opens a login. `host-setup.sh` checks all of it.
