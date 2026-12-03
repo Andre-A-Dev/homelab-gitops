@@ -8,6 +8,12 @@
 Window.SetBackgroundTopColor(0.078, 0.086, 0.102);      # theme.bg #14161A
 Window.SetBackgroundBottomColor(0.078, 0.086, 0.102);
 
+# "boot", or "shutdown"/"reboot" when Plymouth shows the splash going down:
+# then a fixed line, no progress, and the units systemd reports (now being
+# stopped) are ignored.
+mode = Plymouth.GetMode();
+booting = (mode != "shutdown" && mode != "reboot");
+
 wx = Window.GetX();
 wy = Window.GetY();
 ww = Window.GetWidth();
@@ -53,6 +59,8 @@ track.x = wx + ww / 2 - track.width / 2;
 track.y = wy + wh / 2 + 52;
 track.sprite = Sprite(track.image.Scale(track.width, track.image.GetHeight()));
 track.sprite.SetPosition(track.x, track.y, 10);
+if (!booting)
+  track.sprite.SetOpacity(0);
 
 fill.image = Image("line-fill.png");
 fill.width = 0;
@@ -64,7 +72,7 @@ fun progress_callback (duration, progress)
     width = Math.Int(track.width * progress);
     if (width < 1)
       width = 1;
-    if (width != global.fill.width)
+    if (booting && width != global.fill.width)
       {
         global.fill.width = width;
         fill.sprite.SetImage(fill.image.Scale(width, fill.image.GetHeight()));
@@ -93,11 +101,16 @@ fun show_status (image)
     status.sprite.SetPosition(wx + ww / 2 - image.GetWidth() / 2, status.y, 10);
   }
 
-show_status(Image("status-starting.png"));
+if (mode == "shutdown")
+  show_status(Image("status-shutdown.png"));
+else if (mode == "reboot")
+  show_status(Image("status-restart.png"));
+else
+  show_status(Image("status-starting.png"));
 
 fun status_callback (text)
   {
-    if (label[text])
+    if (booting && label[text])
       show_status(label[text]);
   }
 

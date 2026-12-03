@@ -36,6 +36,10 @@ STATUS = {
     "wlan": "Connecting to WLAN",
     "tailscale": "Starting Tailscale",
     "display": "Starting display",
+    # Fixed lines when Plymouth shows the splash while going down, as the
+    # client's own power dialog says them.
+    "shutdown": "Shutting down…",
+    "restart": "Restarting…",
 }
 
 
