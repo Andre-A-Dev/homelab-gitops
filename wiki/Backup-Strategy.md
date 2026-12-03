@@ -52,22 +52,27 @@ Database passwords are not stored in the script. It reads them from the stacks' 
 
 ## Failure Scenarios
 
-### Scenario A -- Single service failure
+### Scenario A — Single service failure
 *"Vaultwarden database corrupt, everything else running"*
 
 Stop the affected service, restore from the local backup, restart. Expected downtime: 5–15 minutes.
 
-### Scenario B -- Data SSD failure
+### Scenario B — Data SSD failure
 *"Data SSD dead, Pi and backup drive intact"*
 
 Replace the SSD, mount it by UUID, restore all services from the local backup. Expected downtime: 2–3 hours.
 
-### Scenario C -- Pi and local backup lost
-*"Fire, theft, water -- everything in the room is gone"*
+### Scenario C — Pi and local backup lost
+*"Fire, theft, water — everything in the room is gone"*
 
 Only the offsite copy survives. This is the scenario the offsite layer exists for, not drive failure alone. Restore path: pull the newest backup day out of the restic repository onto a new drive mounted at `/mnt/backup`, then follow the normal restore procedure. Commands: `RUNBOOK.md` in the repository root, section "Restore from Offsite (restic)". Expected downtime: ~1 day plus download time.
 
 Scenario C needs three things that must exist **outside** Mnemosyne: the repository address, the restic password and a way to authenticate to the Storage Box. They are on a LUKS-encrypted offline key stick (`RUNBOOK.md`, section "Offline Key Stick"); opening the repository with the stick alone was tested on 2026-10-30.
+
+### Scenario D — Pi hardware failure
+*"Pi dead, data SSD and backup drive intact"*
+
+Rebuild the host on a new Pi, mount the data SSD and the backup drive by UUID, restore the stack configs (they carry every stack's `.env`) and start the stacks. A full restore is needed only if the data SSD is lost too. Commands: [[Restore]], Scenario D. Expected downtime: ~1 day (delivery) plus 2–3 hours rebuild.
 
 ---
 
@@ -81,7 +86,7 @@ Safeguards built into the script:
 
 - **Change detection** -- unchanged services are skipped and get a `.SKIPPED` marker that names the date of the last real archive. A skip chain never outlives the retention window: after 5 days a full archive is forced.
 - **Archive assertion** -- an archive with fewer than 2 entries counts as a failure. An empty directory is not a successful backup.
-- **Free-space preflight** -- the run aborts before starting if less than 150 GB are free (one run writes roughly 73 GB).
+- **Free-space preflight** -- the run aborts before starting if less than 150 GB are free.
 - **Root-only date directories** -- each `/mnt/backup/<YYYY-MM-DD>/` is created with mode `700`. The archives inside are `644` and contain every `.env`, the Caddy CA key and the Vaultwarden database; until 2026-10 any local user could read them.
 - **Mount drift** -- the script compares its source paths with the bind mounts of the running containers. A new stack with persistent data must either be added to `SOURCE_PATHS` or deliberately listed in `DRIFT_IGNORE`.
 
@@ -105,7 +110,7 @@ restic backs up the **local tarball tree** (`/mnt/backup`), not the live data. T
 
 **Why restic replaced rclone (July 2026).** The first offsite design ran `rclone sync` through a `crypt` remote as a step inside `backup-services.sh`. Three problems ended it:
 
-- **Upload volume.** Every archive lands in a new dated directory, so to rclone each re-archived service is a new file and goes up in full: one changed file in Nextcloud means the whole `nextcloud-data.tar` again. restic deduplicates at chunk level, so the near-identical archives of consecutive days cost almost nothing. Nights in October 2026 uploaded 250–450 MB in about 10 minutes.
+- **Upload volume.** Every archive lands in a new dated directory, so to rclone each re-archived service is a new file and goes up in full: one changed file in Nextcloud means the whole `nextcloud-data.tar` again. restic deduplicates at chunk level, so the near-identical archives of consecutive days cost almost nothing.
 - **History.** `rclone sync` mirrored the local retention, so offsite never held more history than the backup drive itself. restic snapshots are independent of local retention; 6 monthly snapshots cost little extra because identical blocks are shared.
 - **A silent failure.** The rclone step relied on an SSH config alias that root's context never reads. It failed for three nights without anyone noticing, because the step was buried in the local backup's output. The restic unit has its own exit code, its own metrics and its own Healthchecks.io check.
 
@@ -136,7 +141,7 @@ UUID=<uuid>  /mnt/backup  ext4  defaults,nofail,noatime  0  2
 | Offsite backup (`restic-offsite.service`) | Daily | Right after a clean local backup; fallback timer 06:00 | Hetzner Storage Box |
 | Backup verification (`verify-backup.timer`) | Daily | 04:00 | -- |
 | restic prune + check (`restic-maintenance.timer`) | Weekly | Sunday 05:00 | Hetzner Storage Box |
-| Disk space check (ntfy alert) | Daily | 08:00 | -- |
+| Disk space alerts (`DiskSpace*`, `DataDisk*`, `BackupDisk*` in Prometheus) | Continuous | — | Backup HDD, data SSD, root |
 | System image (rpi-clone) | Monthly | Manual | Second drive |
 | Restore test | Quarterly | Manual | -- |
 

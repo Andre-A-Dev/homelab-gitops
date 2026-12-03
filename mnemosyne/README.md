@@ -2,7 +2,7 @@
 
 Raspberry Pi 5 at **192.168.1.10** — the primary homelab server. Runs all
 main Docker Compose stacks, receives Gitea webhooks for GitOps deployment, and
-is the backup destination for the satellite nodes (Zephyros).
+is the backup destination for the satellite nodes (Boreas, Zephyros).
 
 ## Storage layout
 
@@ -10,8 +10,9 @@ is the backup destination for the satellite nodes (Zephyros).
 |---|---|---|---|
 | `/` | NVMe SSD (HAT) | ext4 | OS, Docker and containerd data (`/var/lib/docker`, `/var/lib/containerd`) |
 | `/mnt/codex` | USB SSD 500 GB ("Game Drive") | ext4 | Gitea, Nextcloud, Calibre, Syncthing, Aegis, KOSync data |
-| `/mnt/backup` | WD Red 3.6 TB HDD (USB) | ext4 | 14-day rolling service backups |
+| `/mnt/backup` | WD Red 4 TB HDD (USB) | ext4 | 14-day rolling service backups |
 | `/mnt/vault` | Same partition as `/mnt/codex` (second fstab entry, same UUID) | ext4 | Vaultwarden data, Caddy TLS certificates |
+| `/mnt/backup-ssd-old` | WD My Passport 1 TB SSD (USB) | exFAT | Former backup target, still mounted (`nofail`); no script in this repo uses it |
 
 Skipped services leave `.SKIPPED` marker files instead of archives (see below).
 The markers date from the former exFAT backup SSD, which had no hardlinks or
@@ -48,16 +49,17 @@ These three scripts form a single workflow and share the same flag style.
 Change detection uses `find -newer <timestamp>` on the source directory.
 Unchanged services write a `.SKIPPED` marker containing the date of the last
 real archive. Nextcloud enters maintenance mode for the duration of its backup.
-Writes `backup.prom` on every run (including failures) so Alertmanager can fire
-if no successful backup is seen within 25 hours.
+Writes `backup.prom` on every run (including failures), so `BackupStale` fires
+if no successful backup is seen within 30 hours.
 
 **`verify-backup.sh`** — verifies the most recent backup (or `--date=YYYY-MM-DD`)
 
 Checks: archive readability (`tar -tzf`), Vaultwarden SQLite `PRAGMA integrity_check`,
-Nextcloud MariaDB dump header, disk space on both SSDs. Follows `.SKIPPED`
-markers to the referenced older archive. `--quick` skips `tar -tzf` and only
-checks file existence, for a fast check by hand; `verify-backup.timer` runs
-the full check at 04:00. Writes `backup_verify.prom`.
+Nextcloud MariaDB dump header, disk space on `/mnt/backup` and `/mnt/codex`.
+Follows `.SKIPPED` markers to the referenced older archive. `--quick` skips
+`tar -tzf` and only checks file existence, for a fast check by hand;
+`verify-backup.timer` runs the full check at 04:00. Writes
+`backup_verify.prom`.
 
 **`restore-services.sh`** — interactive TUI restore
 
@@ -117,8 +119,8 @@ reasoning lives here.
 - No `data-root`: images, volumes and container logs stay in the default
   `/var/lib/docker` on the NVMe boot SSD (see `ARCHITECTURE.md`).
 - `log-opts` — rotate each container's json log at 10 MB, keep 3 files
-  (max. 30 MB per container). Without it the logs grew unbounded (kosync
-  reached 231 MB). Rotation also bounds the damage of a hard power loss: ext4
+  (max. 30 MB per container). Without it the logs grew unbounded. Rotation
+  also bounds the damage of a hard power loss: ext4
   can persist a log file's new size before its data, leaving NUL bytes that
   stop `docker logs` and Alloy at that line. Rotated files are still read by
   `docker logs` and by Alloy, which goes through the Docker API.

@@ -56,7 +56,7 @@ The script exits 0 if all checks pass (warnings are non-fatal). Exit code 1 mean
 | Archive integrity | `tar -tzf` reads the full file list without extracting |
 | Vaultwarden SQLite | `PRAGMA integrity_check` on the backup copy |
 | Nextcloud DB dump | Validates MariaDB dump header |
-| Disk space | Warn ≥ 70%, fail ≥ 85% on both SSDs |
+| Disk space | Warn ≥ 70%, fail ≥ 85% on the backup drive and the data SSD (`/mnt/backup`, `/mnt/codex`) |
 | Last backup run | Reads start + finish timestamps from the backup log |
 
 ---
@@ -156,7 +156,7 @@ No container to stop -- Aegis backups are encrypted JSON files stored in the Syn
 
 ## Scenario playbooks
 
-### Scenario A -- Single service failure
+### Scenario A — Single service failure
 
 *"Vaultwarden database corrupt, everything else running"*
 
@@ -170,15 +170,15 @@ sudo /usr/local/bin/restore-services.sh
 
 Expected downtime: 5–15 minutes.
 
-### Scenario B -- SSD failure (data loss, hardware intact)
+### Scenario B — Data SSD failure
 
-*"Codex SSD dead. Mnemosyne boots, Docker runs, but all service data is gone."*
+*"Data SSD dead. Mnemosyne boots, Docker runs, but all service data is gone."*
 
-1. Replace SSD, format, mount at `/mnt/codex`
+1. Replace SSD, format, mount at `/mnt/codex` and `/mnt/vault` (one partition, two fstab entries with the same UUID, see `mnemosyne/README.md`). Docker and containerd data live on the NVMe boot SSD and are not affected.
 2. Recreate required directories (Docker will handle the rest on first start):
 
 ```bash
-sudo mkdir -p /mnt/codex/{docker,containerd,nextcloud/{data,db},gitea/data,immich/{upload,db},ghost/content,grafana,prometheus,alertmanager,wakapi,calibre-library,syncthing,netatmo-exporter,tado-exporter}
+sudo mkdir -p /mnt/codex/{nextcloud/{data,db},gitea/data,immich/{upload,db},ghost/content,grafana,prometheus,alertmanager,wakapi,calibre-library,syncthing,netatmo-exporter,tado-exporter}
 ```
 
 3. Restore all services:
@@ -200,15 +200,21 @@ done
 
 Expected downtime: 2–3 hours depending on Nextcloud data volume.
 
-### Scenario C -- Complete hardware failure
+### Scenario C — Pi and local backup lost
+
+*"Fire, theft, water — everything in the room is gone"*
+
+Pull the newest backup day out of the restic repository onto a new drive mounted at `/mnt/backup` first: Runbook, "Restore from Offsite (restic)". Then continue with Scenario D on the new hardware.
+
+### Scenario D — Pi hardware failure
 
 *"Pi hardware dead. New Pi ordered and arrived."*
 
-1. Flash SD card, reinstall OS, configure SSD mounts
-2. Clone the repo: `git clone <gitea-url> ~/homelab-infra`
+1. Install the OS on the NVMe boot SSD; mount the data SSD (`/mnt/codex`, `/mnt/vault`) and the backup drive (`/mnt/backup`) by UUID
+2. Copy the repo from a workstation checkout to `~/homelab-infra`: Gitea runs on Mnemosyne and is not up yet
 3. Restore symlinks: `ln -s ~/homelab-infra/mnemosyne/stacks ~/stacks`
-4. Copy `.env` files to each stack directory (from a separate secret store or by recreating them)
-5. Follow Scenario B from step 3
+4. Restore the stack configs (`sudo ~/homelab-infra/mnemosyne/scripts/restore-services.sh`, item 16): `stacks-config.tar.gz` holds every stack's `.env`
+5. Data SSD lost as well: follow Scenario B from step 3. Data SSD intact: start the stacks (Scenario B, step 4)
 
 Expected downtime: ~1 day (delivery) + 2–3 hours rebuild.
 
@@ -242,7 +248,7 @@ tail -50 /var/log/restore-services.log
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `/mnt/backup` not mounted | USB SSD not connected or mount failed | Connect drive; `sudo mount -a` |
+| `/mnt/backup` not mounted | Backup HDD (USB) not connected or mount failed | Connect drive; `sudo mount -a` |
 | `file not found` during restore | Archive missing and no `.SKIPPED` marker | That service was never backed up to that snapshot; try an older date |
 | `.SKIPPED` marker but referenced archive missing | Older snapshot was pruned | Pick an earlier snapshot that still has the archive |
 | Nextcloud restore fails mid-way | DB container not running | `docker start nextcloud-db` then re-run restore |

@@ -32,7 +32,7 @@ These three scripts share the same flag conventions and form a single workflow.
 
 ### `backup-services.sh`
 
-Nightly backup of all services to `/mnt/backup/<YYYY-MM-DD>/` (3.6 TB WD Red
+Nightly backup of all services to `/mnt/backup/<YYYY-MM-DD>/` (WD Red 4 TB
 HDD via USB, ext4). Run by `backup-services.timer` at 02:00.
 
 ```
@@ -55,8 +55,8 @@ and leave a `.SKIPPED` marker pointing to the last real archive â€” introduced
 on the former exFAT backup SSD, which had no hardlinks or symlinks. Nextcloud enters
 maintenance mode for the duration of its backup and is archived with
 `tar --sort=name` so the resulting tarball deduplicates cleanly across restic
-snapshots. Writes `backup.prom` on every run (including failures) so
-Alertmanager can fire if no successful backup is seen in 25 hours.
+snapshots. Writes `backup.prom` on every run (including failures), so
+`BackupStale` fires if no successful backup is seen in 30 hours.
 
 On a clean run (no errors), the script triggers `restic-offsite.service` via
 `systemctl start --no-block` to ship the fresh tarballs offsite. Offsite is a
@@ -106,8 +106,9 @@ must exist as a backed-up copy in Vaultwarden **and** offline before first use â
 lose it and the offsite repo is unrecoverable.
 
 Both scripts read the shared env file and use an explicit `sftp.command` with a
-spelled-out key path and host, because root's cron context does not read
-`~/.ssh/config` (the same trap that once broke the rclone offsite step).
+spelled-out key path and host, because root, as the systemd units run them,
+does not read the user's `~/.ssh/config` (the same trap that once broke the
+rclone offsite step).
 
 ### `restic-offsite.sh`
 
@@ -123,8 +124,8 @@ path.
 
 Weekly heavy maintenance: `restic prune` (reclaim space) + `restic check
 --read-data-subset=2%` (structure plus a rotating fiftieth of the pack files
-pulled back from the Storage Box to catch silent bitrot; 10 % did not survive
-the uplink). Runs as `restic-maintenance.service`, driven by
+pulled back from the Storage Box to catch silent bitrot; a larger share is
+too much for the uplink). Runs as `restic-maintenance.service`, driven by
 `restic-maintenance.timer` on Sundays at 05:00. Both restic scripts flock
 `/var/run/restic-repo.lock`: the offsite run skips (exit 75) when the lock is
 held, maintenance waits up to 2 h for it. Writes `restic_maintenance.prom`.
