@@ -587,13 +587,14 @@ class Theme:
                 **{key: hex_to_rgb(value) for key, value in self.HIGH_CONTRAST.items()}}
         self.name = ""
         self.use("dark")
+        # One family for all text, numbers included: Plex Sans figures are
+        # tabular, so columns of values align without a mono face.
         sans = config.get("typography.sans", "IBM Plex Sans")
-        mono = config.get("typography.mono", "IBM Plex Mono")
         # Sizes for the real panel (8.28 px/mm) read from the desk, ~50 cm:
         # text that carries information is at least 28 px, a cap height of
         # ~2.4 mm or ~16 arcmin, the usual ergonomic minimum for screen text.
         # Exceptions: week titles (26 px, so a column keeps ~14 lines) and
-        # the mono times next to them; the trend axes (22 px), which only
+        # the times next to them; the trend axes (22 px), which only
         # orient: the values that matter carry their own 28 px labels.
         self.fonts = {
             "flip": self._font(sans, 180, bold=True),
@@ -601,7 +602,7 @@ class Theme:
             # so the centred clock does not move when a digit changes.
             "clock_peek": self._font(sans, 200, light=True),
             "date": self._font(sans, 36),
-            "value": self._font(mono, 56),
+            "value": self._font(sans, 56),
             "unit": self._font(sans, 28),
             "label": self._font(sans, 28),
             "card_title": self._font(sans, 28, bold=True),
@@ -610,15 +611,15 @@ class Theme:
             "event": self._font(sans, 28),
             "agenda": self._font(sans, 26),
             "agenda_day": self._font(sans, 28, bold=True),
-            "agenda_time": self._font(mono, 26),
-            "room_temp": self._font(mono, 30),
-            "tick": self._font(mono, 22),
+            "agenda_time": self._font(sans, 26),
+            "room_temp": self._font(sans, 30),
+            "tick": self._font(sans, 22),
             "banner": self._font(sans, 32, bold=True),
             "wordmark": self._font(sans, 84),
             # Options page and power dialog.
             "heading": self._font(sans, 36, bold=True),
             "button": self._font(sans, 32, bold=True),
-            "stepper": self._font(mono, 44),
+            "stepper": self._font(sans, 44),
         }
 
     def use(self, name: str) -> None:

@@ -271,8 +271,8 @@ peek's in `theme_night`;
 restart or re-render snapshots after a change. The snapshots render
 `ACTIVE` light too (`light-*`).
 
-Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans/Mono
-(Sans also in Light, for the night clock).
+Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans (also
+in Light, for the night clock).
 
 ### State document
 
