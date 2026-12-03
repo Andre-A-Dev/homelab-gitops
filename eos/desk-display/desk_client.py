@@ -10,7 +10,9 @@ Screens:
     STANDBY     clock, date, room climate, homelab status line. Dimmed.
     ACTIVE      full brightness, pages switched by horizontal swipe; a tap
                 on "Next" opens the week, any tap closes it; a tap on the
-                clock starts or stops a focus timer (day only)
+                clock starts or stops a focus timer (day only); a pull
+                down from the top (also on STANDBY) or a tap on the pill
+                there slides the notification centre in as a shade
     NIGHT       black, backlight 0, no alerts (ntfy covers the night)
     NIGHT_PEEK  touch during NIGHT: amber clock, moon and climate, the
                 morning's first event, then NIGHT; a swipe opens ACTIVE
@@ -53,7 +55,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from datetime import time as dtime
 from pathlib import Path
@@ -804,6 +806,8 @@ class Painter:
         self.width, self.height = surface.get_size()
         # Cards end here; the footer below starts with a hairline.
         self.content_bottom = self.height - 108
+        # The notification shade covers everything above that hairline.
+        self.shade_bottom = self.height - 92
 
     def text(self, font: str, value: str, colour, pos, anchor: str = "topleft",
              max_width: int | None = None) -> pygame.Rect:
@@ -1763,6 +1767,16 @@ class Painter:
             colour = self.t.accent if i == index else self.t.hairline
             self.dot(colour, (x0 + i * gap, y), 5)
 
+    PILL_Y = 20                  # the pill's middle when the shade is closed
+
+    def pill(self, y: int, colour) -> pygame.Rect:
+        """The notification shade's handle, centred at y: at the top while
+        the shade is closed, at its lower edge while it moves or is open."""
+        rect = pygame.Rect(0, 0, 56, 6)
+        rect.center = (self.width // 2, y)
+        pygame.draw.rect(self.s, colour, rect, border_radius=3)
+        return rect
+
     def peek(self, state: State, f: Frame) -> None:
         """Night peek, centred, in the night palette: clock, the moon and the
         room climate, the first event of the morning."""
@@ -2354,6 +2368,13 @@ IDLE_POLL_HZ = 20
 # lifts. Should its lift ever get lost, a new touch takes over after this
 # long instead of the panel ignoring every finger from then on.
 TOUCH_LOST_S = 10.0
+# The notification shade: a finger landing in the top PULL_ZONE_PX and
+# moving down by PULL_SLOP_PX, clearly more down than sideways, pulls it
+# (a swipe from the very edge often registers a few pixels in). Let go, it
+# follows a flick of FLICK_PX_S either way, else it opens past a third.
+PULL_ZONE_PX = 100
+PULL_SLOP_PX = 16
+FLICK_PX_S = 400.0
 # A focus timer ending by day: the backlight pulses this often (to the
 # active level, or in ACTIVE down to the standby level), then the "Focus
 # done" panel holds until a tap. Eos has no speaker.
@@ -3010,6 +3031,20 @@ class App:
         self.outgoing_buffer = self.surface.copy()
         self.page_layer = self.layer.copy()        # the same, layered
         self.outgoing_layer = self.layer.copy()
+        # The notification centre as a shade over the page: dragged by a
+        # finger (edge and finger y where the drag began), then settling
+        # open or closed (start, from, to, duration); its lower edge in
+        # pixels from the top. Drawn once per gesture into shade_buffer.
+        self.shade_s = parse_duration(config.get("animation.shade"), 0.3)
+        self.shade_drag: tuple[float, int] | None = None
+        self.shade_settle: tuple[float, float, float, float] | None = None
+        self.shade_edge = 0.0
+        self.shade_track: list[tuple[float, int]] = []   # (time, finger y), for a flick
+        self.shade_new_after = 0.0       # the teal dots on the shade, see start_shade
+        self.shade_fresh = False         # shade_buffer must be drawn anew
+        self.shade_buffer = self.surface.copy()
+        # Footer icons and pager fade under the shade (draw_faded).
+        self.fade_layer = self.layer.copy()
         self.level: float | None = None      # current brightness, ramps to target
         self.level_at = 0.0
 
@@ -3103,6 +3138,8 @@ class App:
             LOG.info("%s -> %s", self.mode, target)
             if target != ACTIVE and self.overlay != "busy":
                 self.overlay = None       # back to standby: page and dialog close
+            if target != ACTIVE:
+                self.shade_drag = self.shade_settle = None
             self.mode = target
             self.entered_at = now
             # The brightness ramp to the new level starts now. At rest the
@@ -3211,7 +3248,10 @@ class App:
     def press(self, pos: tuple[int, int], now: float) -> None:
         """A tap in ACTIVE: whatever the last frame drew there (Painter.hits),
         else nothing but the reset timeout. A tap beside the power dialog
-        cancels it; any tap on the week closes it."""
+        cancels it; any tap on the week closes it. None while the shade
+        slides: it would start a fade on top."""
+        if self.shade_settle is not None:
+            return
         for rect, action in reversed(self.painter.hits):
             if rect.collidepoint(pos):
                 self.act(action, now)
@@ -3220,8 +3260,19 @@ class App:
             # The system trends were opened from the options page: back there.
             self.open_overlay("options" if self.overlay == "system" else None, now)
 
-    def open_overlay(self, overlay: str | None, now: float) -> None:
-        if overlay != self.overlay and self.mode == ACTIVE:
+    def open_overlay(self, overlay: str | None, now: float, fade: bool = True) -> None:
+        """fade False: at once, the shade has already slid in."""
+        if (fade and self.shade_s > 0 and self.mode == ACTIVE
+                and self.shade_drag is None and self.shade_settle is None
+                and (self.overlay, overlay) in ((None, "notifications"),
+                                                ("notifications", None))):
+            # A tap on the pill, the footer or the banner, or beside the
+            # open centre: the shade slides as if pulled.
+            opening = overlay is not None
+            self.start_shade(opening)
+            self.settle_shade(self.painter.shade_bottom if opening else 0.0, now)
+            return
+        if fade and overlay != self.overlay and self.mode == ACTIVE:
             # The dialog fades in over the page and grows a little; anything
             # else fades the old frame out over the new one, over
             # animation.open for a page opening (growing out of the tapped
@@ -3244,6 +3295,96 @@ class App:
                 write_atomic(FEED_READ_PATH, f"{self.feed_read_at:.0f}\n")
             except OSError as exc:
                 LOG.warning("feed read marker not saved: %s", exc)
+
+    # -- notification shade -------------------------------------------------
+
+    def start_shade(self, opening: bool) -> None:
+        """The shade starts to move, from closed or from the open centre,
+        which gives way to the page beneath. Its teal dots mark what the
+        centre would mark: opening, what came since it was last opened
+        (it is marked read only once fully open)."""
+        self.shade_new_after = self.feed_read_at if opening else self.feed_new_after
+        self.shade_fresh = True
+        self.shade_edge = 0.0 if opening else float(self.painter.shade_bottom)
+        self.shade_track = []
+        if not opening:
+            self.overlay = None
+
+    def drag_shade(self, pos: tuple[int, int], now: float) -> None:
+        """A finger moving: starts a pull down from the top (STANDBY, or
+        ACTIVE without an overlay) or up on the open centre, and moves the
+        shade's edge with it from there."""
+        (x0, y0), _ = self.touch_start
+        dx, dy = pos[0] - x0, pos[1] - y0
+        if self.shade_drag is None:
+            if (abs(dy) < PULL_SLOP_PX or abs(dy) < 1.5 * abs(dx)
+                    or self.shade_settle is not None or self.focus_done):
+                return
+            opening = (dy > 0 and y0 < PULL_ZONE_PX
+                       and (self.mode == STANDBY
+                            or (self.mode == ACTIVE and self.overlay is None)))
+            closing = dy < 0 and self.mode == ACTIVE and self.overlay == "notifications"
+            if not (opening or closing):
+                return
+            if self.mode == STANDBY:
+                self.page = 0
+                self.transition(ACTIVE, now)
+            self.start_shade(opening)
+            self.shade_drag = (self.shade_edge, y0)
+        start, y_start = self.shade_drag
+        bottom = self.painter.shade_bottom
+        self.shade_edge = float(min(bottom, max(0, start + pos[1] - y_start)))
+        self.shade_track = [(t, y) for t, y in self.shade_track if now - t < 0.1]
+        self.shade_track.append((now, pos[1]))
+        self.last_input = now             # a slow pull must not time ACTIVE out
+
+    def release_shade(self, pos: tuple[int, int] | None, now: float) -> None:
+        """The finger lifts (pos None: its lift got lost): the shade goes
+        on the way a flick sent it, else open once past a third of the way
+        (pulled down) or still past two thirds (pushed up)."""
+        start, _ = self.shade_drag
+        self.shade_drag = None
+        if pos is not None:
+            self.shade_track.append((now, pos[1]))
+        (t0, y0), (t1, y1) = self.shade_track[0], self.shade_track[-1]
+        speed = (y1 - y0) / (t1 - t0) if t1 - t0 > 0.01 else 0.0
+        bottom = self.painter.shade_bottom
+        if abs(speed) >= FLICK_PX_S:
+            opening = speed > 0
+        else:
+            opening = self.shade_edge > bottom * (1 / 3 if start == 0 else 2 / 3)
+        self.settle_shade(bottom if opening else 0.0, now)
+
+    def settle_shade(self, target: float, now: float) -> None:
+        """The rest of the way on its own, easing out like a page slide; the
+        whole way takes animation.shade."""
+        bottom = self.painter.shade_bottom
+        span = self.shade_s * abs(target - self.shade_edge) / bottom
+        self.shade_settle = (now, self.shade_edge, target, span)
+        self.update_shade(now)
+
+    def update_shade(self, now: float) -> None:
+        """Ends a settle that arrived: open, the centre takes over."""
+        if self.shade_settle is None:
+            return
+        start, _, target, span = self.shade_settle
+        if now - start < span:
+            return
+        self.shade_settle = None
+        self.shade_edge = target
+        if target > 0:
+            self.open_overlay("notifications", now, fade=False)
+
+    def shade_at(self, now: float) -> float | None:
+        """The shade's lower edge now, None while it is not moving."""
+        if self.shade_drag is not None:
+            return self.shade_edge
+        if self.shade_settle is None:
+            return None
+        start, source, target, span = self.shade_settle
+        t = min(1.0, (now - start) / span) if span > 0 else 1.0
+        e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
+        return source + (target - source) * e
 
     def frame_copy(self) -> pygame.Surface:
         """The frame last shown as one image, for a fade (compose_reveal
@@ -3440,6 +3581,8 @@ class App:
                 if now - self.last_touch < self.touch_debounce:
                     continue
                 self.last_touch = now
+                if self.shade_drag is not None:
+                    self.release_shade(None, now)   # the last finger's lift got lost
                 self.pointer = pointer
                 self.touch_start = (self._event_pos(event), now)
                 # Feedback where the finger lands, at once; never at night,
@@ -3449,6 +3592,8 @@ class App:
                     self.glow_at = self.trail_from = self.touch_start
                     self.glow_strength = 1.0
             elif event.type in (pygame.MOUSEMOTION, pygame.FINGERMOTION):
+                if self.touch_start is not None and self._pointer(event) == self.pointer:
+                    self.drag_shade(self._event_pos(event), now)
                 if self.trail_from is not None and self._pointer(event) == self.pointer:
                     pos = self._event_pos(event)
                     self.extend_trail(pos, now)
@@ -3466,7 +3611,10 @@ class App:
                 self.last_input = now
                 self.forced = None
                 dx = self._event_pos(event)[0] - start[0]
-                if abs(dx) >= self.swipe_px:
+                if self.shade_drag is not None:
+                    # A pull ends with the shade, never as a swipe or tap.
+                    self.release_shade(self._event_pos(event), now)
+                elif abs(dx) >= self.swipe_px:
                     # Swipe left means "forward": the next page comes in from
                     # the right, following the finger.
                     self.swipe(-1 if dx > 0 else 1, now)
@@ -3622,7 +3770,7 @@ class App:
             self.layer.fill((0, 0, 0, 0))
         p.see_through = self.glow_behind()
         if p.see_through:
-            p.glow_field(now, self.active_glow)
+            p.glow_field(now, self.page_glow(now))
         elif not self.layered:
             self.surface.fill(p.t.bg if self.mode not in (NIGHT, DARK) else (0, 0, 0))
         if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
@@ -3683,14 +3831,20 @@ class App:
                 self.compose_page(now, state, frame, top, page)
             else:
                 getattr(p, page)(state, frame, top)
+            edge = self.shade_at(now)
+            if edge is not None:
+                self.compose_shade(state, frame, top, edge)
             icons = self.mode == ACTIVE and not self.overlay and not self.focus_done
             p.footer(state, frame, icons=icons)
+            self.draw_pill(state, frame, edge, critical)
             if critical:
                 p.banner(critical)
+            # The shade hides pager and footer icons as it covers the page.
+            fade = 1.0 if edge is None else 1 - edge / p.shade_bottom
             if self.mode == ACTIVE and self.overlay not in DETAILS:
-                p.pager(self.page, len(pages))
+                self.draw_faded(fade, lambda: p.pager(self.page, len(pages)))
             if icons:
-                p.footer_icons()
+                self.draw_faded(fade, p.footer_icons)
             if self.mode == ACTIVE and self.overlay in ("power", "confirm", "failed"):
                 p.power_dialog(self.overlay, self.power_action or "", self.power_error)
             if self.mode == ACTIVE and self.overlay == "focus":
@@ -3811,6 +3965,60 @@ class App:
         for buffer, _, x in layers:
             target.blit(buffer, (x, 0), area)
 
+    def compose_shade(self, state: State, frame: Frame, top: int, edge: float) -> None:
+        """The notification centre as a shade over the page, its lower edge
+        at edge. Drawn once per gesture (shade_fresh), then only moved: the
+        page beneath and the glow are what costs a frame."""
+        p = self.painter
+        if self.shade_fresh:
+            self.shade_fresh = False
+            target, hits = p.s, len(p.hits)
+            p.s = self.shade_buffer
+            self.shade_buffer.fill(p.t.bg)
+            p.notifications(state, replace(frame, feed_new_after=self.shade_new_after), top)
+            p.s = target
+            del p.hits[hits:]
+        e = round(edge)
+        if e > 0:
+            p.s.blit(self.shade_buffer, (0, 0),
+                     pygame.Rect(0, p.shade_bottom - e, p.width, e))
+            pygame.draw.line(p.s, p.t.hairline, (64, e), (p.width - 64, e))
+
+    def draw_pill(self, state: State, frame: Frame, edge: float | None,
+                  critical: dict | None) -> None:
+        """The shade's handle: in ACTIVE always (a tap on it opens the
+        centre), on STANDBY only while something is new, then in the
+        accent colour; it rides on the edge of the moving or open shade.
+        Not on a critical banner, which opens the centre itself."""
+        p = self.painter
+        new = any(item.get("at", 0) > frame.feed_read_at for item in state.feed)
+        colour = p.t.accent if new else p.t.hairline
+        if edge is not None:
+            p.pill(max(p.PILL_Y, round(edge) - 10), colour)
+        elif self.mode == ACTIVE and self.overlay == "notifications":
+            p.pill(p.shade_bottom - 10, colour)
+        elif critical:
+            return
+        elif self.mode == ACTIVE and not self.overlay and not self.focus_done:
+            p.pill(p.PILL_Y, colour)
+            p.hit(pygame.Rect(p.width // 2 - 120, -32, 240, 96), ("open", "notifications"))
+        elif self.mode == STANDBY and new:
+            p.pill(p.PILL_Y, colour)
+
+    def draw_faded(self, alpha: float, draw) -> None:
+        """draw() into the footer strip at alpha (pager, footer icons)."""
+        if alpha >= 1.0:
+            draw()
+            return
+        p = self.painter
+        strip = pygame.Rect(0, p.shade_bottom, p.width, p.height - p.shade_bottom)
+        self.fade_layer.fill((0, 0, 0, 0), strip)
+        target, p.s = p.s, self.fade_layer
+        draw()
+        p.s = target
+        self.fade_layer.set_alpha(round(255 * alpha))
+        target.blit(self.fade_layer, strip.topleft, strip)
+
     def ramp_level(self, now: float) -> float:
         """Brightness moves towards the mode's level instead of jumping:
         up over animation.wake, down over animation.dim (full range)."""
@@ -3860,6 +4068,13 @@ class App:
         return (self.active_glow > 0 and self.mode == ACTIVE and not self.night
                 and self.overlay not in (*DETAILS, "options", "busy"))
 
+    def page_glow(self, now: float) -> float:
+        """The glow behind the ACTIVE pages; under a moving shade it fades
+        as the shade comes down: the centre has none, and its footer would
+        otherwise lose it at once."""
+        edge = self.shade_at(now) or 0.0
+        return self.active_glow * (1 - edge / self.painter.shade_bottom)
+
     def glow_layer(self) -> float:
         """Frames a second of a glow on its own GPU layer, 0 for none: behind
         the ACTIVE pages and on the focus screen. Not while an overlay fades
@@ -3893,6 +4108,7 @@ class App:
                 or self.focus_pulsing(now)
                 or self.slide is not None
                 or self.reveal is not None
+                or self.shade_settle is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
                 or any(now - at < self.touch_s for _, at in self.trail)
                 or self.level != self.levels[self.mode])
@@ -3921,6 +4137,7 @@ class App:
                 self.transition(self.resolve(now, wall), now)
                 self.update_focus(now, wall)
                 self.expire_overlay(now)
+                self.update_shade(now)
                 self.metrics.account(self.mode, now)
                 moving = self.animating(now)
                 glow_fps = self.glow_layer()
@@ -3970,7 +4187,7 @@ class App:
                     # the loop ticks at the glow's own rate, and without the
                     # slack its jitter missed every other frame (16 of 30).
                     started = time.perf_counter()
-                    self.painter.glow_field(now, self.active_glow if self.mode == ACTIVE
+                    self.painter.glow_field(now, self.page_glow(now) if self.mode == ACTIVE
                                             else self.focus_glow)
                     rendered = time.perf_counter()
                     self.present(page=False)
@@ -4152,6 +4369,20 @@ def snapshot(app: App, out_dir: Path) -> int:
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)
+    # The notification shade pulled halfway down over the home page, then
+    # with a critical banner, which stays put on top.
+    for name, data in (("active-pull", fresh(base, day)),
+                       ("active-pull-critical", critical(fresh(base, day)))):
+        app.mode, app.page, app.level, app.overlay = ACTIVE, 0, None, None
+        app.source.state.data = data
+        app.source.state.fetched_at = now
+        app.start_shade(True)
+        app.shade_drag, app.shade_edge = (0.0, 40), 0.55 * app.painter.shade_bottom
+        app.render(now, day)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    app.shade_drag = None
     # Focus timer: 25 min with 16.5 left on the focus screen (with and
     # without a critical alert, and with the mock's "Design review" at 13:00
     # coming up) and on the home page, the dialog without and with a running

@@ -113,6 +113,7 @@ minute or a mode change, input polled at 20 Hz):
 | `flip` | changed clock digit flips, 600 ms                                 | –     |
 | `touch`| soft teal glow blooms where the finger lands and fades, 400 ms (the rack panel uses a crisp ring); a moving finger leaves a comet trail that fades and thins over the same 400 ms, and the landing glow gives way to it over `input.swipe_px`, so a swipe leaves no lit spot where it began | no |
 | `slide`| swipe: the page slides in, footer, pager and background stay put, 240 ms | –     |
+| `shade`| notification centre: follows the finger down from the top or up, then slides on by itself, easing out, 300 ms for the whole way; pager, footer icons and the page glow fade as it covers the page | –     |
 | `open` | a detail page or the options fade in over the old page, easing in and out, 350 ms (growing out of the tapped card was too restless; 220 ms easing out looked like a cut on the Pi) | — |
 | `close`| closing any of them and the power dialog's next step: the old frame fades out over the new one, the same way, 250 ms | — |
 | `dialog`| the power and focus dialogs: shade darkens, panel fades in and grows from 96 %, 220 ms | — |
@@ -422,8 +423,16 @@ height; CPU and temperature name their peak. One line per plot, in
 `accent`. Both overlays share the drawing (`Painter.trend_axes`,
 `trend_lines`).
 
-A tap on the alert summary in the footer ("2 alerts · 1 critical · 1 new")
-or on the critical banner opens the notification centre, any tap closes it.
+The notification centre is a shade over the page, like on a phone: a
+finger landing in the top 100 px and moving down pulls it, on `STANDBY`
+too (which wakes into `ACTIVE`); let go, it follows a flick, else it opens
+once past a third of the way. On the open centre a push up closes it the
+same way. A tap on the pill at the top, on the alert summary in the footer
+("2 alerts · 1 critical · 1 new") or on the critical banner slides it in,
+any tap slides it out. The pill is the shade's handle: grey in `ACTIVE`,
+on `STANDBY` only while something is new (then in the accent colour, as in
+`ACTIVE`), at the shade's lower edge while it moves or is open, never over
+a critical banner. Taps while it slides are ignored.
 On top "Active · N": what fires now, critical first, with host, "since 6 h"
 from Alertmanager's `startsAt` (`since` in the state document, Unix seconds)
 and the summary. Below, the feed of the last `feed.days` (7), newest first,

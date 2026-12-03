@@ -359,6 +359,11 @@ animation:
   touch: 400ms
   # Swipe: the new page slides in, footer and pager stay put.
   slide: 240ms
+  # Notification centre: a shade that follows the finger pulling it down
+  # from the top (or pushing it up), then slides on by itself, easing out;
+  # the whole way takes this long, a tap on the pill opens it that way.
+  # 0: a tap opens and closes it with the open/close fade.
+  shade: 300ms
   # Opening a detail page or the options: the page fades in over the old
   # one, easing in and out (220 ms easing out looked like a cut).
   open: 350ms
