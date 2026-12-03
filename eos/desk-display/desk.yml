@@ -158,6 +158,15 @@ backlight:
   # own backlight is never touched, brightness is emulated in the frame.
   device: auto
 
+metrics:
+  # Counters for Prometheus as a node exporter textfile (README "Metrics"):
+  # time, process CPU and frames per mode, the running commit. Eos only (a
+  # workstation preview writes nothing). The directory needs write access
+  # for the client's user, a manual step; "" switches it off. Written every
+  # interval (the file is on the SD card) and when the client stops.
+  path: /var/lib/prometheus/node-exporter/desk_display.prom
+  interval: 60s
+
 climate:
   # Age of the Netatmo reading itself (netatmo_sensor_updated), not of the
   # state document. 2026-11-16, Office, 7 days: p95 22 min, max 42 min.

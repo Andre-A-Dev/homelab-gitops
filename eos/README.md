@@ -45,7 +45,9 @@ credentials (no auth, secrets or Caddy route of its own), and the
 rack-display collector stays the rack panel's alone.
 
 A failed refresh keeps the last good copy: homelab and climate as one block
-(the footer then says "No data for N min"), each calendar on its own (the
+(the footer then says "No data for N min · WLAN -66 dBm", or "WLAN down":
+with the WLAN gone Prometheus cannot see Eos either, so the panel says
+why), each calendar on its own (the
 footer says "Work calendar 2 h old" past `source.calendar_stale_after`, or
 "Work calendar: no data" if it never loaded).
 
@@ -589,6 +591,9 @@ the keys that differ from `desk.yml`, written safe against a power cut
 defaults" deletes it; a broken or hand-edited file falls back to
 `desk.yml` per key, with a warning in the journal. No orientation switch:
 the splash and console follow `config.txt`, which the client cannot change.
+At the bottom the commit the client runs and when it started ("4cb215c ·
+started Wed 20:28", read from `.git` at start, no `git` call): after a
+push it shows whether the new code is up.
 
 Power dialog, two steps: Restart / Shut down / Cancel, then "… Eos now?"
 with the confirm button on the side the choice was not on and Cancel in
@@ -649,6 +654,52 @@ in `DARK` it ends without light; at night start `FOCUS` gives way to
 "Focus done" left standing. The timer counts on the monotonic clock and is not persisted: a
 client restart (also a deploy) drops it. The journal logs start, stop and
 end (`focus timer: ...`).
+
+### Metrics
+
+What only the client knows goes to Prometheus as a node exporter textfile,
+`metrics.path` (`/var/lib/prometheus/node-exporter/desk_display.prom`,
+Debian's default directory; the exporter runs without arguments). Not a
+page on the panel: Prometheus and Grafana keep the history, and a page
+would measure itself. CPU, temperature, frequency and undervoltage of the
+SoC are node exporter metrics already. Counters, so `rate()` gives frame
+rate, frame time and CPU per mode and nothing is lost between two writes:
+
+| Metric | Labels |
+|--------|--------|
+| `desk_display_mode_seconds_total` | `mode` |
+| `desk_display_cpu_seconds_total` (process, all threads) | `mode` |
+| `desk_display_frames_total` | `mode`, `kind`: `moving` (animation), `still` (at rest), `glow` (glow layer only) |
+| `desk_display_frame_seconds_total` | `mode`, `kind`, `phase`: `render`, `present` |
+| `desk_display_late_frames_total` (an animation frame more than 1.5 intervals or 30 ms after the previous one) | `mode` |
+| `desk_display_info` (value 1), `desk_display_start_time_seconds` | `commit` |
+
+Written every `metrics.interval` (60 s: the directory is on the SD card,
+and counters lose nothing; scrape interval 15 s) and when the client
+stops, without fsync; on Eos only (`kmsdrm`), a workstation preview
+writes nothing. If the file cannot be written the journal says so once
+and the client runs on. Queries, `[5m]` or longer:
+
+```promql
+# share of a core while in each mode
+rate(desk_display_cpu_seconds_total[5m]) / rate(desk_display_mode_seconds_total[5m])
+# frames a second per mode
+sum by (mode) (rate(desk_display_frames_total[5m])) / sum by (mode) (rate(desk_display_mode_seconds_total[5m]))
+# mean frame time per mode and kind
+sum by (mode, kind) (rate(desk_display_frame_seconds_total[5m])) / sum by (mode, kind) (rate(desk_display_frames_total[5m]))
+```
+
+Setup, once (the directory is `root:root 755`, the client runs as the
+login user; the collector reads no subdirectories):
+
+```bash
+sudo chgrp "$USER" /var/lib/prometheus/node-exporter
+sudo chmod g+w /var/lib/prometheus/node-exporter
+```
+
+Check after a `prometheus-node-exporter` upgrade that the directory kept
+the group (`ls -ld`): the file's age shows as
+`node_textfile_mtime_seconds{file=".../desk_display.prom"}`.
 
 ### Boot splash
 

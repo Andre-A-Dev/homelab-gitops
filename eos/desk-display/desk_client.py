@@ -584,6 +584,7 @@ class Frame:
     feed_read_at: float = 0.0    # Unix time: feed entries after it count as new
     feed_new_after: float = 0.0  # the same before the centre was opened: its dots
     focus: tuple[float, float] | None = None   # focus timer: seconds left, of total
+    wlan: str | None = None      # "WLAN -66 dBm", only while no data comes
     clock_tap: bool = False      # a tap on the clock opens the focus dialog
 
 
@@ -1394,7 +1395,9 @@ class Painter:
         # that failed for longer than calendar_stale_after or never loaded.
         notes = []
         if f.state_age > f.stale_after:
-            notes.append(f"No data for {age_text(f.state_age)}")
+            # With the WLAN: when it is gone, Prometheus cannot see Eos either.
+            notes.append(f"No data for {age_text(f.state_age)}"
+                         + (f" · {f.wlan}" if f.wlan else ""))
         for name, age in state.calendar_ages(f.wall):
             if age is None:
                 notes.append(f"{name.title()} calendar: no data")
@@ -1717,7 +1720,7 @@ class Painter:
                       rect.center, "center")
             self.hit(rect, ("set", key, option))
 
-    def options(self, settings: dict, saved: bool) -> None:
+    def options(self, settings: dict, saved: bool, version: str) -> None:
         """Settings page: theme of ACTIVE, brightness, night times, standby
         contrast. Every change applies and saves at once
         (App.change_settings)."""
@@ -1747,6 +1750,8 @@ class Painter:
         self.hit(reset.inflate(32, 0), ("reset",))
         if saved:
             self.text("label", "Saved", t.muted, (self.width - 64, self.height - 82), "topright")
+        # The code that runs: after a push, whether the new one is up.
+        self.text("label", version, t.muted, (self.width // 2, self.height - 82), "midtop")
 
     DIALOG_SHADE = 170           # alpha of the black over the page behind the dialog
 
@@ -2168,6 +2173,132 @@ def frame_stats(stats: list | None, now: float, moving: bool) -> list | None:
     return None
 
 
+def git_commit(repo: Path) -> str:
+    """The commit checked out in repo, short, read from .git without running
+    git. Read at start: the deploy handler pulls, then restarts the client,
+    so it is the code that runs."""
+    git = repo / ".git"
+    try:
+        head = (git / "HEAD").read_text(encoding="utf-8").strip()
+        if not head.startswith("ref: "):
+            return head[:7]                     # detached
+        ref = head.removeprefix("ref: ")
+        if (git / ref).exists():
+            return (git / ref).read_text(encoding="utf-8").strip()[:7]
+        for line in (git / "packed-refs").read_text(encoding="utf-8").splitlines():
+            if line.endswith(" " + ref):
+                return line[:7]
+    except OSError:
+        pass
+    return "unknown"
+
+
+def wlan_status() -> str | None:
+    """The WLAN as the footer adds it when data stops coming: "WLAN down" or
+    the signal, "WLAN -66 dBm" (/proc/net/wireless). None without a WLAN
+    interface, e.g. a workstation on cable."""
+    for wireless in sorted(Path("/sys/class/net").glob("*/wireless")):
+        name = wireless.parent.name
+        try:
+            if (wireless.parent / "operstate").read_text(encoding="utf-8").strip() != "up":
+                return "WLAN down"
+            for line in Path("/proc/net/wireless").read_text(encoding="utf-8").splitlines()[2:]:
+                fields = line.split()
+                if fields[0].rstrip(":") == name:
+                    return f"WLAN {float(fields[3]):.0f} dBm"
+        except (OSError, ValueError, IndexError):
+            pass
+        return "WLAN up"
+    return None
+
+
+class Metrics:
+    """Counters of the client for Prometheus, written as a node exporter
+    textfile (metrics.path, README "Metrics"). Counters, not snapshots:
+    rate() gives frame rate, frame time and CPU per mode, and nothing is
+    lost between two writes. Written every metrics.interval (the file is on
+    the SD card) and once more when the client stops."""
+
+    def __init__(self, path: str, interval: float, commit: str):
+        self.path = Path(path) if path else None
+        self.interval = interval
+        self.commit = commit
+        self.started = time.time()
+        self.mode_seconds: dict[str, float] = {}
+        self.cpu_seconds: dict[str, float] = {}
+        self.frames: dict[tuple[str, str], int] = {}
+        self.frame_seconds: dict[tuple[str, str, str], float] = {}
+        self.late: dict[str, int] = {}
+        self._last: tuple[str, float, float] | None = None   # mode, monotonic, cpu
+        self.next_write = 0.0
+        self.warned = False
+
+    def account(self, mode: str, now: float) -> None:
+        """Time and process CPU (all threads) since the last call, to the
+        mode the client was in."""
+        cpu = time.process_time()
+        if self._last:
+            last_mode, at, cpu_at = self._last
+            self.mode_seconds[last_mode] = self.mode_seconds.get(last_mode, 0.0) + now - at
+            self.cpu_seconds[last_mode] = self.cpu_seconds.get(last_mode, 0.0) + cpu - cpu_at
+        self._last = (mode, now, cpu)
+
+    def frame(self, mode: str, kind: str, render: float, present: float,
+              late: bool = False) -> None:
+        """kind: "moving" (an animation), "still" (at rest, new data or a
+        new minute) or "glow" (only the glow layer, see App.glow_layer)."""
+        self.frames[mode, kind] = self.frames.get((mode, kind), 0) + 1
+        for phase, seconds in (("render", render), ("present", present)):
+            key = (mode, kind, phase)
+            self.frame_seconds[key] = self.frame_seconds.get(key, 0.0) + seconds
+        if late:
+            self.late[mode] = self.late.get(mode, 0) + 1
+
+    def write(self, now: float, force: bool = False) -> None:
+        if self.path is None or (now < self.next_write and not force):
+            return
+        self.next_write = now + self.interval
+        lines = []
+
+        def family(name: str, kind: str, text: str, samples: dict) -> None:
+            lines.extend((f"# HELP {name} {text}", f"# TYPE {name} {kind}"))
+            for labels, value in sorted(samples.items()):
+                inner = ",".join(f'{key}="{val}"' for key, val in labels)
+                # repr: full precision (:g cut the start time to 6 digits).
+                lines.append(f"{name}{{{inner}}} {value!r}" if inner else f"{name} {value!r}")
+
+        family("desk_display_info", "gauge", "Running client, value 1.",
+               {(("commit", self.commit),): 1})
+        family("desk_display_start_time_seconds", "gauge", "Client start, Unix time.",
+               {(): self.started})
+        family("desk_display_mode_seconds_total", "counter", "Time spent per mode.",
+               {(("mode", m),): v for m, v in self.mode_seconds.items()})
+        family("desk_display_cpu_seconds_total", "counter",
+               "Process CPU (all threads) per mode.",
+               {(("mode", m),): v for m, v in self.cpu_seconds.items()})
+        family("desk_display_frames_total", "counter",
+               "Frames per mode and kind (moving, still, glow).",
+               {(("kind", k), ("mode", m)): v for (m, k), v in self.frames.items()})
+        family("desk_display_frame_seconds_total", "counter",
+               "Time spent on frames per mode, kind and phase (render, present).",
+               {(("kind", k), ("mode", m), ("phase", p)): v
+                for (m, k, p), v in self.frame_seconds.items()})
+        family("desk_display_late_frames_total", "counter",
+               "Animation frames later than 1.5 frame intervals (or 30 ms).",
+               {(("mode", m),): v for m, v in self.late.items()})
+        temporary = self.path.with_name(self.path.name + ".tmp")   # not *.prom
+        try:
+            # No fsync: a power cut may lose a write, the counters start anew
+            # anyway, and the SD card is spared.
+            temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            os.replace(temporary, self.path)
+        except OSError as exc:
+            if not self.warned:
+                LOG.warning("metrics not written to %s: %s (README \"Metrics\")",
+                            self.path, exc)
+                self.warned = True
+
+
 class App:
     def __init__(self, config: Config, backend: str):
         self.running = True
@@ -2305,6 +2436,16 @@ class App:
         except (OSError, ValueError):
             self.feed_read_at = 0.0               # never opened: all of it is new
         self.feed_new_after = self.feed_read_at
+        # The code that runs (options page, metrics) and when it started.
+        self.commit = git_commit(HERE.parents[1])
+        self.started_wall = datetime.now()
+        # Counters for Prometheus, on Eos only: a workstation preview must not
+        # write into that workstation's node exporter.
+        self.metrics = Metrics(
+            config.get("metrics.path", "") if backend == "kmsdrm" else "",
+            parse_duration(config.get("metrics.interval"), 60.0), self.commit)
+        # The footer's WLAN note when data stops coming; replaced in snapshots.
+        self.wlan_probe = wlan_status
         # Overlays, ACTIVE only: None, "week", "options", "power" (choose),
         # "confirm", "busy" (command sent) or "failed".
         self.backend = backend
@@ -2896,10 +3037,11 @@ class App:
 
     def render(self, now: float, wall: datetime) -> None:
         state = self.source.state
+        state_age = now - state.fetched_at if state.ever_fetched else 0.0
         frame = Frame(
             wall=wall,
             now=now,
-            state_age=now - state.fetched_at if state.ever_fetched else 0.0,
+            state_age=state_age,
             stale_after=self.stale_after,
             calendar_stale_after=self.calendar_stale_after,
             climate_stale_after=self.climate_stale_after,
@@ -2912,6 +3054,7 @@ class App:
             focus=(self.focus[1] - now, self.focus[1] - self.focus[0]) if self.focus else None,
             clock_tap=(self.mode == ACTIVE and not self.overlay and not self.night
                        and not self.focus_done),
+            wlan=self.wlan_probe() if state_age > self.stale_after else None,
         )
         p = self.painter
         p.hits.clear()                    # this frame's tap targets, see press()
@@ -2951,7 +3094,8 @@ class App:
     def draw_screen(self, now: float, state: State, frame: Frame) -> None:
         p = self.painter
         if self.mode == ACTIVE and self.overlay == "options":
-            p.options(self.settings, saved=now - self.saved_at < 2.0)
+            p.options(self.settings, saved=now - self.saved_at < 2.0,
+                      version=f"{self.commit} · started {self.started_wall:%a %H:%M}")
         elif self.mode == ACTIVE and self.overlay == "busy":
             p.power_busy(now, self.power_action or "")
         elif self.mode == BOOT:
@@ -3201,6 +3345,7 @@ class App:
         drawn = None                      # (mode, page, minute) of the last frame
         next_frame = 0.0
         next_glow = 0.0                   # the next glow-only frame, see glow_layer
+        last_frame, last_moving = 0.0, False   # for Metrics: late animation frames
         stats = None
         work = (0.0, 0.0)                 # render and present of the last frame
         fps = self.fps                    # the rate the loop last ticked at
@@ -3216,6 +3361,7 @@ class App:
                 self.transition(self.resolve(now, wall), now)
                 self.update_focus(now, wall)
                 self.expire_overlay(now)
+                self.metrics.account(self.mode, now)
                 moving = self.animating(now)
                 glow_fps = self.glow_layer()
                 key = (self.mode, self.page, self.overlay,
@@ -3241,6 +3387,12 @@ class App:
                     rendered = time.perf_counter()
                     self.present()
                     work = (rendered - started, time.perf_counter() - rendered)
+                    # Late as in the debug log, but only between two frames
+                    # of one animation: the first after a rest is not late.
+                    self.metrics.frame(self.mode, "moving" if moving else "still", *work,
+                                       late=(moving and last_moving
+                                             and now - last_frame > late))
+                    last_frame, last_moving = now, moving
                     if drawn is None:
                         # How long the panel stayed dark after power-on
                         # (firmware time before the kernel not included).
@@ -3257,10 +3409,16 @@ class App:
                     # layer stays as last uploaded. Half a tick early counts:
                     # the loop ticks at the glow's own rate, and without the
                     # slack its jitter missed every other frame (16 of 30).
+                    started = time.perf_counter()
                     self.painter.glow_field(now, self.active_glow if self.mode == ACTIVE
                                             else self.focus_glow)
+                    rendered = time.perf_counter()
                     self.present(page=False)
+                    self.metrics.frame(self.mode, "glow", rendered - started,
+                                       time.perf_counter() - rendered)
+                    last_frame, last_moving = now, False
                     next_glow = now + 1 / glow_fps
+                self.metrics.write(now)
                 still = self.animating(now)
                 if debug:
                     stats = frame_stats(stats, now, moving)
@@ -3279,6 +3437,8 @@ class App:
             # boot (eos/udev/), also after a power cut: the splash level, so
             # Plymouth's splash shows; dark when the panel is switched off.
             self.backlight.set(0.0 if PANEL_OFF.exists() else self.splash_level)
+            self.metrics.account(self.mode, time.monotonic())
+            self.metrics.write(time.monotonic(), force=True)
             pygame.quit()
 
 
@@ -3304,6 +3464,8 @@ def snapshot(app: App, out_dir: Path) -> int:
     # Feed entries after 07:00 that day count as new, whatever the marker
     # file on this machine says.
     app.feed_read_at = app.feed_new_after = datetime(2026, 11, 16, 7, 0).timestamp()
+    # The footer's WLAN note on "standby-stale", not this machine's network.
+    app.wlan_probe = lambda: "WLAN -71 dBm"
 
     def fresh(data: dict, wall: datetime) -> dict:
         data = copy.deepcopy(data)
