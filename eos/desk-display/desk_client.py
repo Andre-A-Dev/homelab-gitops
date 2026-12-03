@@ -429,7 +429,9 @@ def when_text(start: datetime, end: datetime, all_day: bool,
     if start <= wall < end:
         return "Now" if all_day else f"Now – {end:%H:%M}"
     days = (start.date() - wall.date()).days
-    day = ("Today" if days == 0 else "Tomorrow" if days == 1
+    # The weekday alone is unique for six days; from day seven on it repeats
+    # today's, so the date is added.
+    day = ("Today" if days == 0 else f"{start:%a}" if days < 7
            else f"{start:%a} {start.day}")
     return day if all_day else f"{day} {start:%H:%M}"
 
@@ -602,16 +604,21 @@ class Painter:
         if not events:
             self.text("event", "Nothing planned", self.t.muted, box.topleft)
             return
-        # Title column from the widest "when" text, not a fixed offset: it
-        # moves with the font size.
-        title_x = box.x + 22 + self.t.fonts["label"].size("Tomorrow 00:00")[0] + 24
-        for i, (start, end, event) in enumerate(events):
+        # Title column from the widest usual "when" text, not a fixed offset:
+        # it moves with the font size. Only a dated label (day seven) widens
+        # it, so the titles keep their place otherwise.
+        label = self.t.fonts["label"]
+        whens = [when_text(start, end, bool(event.get("all_day")), f.wall)
+                 for start, end, event in events]
+        width = max(label.size(text)[0]
+                    for text in ("Now – 00:00", "Today 00:00", "Wed 00:00", *whens))
+        title_x = box.x + 22 + width + 24
+        for i, ((start, end, event), when) in enumerate(zip(events, whens)):
             y = box.y + i * 52
             colour = (self.t.cal_work if event.get("calendar") == "work"
                       else self.t.cal_private)
             pygame.draw.rect(self.s, colour, (box.x, y + 4, 6, 32), border_radius=3)
-            self.text("label", when_text(start, end, bool(event.get("all_day")), f.wall),
-                      self.t.muted, (box.x + 22, y + 20), "midleft")
+            self.text("label", when, self.t.muted, (box.x + 22, y + 20), "midleft")
             self.text("event", event.get("title", "?"), self.t.text,
                       (title_x, y + 20), "midleft", max_width=box.right - title_x)
 
