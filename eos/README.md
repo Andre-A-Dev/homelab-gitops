@@ -124,15 +124,15 @@ change, input polled at 20 Hz):
 | `flip` | changed clock digit flips, 600 ms                                 | –     |
 | `touch`| soft teal glow blooms where the finger lands and fades, 400 ms (the rack panel uses a crisp ring); a moving finger leaves a comet trail that fades and thins over the same 400 ms, and the landing glow gives way to it over `input.swipe_px`, so a swipe leaves no lit spot where it began | no |
 | `slide`| swipe: the page follows the finger from 24 px sideways, the neighbour coming in beside it; let go, it slides on by itself, easing out, to the neighbour (flicked that way or past a third of the width) or back, 240 ms for the whole width; footer, pager and background stay put | –     |
-| `shade`| notification centre: follows the finger down from the top or up, then slides on by itself, easing out, 300 ms for the whole way, over the frosted page that stays put; pager, footer icons and the page glow fade as it covers the page | –     |
+| `shade`| notification centre: follows the finger down from the top or up, then slides on by itself, easing out, 300 ms for the whole way, its tinted pane over the glow staying put; pager and footer icons fade as it covers the page | –     |
 | `open` | a detail page or the options fade in over the old page, easing in and out, 350 ms (growing out of the tapped card was too restless; 220 ms easing out looked like a cut on the Pi) | — |
 | `close`| closing any of them and the power dialog's next step: the old frame fades out over the new one, the same way, 250 ms | — |
 | `dialog`| the power and focus dialogs: shade darkens, panel fades in and grows from 96 %, 220 ms | — |
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 
-Behind the `ACTIVE` swipe pages (also under the power and focus dialogs, not
-behind
-the details or the options page, never at night) the boot glow drifts on, dimmed
+Behind the `ACTIVE` swipe pages (also under the power and focus dialogs and,
+faintly, the notification centre, not behind
+the other details or the options page, never at night) the boot glow drifts on, dimmed
 (`display.active_glow`, 0.4; 0 switches it off), in the light theme as a
 dawn in gold, rose and apricot (`theme_light.boot_glow_1..3`). Cards are
 see-through over it, as the boot skeleton's. It never stops: it drifts at
@@ -529,15 +529,13 @@ shows that there is some (in the accent colour, also on `STANDBY`, so the
 morning shows what happened at night), and opening the centre marks it
 read. That time lives on Eos in
 `~/.local/state/desk-display/feed_read`.
-The shade is frosted glass: behind it the page beneath, glow included,
-blurred and tinted with `bg` (`Painter.frosted`: scaled down by 40 and up
-again, `bg` at alpha 190 over it, tuned so the muted feed lines keep 3:1
-over the blurred flip clock). It is taken once per gesture, with its
-first frame, and stays put while the shade's content slides over it; the
-open centre keeps it as a still image, plain `bg` once the palette
-changed (night, theme). Not blurred every frame: that takes two
-full-frame `smoothscale`s, and one per frame (the glow before its GPU
-layer) already kept most of a core busy.
+The shade is a tinted pane over the glow: `bg` at alpha 150
+(`Painter.SHADE_TINT`) hides the page beneath and lets the drifting glow
+show through faintly; the muted feed lines keep 4.5:1 at its brightest.
+The pane stays put while the shade's content slides over it; plain `bg`
+where there is no glow (night, `display.active_glow` 0). A blurred
+page behind it (one blur per gesture) was tried and dropped: it did not
+look right on the panel.
 
 `feed`: entries `{"at", "kind", "title", "detail", "severity"}`, `at` in
 Unix seconds, plus `start` for a resolved alert:
