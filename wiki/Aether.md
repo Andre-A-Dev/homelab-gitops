@@ -2,7 +2,7 @@
 
 A dedicated weather console for **Home** — Netatmo, Tado, and Shelly readings
 plus a 5-day forecast, at `weather.home`. A calm, glanceable alternative to a
-Grafana dashboard. Full sensor-catalog and setup detail lives in
+Grafana dashboard. Full sensor-catalogue and setup detail lives in
 `mnemosyne/stacks/aether/README.md`; this page covers the parts worth knowing
 at a glance and the operational side.
 
@@ -16,7 +16,7 @@ at a glance and the operational side.
 | Container | `aether` → `aether:8050` (Caddy) |
 | Networks | `caddy_proxy` (Caddy → aether), `monitoring` (aether → Prometheus) |
 | Storage | none — queries Prometheus live, stores nothing |
-| Scope | Home only — Remote sensors are deliberately excluded |
+| Scope | Home only — sensors on the remote network are deliberately excluded |
 | Dashboard config | `mnemosyne/stacks/aether/sensors.yaml` |
 
 Aether is a presentation layer, not a new integration: Netatmo, Tado, and
@@ -26,11 +26,11 @@ for the full rationale (why not Home Assistant, why sensors are config).
 
 ---
 
-## Sensor catalog
+## Sensor catalogue
 
 Every tile is a PromQL expression in `sensors.yaml` — no Python change, no
 rebuild needed to add a sensor or room. Indoor sensors render as one
-horizontally scrollable "rooms" strip in catalog order.
+horizontally scrollable "rooms" strip in catalogue order.
 
 ```bash
 cd ~/stacks/aether
@@ -56,7 +56,7 @@ curl -s http://prometheus:9090/api/v1/label/__name__/values | tr ',' '\n' | grep
 The radar map is the one feature that isn't local-first: while open, the
 browser streams tiles from OpenStreetMap and the chosen radar provider,
 which can leak IP/location like any web map. Toggle it off via
-`settings.map.radar: false` in `sensors.yaml` if that tradeoff isn't wanted.
+`settings.map.radar: false` in `sensors.yaml` if that trade-off isn't wanted.
 
 **Privacy note — coordinates.** `settings.location` in `sensors.yaml` holds
 real (town-centre) latitude/longitude for the forecast. `export_public.py`
@@ -137,8 +137,8 @@ Local DNS Records**) if not already present.
 
 ## Related
 
-- [[Architecture]] — design rationale (why not Home Assistant, local-first tradeoffs)
+- [[Architecture]] — design rationale (why not Home Assistant, local-first trade-offs)
 - [[Monitoring]] — scrape topology for Netatmo/Tado/Shelly, which Aether reads from
 - [[Caddy]] — reverse-proxy patterns; the `weather.home` block already exists in the Caddyfile
 - [[Services]] — port and DNS reference
-- `mnemosyne/stacks/aether/README.md` — full sensor-catalog format, accessibility notes, vendoring Leaflet
+- `mnemosyne/stacks/aether/README.md` — full sensor-catalogue format, accessibility notes, vendoring Leaflet

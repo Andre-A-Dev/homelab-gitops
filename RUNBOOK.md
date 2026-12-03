@@ -185,7 +185,7 @@ source directory (e.g. data restored from restic into a scratch path) works
 via `sudo BACKUP_DIR=/path /usr/local/bin/restore-services.sh` — only the
 default `/mnt/backup` has to be a mountpoint.
 
-Notable per-service behavior:
+Notable per-service behaviour:
 
 - **Vaultwarden** — the consistent `sqlite3 .backup` copy replaces the
   database; live `-wal`/`-shm` files are removed first.

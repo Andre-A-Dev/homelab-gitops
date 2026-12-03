@@ -13,7 +13,7 @@ from that site.
 | Unbound | native install | 5335 |
 | pihole6-exporter | systemd | 9666 |
 | Caddy | Docker | 80, 443 |
-| node-exporter | Docker | 9100 |
+| `node-exporter` | Docker | 9100 |
 | fritz-exporter | Docker | 9787 |
 | fritz-exporter-lua | Docker | 9042 |
 
@@ -53,7 +53,7 @@ through.
 cd caddy && docker compose up -d
 ```
 
-### `monitoring/` — node-exporter + fritz-exporter + fritz-exporter-lua
+### `monitoring/` — `node-exporter`, `fritz-exporter`, `fritz-exporter-lua`
 
 ```bash
 cp monitoring/.env.example monitoring/.env
@@ -66,7 +66,7 @@ on `:9787`; `fritz-exporter-lua` reads DECT and system metrics through the
 FritzBox Lua API on `:9042`. All three exporters are scraped by Prometheus on
 Mnemosyne over Tailscale.
 
-node-exporter mounts `/var/lib/node_exporter/textfile_collector` for
+`node-exporter` mounts `/var/lib/node_exporter/textfile_collector` for
 `system_update.prom`, which `system-update` writes.
 
 ### `pihole/pihole.toml`

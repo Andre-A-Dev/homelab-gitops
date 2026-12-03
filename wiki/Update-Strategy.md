@@ -28,7 +28,7 @@ Every service carries its class as a label in `docker-compose.yml`:
 | Class | Services | Tag rule | Examples | Why |
 |---|---|---|---|---|
 | **A** - stateful, schema migrations | Nextcloud, Immich, Gitea, Ghost, Grafana, Vaultwarden, calibre-web, kosync, Wakapi, Open WebUI, all databases | Major tag; databases and 0.x software on minor | `nextcloud:35-apache`, `immich-server:v3`, `gitea/gitea:28`, `ghost:6`, `n1try/wakapi:2`, `mariadb:12.3`, `mysql:8.4`, `koreader-sync:0.2`, `open-webui:0.12` | Migrations are one-way. Nextcloud cannot skip majors. Floating `latest`/`lts`/`release` tags moved Immich from v2 to v3 and MariaDB to 12.3 without anyone deciding it. |
-| **B** - stateless infra and exporters | Caddy, Prometheus stack, node-exporter, Loki, exporters, caches and queues (Redis, Valkey), act_runner, Diun | Major tag (or minor where no major tag exists) | `caddy:2`, `prom/prometheus:v3`, `prom/node-exporter:v1`, `grafana/loki:3.7` | Patches arrive with every pull; a new major never arrives unannounced. Worst case is minutes of breakage, no data loss. |
+| **B** - stateless infra and exporters | Caddy, Prometheus stack, Node Exporter, Loki, exporters, caches and queues (Redis, Valkey), act_runner, Diun | Major tag (or minor where no major tag exists) | `caddy:2`, `prom/prometheus:v3`, `prom/node-exporter:v1`, `grafana/loki:3.7` | Patches arrive with every pull; a new major never arrives unannounced. Worst case is minutes of breakage, no data loss. |
 | **C** - local builds | All `build:` services | Base image pinned to minor, rebuilt with `--pull` | `python:3.12-slim`, `node:22-slim` | `docker compose up -d` never re-pulls a base image, and `check-container-updates` cannot see base image updates; it lists the rebuild command per stack instead. Without a rebuild they get no security fixes. |
 
 ### Exceptions
@@ -118,7 +118,7 @@ sudo reboot               # only if it reports "Reboot required" - same window, 
 - **Mnemosyne: system packages before containers.** A reboot after the container updates would restart everything a second time.
 - **Security fixes do not wait for the window.** apticron mails each new pending package once (`DIFF_ONLY`). If its changelog shows a `CVE-` for something exposed (OpenSSH, OpenSSL, the kernel on Mnemosyne), apply it on that host right away. Boreas and Hephaestus (Raspbian) have no separate security suite, so the changelog is the only signal there.
 - **No timer exists, on purpose.** `apt-daily.timer` and `apt-daily-upgrade.timer` are active but install nothing: `unattended-upgrades` is not installed and `APT::Periodic::*` is unset.
-- **Daidalos: apt only.** k3s and Flux are installed outside apt (installer script, binary in `/usr/local/bin`) and `system-update` does not touch them. Its node-exporter is the Debian package, which reads `/var/lib/prometheus/node-exporter`: `/etc/system-update.conf` there sets `TEXTFILE_DIR` accordingly.
+- **Daidalos: apt only.** k3s and Flux are installed outside apt (installer script, binary in `/usr/local/bin`) and `system-update` does not touch them. Its Node Exporter is the Debian package, which reads `/var/lib/prometheus/node-exporter`: `/etc/system-update.conf` there sets `TEXTFILE_DIR` accordingly.
 - **Not covered:** AstraeusNX and Proteus (workstations, updated on demand) report no `system_update_*` metrics.
 
 ### Alerts instead of a timer

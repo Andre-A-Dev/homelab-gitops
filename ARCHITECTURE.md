@@ -19,7 +19,7 @@ Network services (DNS, DHCP) run on dedicated hosts separate from application se
 
 If Mnemosyne goes down for maintenance or a failed update, DNS continues working on both networks. The reverse is also true: rebooting Boreas or Zephyros for a Pi-hole update does not affect any running applications.
 
-Both networks use the `192.168.1.0/24` address range — a deliberate non-issue. Zephyros does not advertise a subnet route via Tailscale, so there is no routing conflict. Tailscale addresses it exclusively by its `100.x.x.x` IP from remote its local network.
+Both networks use the `192.168.1.0/24` address range — a deliberate non-issue. Zephyros does not advertise a subnet route via Tailscale, so there is no routing conflict. From the home network, Tailscale reaches it only by its `100.x.x.x` address, never by its LAN address.
 
 ```mermaid
 graph TD
@@ -101,7 +101,7 @@ All services live under `~/stacks/<service>/` with their own `docker-compose.yml
 
 This means each service can be started, stopped, updated, and debugged independently. `docker compose down` in `~/stacks/nextcloud/` does not affect Vaultwarden. This also maps cleanly to how teams manage services in production — isolated, with clear ownership boundaries.
 
-The tradeoff is slightly more directory navigation. It is worth it.
+The trade-off is slightly more directory navigation. It is worth it.
 
 ---
 
@@ -173,7 +173,7 @@ A custom Python exporter (`shelly-exporter`) polls Shelly smart plugs via their 
 
 **Midea Exporter**
 
-A custom Python exporter (`midea-exporter`) polls a Midea WiFi air conditioner
+A custom Python exporter (`midea-exporter`) polls a Midea air conditioner over WLAN
 over the local LAN protocol via `msmart-ng`. Midea's local protocol needs a
 `token`/`key` pair that only the cloud API hands out, which would normally
 mean a permanent cloud dependency for a device on the local network. The
@@ -219,9 +219,9 @@ stores nothing itself; it is a display, not a second source of truth.
 Every tile in `sensors.yaml` is a PromQL expression plus a label. Adding a
 sensor or a room is a YAML block, not a Python change or a rebuild — the same
 "boring, auditable" bias as everywhere else in this repo. See
-`mnemosyne/stacks/aether/README.md` for the full catalog format.
+`mnemosyne/stacks/aether/README.md` for the full catalogue format.
 
-**Scope: Home only.** Remote sensors are deliberately excluded from
+**Scope: Home only.** Sensors on the remote network are deliberately excluded from
 `sensors.yaml` — Aether may be shared or shown to others, and that data stays
 private.
 
@@ -232,9 +232,9 @@ exporters) — an existing tether, not a new one. The optional radar map is the
 only genuinely new external dependency: it is lazy-loaded (nothing fetched
 until a user clicks "Show radar"), but while open it streams tiles from
 OpenStreetMap and either DWD or RainViewer, which — like any web map — can leak
-the client's IP. This is accepted as a scoped, opt-in tradeoff rather than
+the client's IP. This is accepted as a scoped, opt-in trade-off rather than
 built as a blocking requirement; a fully local path (self-hosted map tiles +
-local RADOLAN processing) remains possible later if the tradeoff stops being
+local RADOLAN processing) remains possible later if the trade-off stops being
 acceptable.
 
 **Forecast coordinates are a privacy boundary, not a config detail**
@@ -303,7 +303,7 @@ The first offsite design (until July 2026) ran `rclone sync` through an `rclone 
 - *History independent of local retention.* `rclone sync` mirrored the local retention window, so offsite never held more history than the backup drive itself. restic keeps 7 daily, 4 weekly and 6 monthly snapshots; shared blocks make the older ones cheap.
 - *Visibility.* The rclone step depended on an SSH config alias that root's context never reads, and failed for three nights without anyone noticing inside the local backup's output.
 
-restic encrypts client-side, so a compromised Hetzner account (or a subpoena, or a misconfigured access grant) exposes only ciphertext. The tradeoff is that the repository password becomes a second single point of failure alongside the backup itself: lose it, and the offsite copy is unrecoverable even with full SSH access to the Storage Box. It must therefore exist outside Mnemosyne — in Vaultwarden and as an offline copy.
+restic encrypts client-side, so a compromised Hetzner account (or a subpoena, or a misconfigured access grant) exposes only ciphertext. The trade-off is that the repository password becomes a second single point of failure alongside the backup itself: lose it, and the offsite copy is unrecoverable even with full SSH access to the Storage Box. It must therefore exist outside Mnemosyne — in Vaultwarden and as an offline copy.
 
 **Why offsite is a separate unit, not a step inside `backup-services.sh`**
 

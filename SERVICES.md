@@ -20,7 +20,7 @@ Every site below is served by Caddy on port `443` with the internal CA and is re
 | KOSync | `https://kosync.home` |
 | Wakapi | `https://wakapi.home` |
 | Aether (Weather) | `https://weather.home` |
-| Jobiris | `https://jobiris.home` |
+| JobIris | `https://jobiris.home` |
 | Carousel | `https://carousel.home` |
 | Syncthing | `https://syncthing.home` |
 | Alertmanager | `https://alertmanager.home` |
@@ -82,7 +82,7 @@ Other ports:
 
 ## Zephyros — `192.168.1.11`* (remote network) · Tailscale `100.y.y.y`
 
-> \* Zephyros shares the `192.168.1.0/24` range with the home network, but is on a physically separate network at the remote's location. No routing conflict — Tailscale addresses it exclusively via `100.y.y.y` from remote.
+> \* Zephyros shares the `192.168.1.0/24` range with the home network, but is on a physically separate network at the remote site. No routing conflict — Tailscale addresses it exclusively via `100.y.y.y` from the home network.
 
 | Service | Port | Notes |
 |---|---|---|
@@ -91,12 +91,12 @@ Other ports:
 | Caddy | `80`, `443` | Reverse proxy → Mnemosyne via Tailscale; `80` redirects to HTTPS |
 | Node Exporter | `9100` | Scraped by Prometheus on Mnemosyne via Tailscale |
 | Pi-hole Exporter | `9666` | systemd service, scraped via Tailscale |
-| Fritz Exporter | `9787` | FritzBox at remote's location |
+| Fritz Exporter | `9787` | FritzBox of the remote network |
 | Fritz Exporter Lua | `9042` | FritzBox DECT + system metrics via Lua API |
 
 ### Proxied domains (via Zephyros Caddy → Mnemosyne)
 
-Devices on the remote's network without Tailscale can access all `.home` services of Mnemosyne after importing the Zephyros CA certificate. Pi-hole on Zephyros resolves them to Zephyros (`192.168.1.11`); Caddy proxies them to Mnemosyne via Tailscale.
+Devices on the remote network without Tailscale can access all `.home` services of Mnemosyne after importing the Zephyros CA certificate. Pi-hole on Zephyros resolves them to Zephyros (`192.168.1.11`); Caddy proxies them to Mnemosyne via Tailscale.
 
 | Domain | Notes |
 |---|---|

@@ -7,7 +7,7 @@ allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git show
 ---
 
 You prepare a release in the private repo. Every push to `main` deploys and
-nobody pins versions, so a release is a milestone, not a deployable artifact.
+nobody pins versions, so a release is a milestone, not a deployable artefact.
 It serves two readers: the user's own changelog in Gitea, and the public
 GitHub mirror as a showcase of the project.
 

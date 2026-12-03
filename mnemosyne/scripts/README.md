@@ -4,7 +4,7 @@ Host scripts for Mnemosyne (Raspberry Pi 5). All are symlinked to
 `/usr/local/bin/` and run as root unless noted.
 
 Textfile-collector scripts write to
-`/var/lib/node_exporter/textfile_collector/` where node-exporter picks them up
+`/var/lib/node_exporter/textfile_collector/` where Node Exporter picks them up
 on the next scrape.
 
 ## Installation

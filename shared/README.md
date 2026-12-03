@@ -60,7 +60,7 @@ NTFY_TOPIC=your-topic-name
 **Outputs:**
 - Log: `/var/log/system-update.log`
 - Metrics: `$TEXTFILE_DIR/system_update.prom`, default
-  `/var/lib/node_exporter/textfile_collector/` (the node-exporter containers
+  `/var/lib/node_exporter/textfile_collector/` (the `node-exporter` containers
   mount it). The script warns and skips the metrics if the directory is missing.
 
 ---

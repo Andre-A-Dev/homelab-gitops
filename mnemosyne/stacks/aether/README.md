@@ -7,8 +7,9 @@ exporters already aggregate everything into one place.
 
 `weather.home` → `aether:8050` (Docker, `caddy_proxy` network).
 
-**Scope: Home only.** Remote sensors are deliberately excluded — they don't
-belong in a frontend that may be shared, and the data stays private.
+**Scope: Home only.** Sensors on the remote network are deliberately
+excluded — they don't belong in a frontend that may be shared, and the data
+stays private.
 
 ## Why this exists
 
@@ -29,7 +30,7 @@ label `zone`, plus `tado_activity_heating_power_percentage` for the heating chip
 commented stub: fill in the real metric names and uncomment.
 
 Indoor sensors (Netatmo + Tado) render together as **one horizontally scrollable
-rooms strip**, in catalog order.
+rooms strip**, in catalogue order.
 
 Discover an exporter's real metric names:
 
@@ -43,7 +44,7 @@ curl -s http://prometheus:9090/api/v1/label/__name__/values \
 ```
 ~/homelab-infra/mnemosyne/stacks/aether/
 ├── app.py                 # Flask + Prometheus query layer (rarely changes)
-├── sensors.yaml           # sensor catalog — edit here to add tiles
+├── sensors.yaml           # sensor catalogue — edit here to add tiles
 ├── templates/
 │   └── index.html         # the console UI (edit freely, restart to apply)
 ├── static/

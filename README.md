@@ -18,7 +18,7 @@ Infrastructure-as-code and GitOps source of truth for a self-hosted, privacy-fir
 
 ## About this repository
 
-The public GitHub repository is a sanitized mirror of a private Gitea repository, which is the actual source of truth and deploy target. Internal IPs, domains and personal data are replaced with placeholders (`192.168.1.x`, `yourdomain.dedyn.io`), a few private files are left out, and the full commit history stays private.
+The public GitHub repository is a sanitized mirror of a private Gitea repository, which is the actual source of truth and deploy target. Internal IPs, domains and personal data are replaced with placeholders (`192.168.1.x`, `yourdomain.dedyn.io`), a few private files are left out, and the full commit history stays private. The mirror is published as `homelab-gitops`; the private repository is `homelab-infra`, which is why paths in the docs read `~/homelab-infra/…`.
 
 ---
 
@@ -86,7 +86,7 @@ See `.gitea/workflows/validate.yml`, `mnemosyne/scripts/deploy-handler.sh` and `
 | KOSync | `https://kosync.home` | `calibre/` |
 | Wakapi | `https://wakapi.home` | `wakapi/` |
 | Aether | `https://weather.home` | `aether/` |
-| Jobiris | `https://jobiris.home` | `jobiris/` |
+| JobIris | `https://jobiris.home` | `jobiris/` |
 | Carousel | `https://carousel.home` | `carousel/` |
 | Rack display mirror | `https://rack.home` | `rack-display/` + systemd |
 | Galatea (in development) | `https://galatea.home` | `galatea/` |
@@ -228,7 +228,7 @@ Skills cover the recurring tasks. None of them commits or pushes. *Started by* `
 | After a push | [`deploy-check`](.claude/skills/deploy-check/) | me or agent | What the deploy did and which manual steps remain; read-only |
 | Monthly update window | [`container-updates`](.claude/skills/container-updates/) | me or agent | Ordered plan for pending image updates, with versions and release notes; read-only |
 | Adding, retiring or auditing a host | [`host-lifecycle`](.claude/skills/host-lifecycle/) | me | Every place the host is registered |
-| After a sync into this mirror | [`mirror-review`](.claude/skills/mirror-review/) | me | Leaks and sanitizer artifacts, commits that follow the private history; read-only |
+| After a sync into this mirror | [`mirror-review`](.claude/skills/mirror-review/) | me | Leaks and sanitizer artefacts, commits that follow the private history; read-only |
 | Milestone release | [`release`](.claude/skills/release/) | me | Draft of the `CHANGELOG.md` section; I set the tags |
 | Working the backlog | [`open-points`](.claude/skills/open-points/) | me | An item from the open-points list in my private notes: real state checked first, implemented under the same rules, closed only after a verified deploy |
 | Periodic security review | [`security-review-live`](.claude/skills/security-review-live/) | me | Review of the running system rather than a diff: regression checks from earlier reviews plus what changed since the last one; the check list stays private |

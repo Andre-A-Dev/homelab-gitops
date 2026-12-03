@@ -312,5 +312,5 @@ After setting a value, the API reads it back from the controller (`vclient_get`)
 | `Unauthorized` in Grafana panel | Caddy not injecting token | `docker exec caddy env \| grep VIESSMANN` |
 | `Another command is already running` | Two set requests in parallel | Wait -- only one set command at a time |
 | `vclient error` when setting value | Exporter cron holds the connection | Retry logic handles this automatically (3× with 12s) |
-| `-0.1°C` for flow setpoint | Heating circuit not currently active | Normal behavior during hot water operation |
+| `-0.1°C` for flow setpoint | Heating circuit not currently active | Normal behaviour during hot water operation |
 | HTTP 400 from API | Value out of range | Neigung: 0.2–3.5, Niveau: -13–13, WW: 40–60°C |

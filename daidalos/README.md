@@ -15,7 +15,7 @@ install or a Debian package.
 | k3s server (API) | `get.k3s.io` installer, traefik + servicelb disabled | 6443 |
 | kubelet | part of k3s | 10250 |
 | Flux | in the cluster, reconciles `clusters/daidalos/` | – |
-| node-exporter | Debian `prometheus-node-exporter` | 9100 |
+| Node Exporter | Debian `prometheus-node-exporter` | 9100 |
 | smartctl_exporter | Debian `prometheus-smartctl-exporter` | 9633 |
 | webhook | Debian `webhook`, systemd | 9000 |
 | Tailscale | native install | – |
@@ -25,7 +25,7 @@ Prometheus on Mnemosyne scrapes `:9100` (job `node-exporter`) and `:9633`
 
 ## What is tracked here
 
-### `monitoring/prometheus-node-exporter` — node-exporter flags
+### `monitoring/prometheus-node-exporter` — Node Exporter flags
 
 Mirror of `/etc/default/prometheus-node-exporter`. Enables the `cpu.info` and
 `systemd` collectors and filters the per-pod mounts and veth/flannel devices
@@ -38,7 +38,7 @@ sudo systemctl restart prometheus-node-exporter
 ```
 
 The Debian package reads textfile metrics from `/var/lib/prometheus/node-exporter`,
-not from `/var/lib/node_exporter/textfile_collector` like the node-exporter
+not from `/var/lib/node_exporter/textfile_collector` like the `node-exporter`
 containers on the Pis. Scripts writing `.prom` files need that path (see
 `system-update` below).
 
@@ -66,7 +66,7 @@ sudo ./scripts/bootstrap.sh
 
 After `bootstrap.sh`, in this order:
 
-1. **node-exporter.** Install without recommends:
+1. **Node Exporter.** Install without recommends:
 
    ```bash
    sudo apt install --no-install-recommends prometheus-node-exporter prometheus-node-exporter-collectors

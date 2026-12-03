@@ -10,7 +10,7 @@ and monitoring satellite. The name is tracked in Prometheus as `boreas`.
 | Pi-hole v6 | native install | 80 / 443 (admin) |
 | Unbound | native install | 5335 (upstream for Pi-hole) |
 | pihole6-exporter | systemd | 9666 |
-| node-exporter | Docker | 9100 |
+| `node-exporter` | Docker | 9100 |
 | Caddy | Docker (standby) | 443 |
 
 Pi-hole and Unbound are installed natively — nothing in this directory manages
@@ -18,9 +18,9 @@ them. This repo only tracks the exporters and Caddy config.
 
 ## What is tracked here
 
-### `monitoring/` — node-exporter
+### `monitoring/` — `node-exporter`
 
-Standard node-exporter container with `textfile_collector` support, scraped by
+Standard `node-exporter` container with `textfile_collector` support, scraped by
 Prometheus on Mnemosyne at `192.168.1.11:9100`.
 
 ```bash

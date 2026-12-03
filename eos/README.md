@@ -33,7 +33,7 @@ background thread of the client, so a slow network never stalls the clock:
 | feed             | alerts as above (info included) plus Prometheus: backups, system updates, deploys | 15 s / 5 min |
 | climate          | Prometheus, Netatmo exporter                            | 15 s  |
 | climate_history  | Prometheus range query, Netatmo exporter, last 24 h     | 5 min |
-| system_history   | Prometheus range queries, Eos's node exporter, last 24 h | 5 min |
+| system_history   | Prometheus range queries, Eos's Node Exporter, last 24 h | 5 min |
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
 | rooms            | Prometheus, Tado exporter (scraped every minute)        | 15 s  |
 | calendar         | Nextcloud, CalDAV `REPORT`, two calendars               | 15 min |
@@ -392,7 +392,7 @@ Lines are 3 px, drawn at 2x and scaled down, cached per minute.
 on the same grid and with the same refresh and retry, fetched together
 with `climate_history` (one fails, both keep their last copy): `start`,
 `step`, then `cpu_pct`, `ram_pct`, `temp_c`, 289 values each. Three range
-queries against the node exporter, its `hostname` label from
+queries against the Node Exporter, its `hostname` label from
 `source.system_host` (`eos`; empty: no system history), verified
 2026-11-26:
 
@@ -768,12 +768,12 @@ end (`focus timer: ...`).
 
 ### Metrics
 
-What only the client knows goes to Prometheus as a node exporter textfile,
+What only the client knows goes to Prometheus as a Node Exporter textfile,
 `metrics.path` (`/var/lib/prometheus/node-exporter/desk_display.prom`,
 Debian's default directory; the exporter runs without arguments). Not a
 page on the panel: Prometheus and Grafana keep the history, and a page
 would measure itself. CPU, temperature, frequency and undervoltage of the
-SoC are node exporter metrics already. Counters, so `rate()` gives frame
+SoC are Node Exporter metrics already. Counters, so `rate()` gives frame
 rate, frame time and CPU per mode and nothing is lost between two writes:
 
 | Metric | Labels |

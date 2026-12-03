@@ -36,7 +36,7 @@ Infrastructure-as-code for a privacy-first Raspberry Pi homelab. Self-hosted alt
 - Ghostwrite / GhostProxy -- writing tools (inactive)
 - Wakapi -- coding time tracker
 - Aether -- weather console (Netatmo/Tado/Shelly + forecast)
-- Jobiris -- job board monitor
+- JobIris — job board monitor
 - Carousel -- Markdown -> Instagram carousel slides
 - Homepage -- homelab dashboard
 - Syncthing -- Obsidian vault sync

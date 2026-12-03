@@ -91,7 +91,7 @@ Workflow:
 1. Load raw source art (background photos, logo PNGs, the two font files)
    in the **Assets** panel — or **Projekt → template.json laden** to start
    from an existing template (re-upload its assets by the filenames shown).
-2. Adjust panel geometry, colors, fonts and logo placement in the sidebar;
+2. Adjust panel geometry, colours, fonts and logo placement in the sidebar;
    the four page types (Titel / Text / TW-Titel / TW-Text) update live.
 3. **Export → template.json** plus the three `page_*.png` backgrounds —
    drop all four straight into `templates_ig/<id>/assets/`, no
@@ -119,7 +119,7 @@ carousel.home {
 ```
 
 Pi-hole local DNS: `carousel.home -> 192.168.1.10`. For access from the
-Remote network, add the same proxy block to the Zephyros Caddyfile
+remote network, add the same proxy block to the Zephyros Caddyfile
 (pointing at Mnemosyne's Tailscale IP) and a Pi-hole record on Zephyros.
 
 Job output is kept under `/mnt/codex/carousel/jobs/` (last 30 renders,

@@ -1,6 +1,6 @@
 # Midea Exporter
 
-A small Prometheus exporter for Midea WiFi air conditioners (device type `0xAC`,
+A small Prometheus exporter for Midea WLAN air conditioners (device type `0xAC`,
 e.g. the Midea Portasplit) registered in the MSmartHome app. It reads device
 **state** over the local LAN protocol via [`msmart-ng`](https://github.com/mill1000/midea-msmart)
 and exposes it as Prometheus metrics.
@@ -34,7 +34,7 @@ every start after      -> load device_creds.json -> local auth, no cloud
 
 ## Prerequisites
 
-- Device must be a type `0xAC` air conditioner with the WiFi module, registered
+- Device must be a type `0xAC` air conditioner with the WLAN module, registered
   in MSmartHome / NetHome Plus.
 - Internet access for the device **during the first run only** (to fetch
   credentials). Block it afterwards if you like — the cached creds keep working.

@@ -30,7 +30,7 @@ host appear, and where is the new one missing.
 - Vault (`CLAUDE.local.md`): read the setup notes you need, name the notes
   that become stale or are missing, never edit them.
 - Never invent setup steps. If neither repo nor vault documents a step (e.g.
-  how the node exporter runs on a CachyOS workstation), ask the user and
+  how Node Exporter runs on a CachyOS workstation), ask the user and
   name it as a documentation gap.
 
 ## The tool
@@ -51,9 +51,9 @@ boot).
 
 | Role | Reference | What the role brings (verify against the gaps output) |
 |---|---|---|
-| Pi server | `hephaestus` (smallest) or `boreas` | repo checkout via a read-only Gitea deploy key (never an account key), webhook handler + 15-min `gitea-pull` cron, apticron symlink, `system-update` + `/etc/system-update.conf`, node exporter, `setup-claude-ro.sh`, `10-no-password.conf`, emergency key, place in `update-hosts.sh` order |
+| Pi server | `hephaestus` (smallest) or `boreas` | repo checkout via a read-only Gitea deploy key (never an account key), webhook handler + 15-min `gitea-pull` cron, apticron symlink, `system-update` + `/etc/system-update.conf`, Node Exporter, `setup-claude-ro.sh`, `10-no-password.conf`, emergency key, place in `update-hosts.sh` order |
 | Kubernetes node | `daidalos` | `daidalos/scripts/bootstrap.sh`, `daidalos/README.md`, `.claude/rules/kubernetes.md` |
-| CachyOS workstation | `Proteus` | RUNBOOK "Set Up Claude Code Read-Only SSH" (workstation part), Caddy root CA, claude-ro kubeconfig, node exporter target with `ephemeral: "true"`, rack display, dashboard |
+| CachyOS workstation | `Proteus` | RUNBOOK "Set Up Claude Code Read-Only SSH" (workstation part), Caddy root CA, claude-ro kubeconfig, Node Exporter target with `ephemeral: "true"`, rack display, dashboard |
 | Pi-based workstation | `Proteus` | like a workstation; monitoring is optional and set up by hand |
 
 The planned machines: Framework 12 (CachyOS workstation, own folder created
@@ -79,7 +79,7 @@ the hostname `case` of `shared/workstations/install.sh`.
 3. **Host steps, in this order**, each taken from its source (cite it):
    - before the device is online: router IP reservation, Tailscale
    - Pi server: vault `Mnemosyne_Einrichtung.md`, `Pull_Deploy_Pis.md`, then
-     apticron, `system-update`, node exporter, `setup-claude-ro.sh`,
+     apticron, `system-update`, Node Exporter, `setup-claude-ro.sh`,
      emergency key line; `10-no-password.conf` only after key login has
      proven stable across reboots (RUNBOOK "Disable SSH Password Login")
    - Kubernetes node: `daidalos/scripts/bootstrap.sh` and its README

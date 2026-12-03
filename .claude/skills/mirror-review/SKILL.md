@@ -38,7 +38,7 @@ These shaped the steps below; keep them in mind when something looks off.
   mirror commits to Gitea, where they would have deployed. That is why
   `preflight` runs first and stops the review on any FAIL.
 - The sanitizer turned a real CIDR into an unparsable placeholder. Fix such
-  artifacts in the rule in `sync_public.py` and sync again. Editing the mirror
+  artefacts in the rule in `sync_public.py` and sync again. Editing the mirror
   by hand is lost on the next sync.
 - `sync_public.py` copies the private **working tree**, not `HEAD`.
   Uncommitted private changes reach the mirror.

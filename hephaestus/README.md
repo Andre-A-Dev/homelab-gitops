@@ -48,7 +48,7 @@ Vitotronic 200 KW2
 | `systemd/viessmann-api.service` | Runs the Flask API as `<user>`, `Requires=vcontrold.service` |
 | `systemd/hephaestus-display.service` | Runs the display loop as root (needs fb/tty access) |
 | `systemd/hephaestus-oled.service` | Runs the OLED display as root |
-| `monitoring/docker-compose.yml` | node-exporter with `textfile_collector` volume |
+| `monitoring/docker-compose.yml` | `node-exporter` with `textfile_collector` volume |
 
 ## Setup
 
@@ -120,7 +120,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now hephaestus-oled
 
 Requires `python3-pil` and I²C (`dtparam=i2c_arm=on` in `config.txt`).
 
-### node-exporter
+### Node Exporter
 
 ```bash
 cd monitoring

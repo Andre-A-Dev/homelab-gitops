@@ -7,7 +7,7 @@ Polls Shelly devices via local HTTP — no cloud, no MQTT.
 | Type | Config var | Gen |
 |---|---|---|
 | Power plug | `SHELLY_DEVICES` | Gen1, Gen2/3 |
-| H&T sensor | `SHELLY_HT_DEVICES` | Gen3 (direct WiFi) |
+| H&T sensor | `SHELLY_HT_DEVICES` | Gen3 (direct WLAN) |
 | BLU H&T sensor | `SHELLY_BLU_DEVICES` | BLU (via gateway KVS) |
 
 ## Configuration
