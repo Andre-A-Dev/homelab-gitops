@@ -867,9 +867,23 @@ class App:
                             "calibrate with a ruler (README)")
         elif preview not in ("dev", "real"):
             raise ValueError(f"DESK_DISPLAY_PREVIEW must be dev or real: {preview!r}")
+        # The Touch Display 2 is natively portrait (720x1280). Nothing below
+        # the client turns it for a KMSDRM app without a compositor (cmdline
+        # rotate= only turns the text console), so the client draws landscape
+        # and rotates the finished frame; touch is mapped back the same way.
+        # desk.yml's value is for the panel only; a workstation window stays
+        # landscape unless DESK_DISPLAY_ROTATE asks otherwise.
+        self.rotate = int(os.environ.get(
+            "DESK_DISPLAY_ROTATE",
+            config.get("display.rotate", 0) if backend == "kmsdrm" else 0))
+        if self.rotate not in (0, 90, 180, 270):
+            raise ValueError(f"display.rotate must be 0, 90, 180 or 270: {self.rotate}")
+        if self.rotate in (90, 270):
+            window_size = (window_size[1], window_size[0])
         self.window = pygame.display.set_mode(window_size, flags)
-        # Drawing target. Same object as the window unless real size scales.
-        self.surface = (self.window if window_size == size
+        # Drawing target, always landscape at panel resolution. The window
+        # itself only when nothing has to be rotated or scaled.
+        self.surface = (self.window if window_size == size and not self.rotate
                         else pygame.Surface(size).convert())
         pygame.display.set_caption(caption)
         pygame.mouse.set_visible(backend == "window")
@@ -1040,15 +1054,31 @@ class App:
                     self.transition(self.forced, now)
 
     def _event_pos(self, event) -> tuple[int, int]:
-        """FINGER events carry normalised coordinates, mouse events window
-        pixels, which real-size preview maps back to panel pixels."""
+        """Event position in landscape panel pixels. FINGER events carry
+        coordinates normalised to the window, mouse events window pixels;
+        both are undone for rotation and real-size scaling."""
+        win_w, win_h = self.window.get_size()
         if hasattr(event, "pos"):
-            x, y = event.pos
-            sx = self.surface.get_width() / self.window.get_width()
-            sy = self.surface.get_height() / self.window.get_height()
-            return int(x * sx), int(y * sy)
-        return (int(getattr(event, "x", 0.5) * self.surface.get_width()),
-                int(getattr(event, "y", 0.5) * self.surface.get_height()))
+            u, v = event.pos[0] / win_w, event.pos[1] / win_h
+        else:
+            u, v = getattr(event, "x", 0.5), getattr(event, "y", 0.5)
+        # Inverse of pygame.transform.rotate (counter-clockwise by `rotate`).
+        x, y = {0: (u, v), 90: (1 - v, u), 180: (1 - u, 1 - v),
+                270: (v, 1 - u)}[self.rotate]
+        width, height = self.surface.get_size()
+        return (min(width - 1, int(x * width)), min(height - 1, int(y * height)))
+
+    def present(self) -> None:
+        """Bring the landscape frame onto the window: rotated for the
+        portrait panel, scaled for the real-size preview."""
+        if self.window is self.surface:
+            return
+        frame = (pygame.transform.rotate(self.surface, self.rotate)
+                 if self.rotate else self.surface)
+        if frame.get_size() == self.window.get_size():
+            self.window.blit(frame, (0, 0))
+        else:
+            pygame.transform.smoothscale(frame, self.window.get_size(), self.window)
 
     # -- rendering ----------------------------------------------------------
 
@@ -1143,9 +1173,7 @@ class App:
                 self.source.poll(now)
                 self.transition(self.resolve(now, wall), now)
                 self.render(now, wall)
-                if self.window is not self.surface:
-                    pygame.transform.smoothscale(self.surface, self.window.get_size(),
-                                                 self.window)
+                self.present()
                 pygame.display.flip()
                 # The flip needs a higher rate for its fraction of a second.
                 self.clock.tick(30 if self.animating(now) else self.fps)

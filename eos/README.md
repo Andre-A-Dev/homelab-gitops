@@ -6,8 +6,9 @@ and room climate at rest, the homelab on touch, dark at night.
 Status: **phase 1a** done, hardware ordered, phase 1c (calendar) built. Eos
 collects its own data; nothing on Mnemosyne serves it. Kept out of the
 public mirror (`scripts/config/.publicignore`).
-All documentation for Eos lives in this directory; repo-wide docs
-(`CLAUDE.md`, `SERVICES.md`, ...) are updated once the node exists.
+Since the hardware arrived (2026-11-20) Eos is a regular node in the repo
+(`CLAUDE.md` node table, update order, server prompt); this directory itself
+stays out of the public mirror for now.
 
 | Part     | Plan                                                     |
 |----------|----------------------------------------------------------|
@@ -207,10 +208,11 @@ unreadable at arm's length. A month view was rejected for the same reason.
 ## Open before the device
 
 - Rotation to landscape: the Touch Display 2 is natively portrait,
-  720x1280. Check on the device whether a `dtoverlay` rotation turns both
-  image and touch under KMSDRM (pygame, no compositor). Fallback, not
-  implemented: rotate in the client (`display.rotate: 90`, rotate the
-  surface and convert touch coordinates in `_event_pos`).
+  720x1280, and per the Raspberry Pi docs `rotate=` in `cmdline.txt` only
+  turns the text console. So the client draws landscape and rotates frame
+  and touch itself (`display.rotate`, kmsdrm only; tested for all four
+  angles with a dummy display). On the device: is it 90 or 270, and does
+  touch land where the finger is? Try `DESK_DISPLAY_ROTATE=270`.
 - Backlight sysfs device name and write permission (udev rule), and whether
   level 0 is truly dark.
 - Does one tap arrive twice, as on the rack panel? (`input.debounce`)
