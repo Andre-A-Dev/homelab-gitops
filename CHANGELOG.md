@@ -4,6 +4,77 @@ Milestones of this homelab. Every push to `main` deploys, so a release
 marks a finished theme, not a deployable version. Releases before
 v1.2.0 predate the public mirror and have no tag there.
 
+## v1.3.0 — Eos Desk Display (2026-12-03)
+
+Eos, a Raspberry Pi 4 with a 7" touch display, joins as a desk display:
+calendar, climate, heating, homelab state and the issue board at a glance,
+with a pull-down notification centre for alerts. The rack panel gained the
+same notification feed and a system page. Deploys now reload Prometheus
+instead of recreating it and notice when a pull-deploy host stops following
+the repo, and a hardening pass narrowed what the proxy and the CI runner
+expose.
+
+### Eos desk display
+
+- Eos runs as a regular node: pull-deployed through the Gitea webhook, scraped by Prometheus, with a WLAN watchdog and a panel that stays dark through deploys when switched off
+- The desk client collects its own data from Prometheus, Alertmanager and Nextcloud calendars over CalDAV, so calendar entries never leave the device; stale data, unreadable calendars and a silent alerting watchdog show as such instead of a false all-clear
+- Pages for upcoming events and the week agenda, room and outdoor climate with 24 h trends, a seasonal heating page with every Tado room, homelab hosts and alerts, and open Gitea issues with their due dates
+- A notification centre pulled down like a shade, with a footer pill that pulses while entries are unread; the shade also shows Eos' own WLAN signal
+- A focus timer started from the clock, kept across restarts and warning about the next event
+- Dark and light themes, a warm night peek, a moon button and standby brightness down to 1 % with a high-contrast mode
+- Touch input with pages that follow the finger and calm fades; the frame is rotated and composited on the GPU at up to 60 fps
+- A Plymouth splash in the client's look hands the panel over without a freeze; a settings page sets brightness and night times and shows CPU, RAM and temperature with 24 h trends, and a confirmed power dialog restarts or shuts down Eos from the panel only
+
+### Rack display
+
+- The collector builds a notification feed, shown in a notification centre on the panel
+- A system page to keep the dashboard on hold, and to restart or cleanly shut down Mnemosyne from the panel when the network is gone; the browser mirror cannot trigger either
+- Pages follow the finger; transitions render at 60 Hz while the dashboard rests at 12 fps without a sound card
+- Fewer false alarms: hosts show as unknown when Prometheus does not answer, muted alerts stay hidden, and short alerts still appear in the 24 h timeline
+
+### Deployment and CI
+
+- Prometheus mounts its config as a directory, so a deploy reloads it instead of recreating the container
+- The deploy handler refuses a stack whose bind-mount source is missing, and CI fails on sources missing from the checkout
+- The handler restarts the rack panel client when its files change
+- Every deploy writes its result as a metric; pull-deploy hosts report their last pull, and alerts fire when a host stops pulling or carries local changes
+- The cron fallback on the pull-deploy hosts applies changes the same way the webhook does
+- Validation checks out exactly the commit that triggered the run; Gitea and GitHub CI share the same check scripts and lint their workflows
+- `host-setup.sh` checks and prepares every server: links, root-owned copies, boot settings and the SSH hardening drop-in
+
+### Monitoring
+
+- A per-host network check every 5 minutes: gateway and internet loss, latency and jitter, DNS lookup times per resolver and WLAN radio state, with a network health row on the overview dashboard
+- The FritzBox Lua exporter now covers the home network too
+- Alerts for unhealthy containers, failed notification delivery and missing Netatmo readings
+- A second dead man's switch tells the household directly when heat-pump monitoring goes silent; the heat-pump rules deploy from their own repository and report failures via ntfy
+- The SMART coverage alert compares against fixed disk counts and fires on added disks too
+- Prometheus keeps one year of data; Grafana runs 13.3
+
+### Backups
+
+- Local backups are kept for 14 days
+- Host-local configs on the Pis are backed up too: apticron recipients and the Pi-hole exporter drop-in
+- Fewer false alarms from the offsite retention check and the skip-chain warning
+
+### Security
+
+- Caddy publishes its ports on IPv4 only, and CI checks that internal sites keep their LAN-only restriction
+- Alertmanager is read-only through the proxy; silences go through an SSH tunnel
+- Caddy blocks Gitea's metrics endpoint, and Gitea's update checker is off
+- Servers pull the repo with read-only deploy keys; the heat-pump rules are pulled with TLS verification and without a token in the clone
+- The Actions runner is registered per repository with a restricted credential
+- The public export aborts on unexpected binaries and secrets, and the mirror review checks commit emails
+- Claude Code runs its shell in a sandbox and reads only its working directories
+
+### Workstations and repository
+
+- Proteus swaps to an SSD swapfile through zswap, and systemd-oomd steps in before the desktop freezes
+- Workstations share the Claude Code config, a pie menu, an Alertmanager tunnel helper and trust the internal CA in Node tools
+- Claude Code works the backlog as Gitea issues, with an issue skill and a live security review skill
+- The Asteria logo appears as README and wiki banner and as the ntfy notification icon
+- A docs pass: one style guide, each procedure in one place, and docs that describe the current state
+
 ## v1.2.0 — Validated Deploys and Offsite Backups (2026-11-02)
 
 A push to `main` now passes CI before it deploys, and the deploy applies
