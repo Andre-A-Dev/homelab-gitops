@@ -31,7 +31,8 @@ from xml.etree import ElementTree
 
 LOG = logging.getLogger("desk-display.sources")
 
-# Same filter as the rack panel: the watchdog proves the pipeline, info
+# Same filter as the rack panel: the watchdog proves the pipeline, so it is
+# no alert but reported by its presence ("watchdog" in the document); info
 # alerts have their own ntfy route and would only add noise here.
 WATCHDOG_ALERT = "Watchdog"
 INFO_SEVERITY = "info"
@@ -142,18 +143,25 @@ def _unix_time(value: str | None) -> float | None:
         return None
 
 
-def fetch_alerts(alertmanager: str) -> list[dict]:
+def fetch_alerts(alertmanager: str) -> tuple[list[dict], bool]:
     """Alertmanager rather than Prometheus ALERTS, so silences are respected,
     and so are mute time intervals (Nextcloud's ServiceDown in the backup
     window): /alerts has no filter for those, its status.mutedBy names them.
-    Info alerts are included; the caller keeps them out of the alert list."""
+    Info alerts are included; the caller keeps them out of the alert list.
+
+    Also whether the watchdog fires: without it Alertmanager answers, but
+    nothing proves Prometheus still evaluates rules, and "no alerts" would
+    claim more than is known."""
     raw = _get(f"{alertmanager}/api/v2/alerts"
                "?active=true&silenced=false&inhibited=false")
-    alerts = []
+    alerts, watchdog = [], False
     for item in raw:
         labels = item.get("labels", {})
         name = labels.get("alertname", "unknown")
-        if name == WATCHDOG_ALERT or (item.get("status") or {}).get("mutedBy"):
+        if name == WATCHDOG_ALERT:
+            watchdog = True
+            continue
+        if (item.get("status") or {}).get("mutedBy"):
             continue
         alerts.append({
             "name": name,
@@ -167,7 +175,7 @@ def fetch_alerts(alertmanager: str) -> list[dict]:
     # Deterministic, so the banner does not swap between equal alerts.
     alerts.sort(key=lambda a: (0 if a["severity"] == "critical" else 1,
                                a["name"], a["instance"]))
-    return alerts
+    return alerts, watchdog
 
 
 def fetch_climate(prometheus: str) -> dict:
@@ -717,7 +725,7 @@ class Collector:
     def refresh_homelab(self) -> None:
         try:
             hosts = fetch_hosts(self.prometheus, self.hosts)
-            alerts = fetch_alerts(self.alertmanager)
+            alerts, watchdog = fetch_alerts(self.alertmanager)
             climate = fetch_climate(self.prometheus)
             heating = fetch_heating(self.prometheus)
             rooms = fetch_rooms(self.prometheus)
@@ -741,6 +749,7 @@ class Collector:
             "overall": overall(hosts, alerts),
             "hosts": hosts,
             "alerts": alerts,
+            "watchdog": watchdog,
             "climate": climate,
             "heating": self.heating,
             "rooms": rooms,

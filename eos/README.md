@@ -30,7 +30,7 @@ background thread of the client, so a slow network never stalls the clock:
 | Data             | Source                                                  | Every |
 |------------------|---------------------------------------------------------|-------|
 | hosts, `overall` | Prometheus `up`, host list in `desk.yml`                | 15 s  |
-| alerts           | Alertmanager API (silences and mute intervals respected; no watchdog/info) | 15 s  |
+| alerts, `watchdog` | Alertmanager API (silences and mute intervals respected; no info; the watchdog only as present or not) | 15 s  |
 | feed             | alerts as above (info included) plus Prometheus: backups, system updates, deploys | 15 s / 5 min |
 | climate          | Prometheus, Netatmo exporter                            | 15 s  |
 | climate_history  | Prometheus range query, Netatmo exporter, last 24 h     | 5 min |
@@ -55,6 +55,12 @@ values and judge the age of their own readings. Each calendar keeps its
 copy on its own (the
 footer says "Work calendar 2 h old" past `source.calendar_stale_after`, or
 "Work calendar: no data" if it never loaded).
+
+Alertmanager answering without the `Watchdog` alert means alerting itself
+may be broken, so "no alerts" proves nothing: the footer then says "No
+alerts" instead of "All systems ok" with an amber dot and "Watchdog silent"
+on the right, and the alert card says "Watchdog silent · Alerting may be
+broken". Same signal as the rack panel's watchdog row.
 
 Screens:
 
@@ -283,7 +289,9 @@ Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans/Mono
 `name` and `state` (`up`, `off` for a missing host with `ephemeral="true"`,
 `down` otherwise; same rule as the rack panel). `alerts` and `overall` follow
 the rack panel's `state.json`; each alert also carries `since` (see the
-notification centre below).
+notification centre below). `watchdog` is `true` while Alertmanager lists
+the `Watchdog` alert, `false` when it answers without it; a document
+without the key shows no watchdog note.
 
 | Field                            | Source (Prometheus, verified 2026-11-16)                   |
 |----------------------------------|------------------------------------------------------------|

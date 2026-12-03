@@ -186,6 +186,12 @@ class State:
     def overall(self) -> str:
         return self.data.get("overall", "unknown")
 
+    @property
+    def watchdog_silent(self) -> bool:
+        """Alertmanager answered without the watchdog: "no alerts" is then
+        unproven. False without the key (older document, mock)."""
+        return self.data.get("watchdog") is False
+
     def climate(self, module: str) -> dict:
         return (self.data.get("climate") or {}).get(module) or {}
 
@@ -1015,8 +1021,14 @@ class Painter:
         box = self.card(pygame.Rect(96 + half, top, half, self.content_bottom - top),
                         "Alerts" + note, title_colour)
         if not state.alerts:
-            self.text("host", "No data" if f.stale else "No active alerts", self.t.muted,
-                      box.topleft)
+            if f.stale:
+                self.text("host", "No data", self.t.muted, box.topleft)
+            elif state.watchdog_silent:
+                self.text("host", "Watchdog silent", self.t.warning, box.topleft)
+                self.text("label", "Alerting may be broken",
+                          self.t.muted, (box.x, box.y + 46), max_width=box.w)
+            else:
+                self.text("host", "No active alerts", self.t.muted, box.topleft)
         for i, alert in enumerate(state.alerts[:max(1, box.h // 92)]):
             y = box.y + i * 92
             colour = self.t.muted if f.stale else self.t.status(alert.get("severity", ""))
@@ -1413,6 +1425,7 @@ class Painter:
             self.text("label", "Waiting for data", self.t.muted, (96, y))
             return
         alerts = state.alerts
+        silent = not f.stale and state.watchdog_silent
         if f.stale:
             summary = "Status unknown"
         elif alerts:
@@ -1421,8 +1434,14 @@ class Painter:
             if critical:
                 summary += f" · {critical} critical"
         else:
-            summary = "All systems ok"
-        colour = self.t.muted if f.stale else self.t.status(state.overall)
+            # Without the watchdog "ok" is a claim nobody checked.
+            summary = "No alerts" if silent else "All systems ok"
+        if f.stale:
+            colour = self.t.muted
+        elif silent and state.overall == "ok":
+            colour = self.t.warning
+        else:
+            colour = self.t.status(state.overall)
         self.dot(colour, (74, y + self.text_mid("label")), ring=f.stale)
         left = self.text("label", summary, self.t.muted, (96, y))
         new = sum(1 for item in state.feed if item.get("at", 0) > f.feed_read_at)
@@ -1434,6 +1453,8 @@ class Painter:
         # Data health on the right: the homelab part, then each calendar
         # that failed for longer than calendar_stale_after or never loaded.
         notes = []
+        if silent:
+            notes.append("Watchdog silent")
         if f.stale:
             # With the WLAN: when it is gone, Prometheus cannot see Eos either.
             notes.append(f"No data for {age_text(f.state_age)}"
@@ -3563,6 +3584,11 @@ def snapshot(app: App, out_dir: Path) -> int:
         data["heating"].pop("storage_pump", None)
         return data
 
+    def watchdog_silent(data: dict) -> dict:
+        """Alertmanager answers, but without the watchdog and any alert."""
+        data["watchdog"], data["alerts"], data["overall"] = False, [], "ok"
+        return data
+
     flip = app.painter.flip
     turn = datetime(2026, 11, 16, 22, 0)
 
@@ -3581,6 +3607,8 @@ def snapshot(app: App, out_dir: Path) -> int:
         # No homelab data for 7 min while a critical alert was firing: no
         # banner, grey rings, card titles with the age.
         ("active-homelab-stale", ACTIVE, 1, day, critical(fresh(base, day)), 420, None),
+        ("active-homelab-watchdog-silent", ACTIVE, 1, day,
+         watchdog_silent(fresh(base, day)), 0, None),
         ("flip-early", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.5)),
         ("flip-late", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.85)),
     ]
