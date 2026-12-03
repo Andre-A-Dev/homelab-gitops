@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 # host-setup.sh — checks that a server has what this repo expects of it: apt
 # packages, links into the checkout, configs copied out of the repo, systemd
-# units, cron jobs and host-local files that never enter the repo. Meant for
-# an empty host after `git clone`, and as a drift check on a running one.
+# units, cron jobs, boot config and host-local files that never enter the
+# repo. Meant for an empty host after `git clone`, and as a drift check on a
+# running one.
 #
 #   host-setup.sh            check only, no root needed; exit 1 if anything
 #                            is missing or differs
-#   host-setup.sh --apply    first install missing apt packages and create
-#                            missing links (sudo), then check
+#   host-setup.sh --apply    first add what is missing (sudo): apt packages,
+#                            links, copies, config.txt lines and kernel
+#                            command line words; then check
 #
-# --apply never replaces an existing file or link, never copies configs,
-# never enables units and never touches cron: those are reported together
-# with the command to fix them. Run as the login user from the checkout.
-# Hostname dispatch; a host without a branch below is not configured yet.
+# --apply only adds, so a second run changes nothing. It never replaces a
+# file, link or line that exists but differs (it may be a local change worth
+# keeping), never enables units and never touches cron: those are reported
+# with the command to fix them. Boot files get a .host-setup.bak first.
+# Run as the login user from the checkout. Hostname dispatch: a host without
+# a branch below is not configured yet, and the script stops there.
 set -euo pipefail
 
 if [ "$EUID" -eq 0 ]; then
@@ -24,7 +28,7 @@ APPLY=0
 case "${1:-}" in
   "") ;;
   --apply) APPLY=1 ;;
-  -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "Usage: $0 [--apply]" >&2; exit 1 ;;
 esac
 
@@ -437,6 +441,75 @@ apply_links() {
   done
 }
 
+# Copies absent files only, with the repo file's mode (a copied script stays
+# executable). A copy that differs is left alone and reported by
+# check_copies: it may be a deliberate local change.
+apply_copies() {
+  local entry src dst
+  for entry in "${COPIES[@]}"; do
+    src="$REPO_ROOT/${entry%%|*}"
+    dst="${entry#*|}"
+    # sudo test: the target may sit in a root-only directory
+    if [ -e "$dst" ] || sudo test -e "$dst"; then
+      continue
+    fi
+    echo "copy: $src -> $dst"
+    sudo install -D -m "$(stat -c %a "$src")" "$src" "$dst"
+  done
+}
+
+# Appends missing lines to $BOOT_CONFIG, under [all] so that a trailing model
+# filter ([pi5], [cm4], ...) does not limit them. Another line for the same
+# setting stays where it is and is named: config.txt has no single rule for
+# which one wins (overlays load twice), so it is removed by hand.
+apply_boot() {
+  local line setting last_section changed=0
+  [ -n "$BOOT_CONFIG" ] && [ -e "$BOOT_CONFIG" ] || return 0
+  for line in "${BOOT_LINES[@]}"; do
+    grep -qxF "$line" "$BOOT_CONFIG" && continue
+    if [ "$changed" -eq 0 ]; then
+      sudo cp "$BOOT_CONFIG" "$BOOT_CONFIG.host-setup.bak"
+      last_section=$(grep -E '^\[' "$BOOT_CONFIG" | tail -n 1 || true)
+      if [ -n "$last_section" ] && [ "$last_section" != "[all]" ]; then
+        echo "[all]" | sudo tee -a "$BOOT_CONFIG" > /dev/null
+      fi
+      changed=1
+    fi
+    echo "boot: $line"
+    printf '%s\n' "$line" | sudo tee -a "$BOOT_CONFIG" > /dev/null
+    # display_auto_detect=0 -> display_auto_detect, dtoverlay=x,rotation=270
+    # -> dtoverlay=x,rotation; a bare dtoverlay/dtparam is no single setting
+    setting="${line%=*}"
+    case "$setting" in dtoverlay|dtparam|"$line") continue ;; esac
+    awk -v s="$setting=" -v l="$line" 'index($0, s) == 1 && $0 != l {
+      printf "  note: %s line %d: %s - remove it if it is the old value\n", FILENAME, NR, $0
+    }' "$BOOT_CONFIG"
+  done
+  if [ "$changed" -eq 1 ]; then
+    echo "boot: backup in $BOOT_CONFIG.host-setup.bak; takes effect after a reboot"
+  fi
+}
+
+# Appends missing words to the single line of $CMDLINE_FILE.
+apply_cmdline() {
+  local token words line changed=0
+  [ -n "$CMDLINE_FILE" ] && [ -r "$CMDLINE_FILE" ] || return 0
+  for token in "${CMDLINE_TOKENS[@]}"; do
+    words=" $(tr -s '[:space:]' ' ' < "$CMDLINE_FILE") "
+    [[ "$words" == *" $token "* ]] && continue
+    if [ "$changed" -eq 0 ]; then
+      sudo cp "$CMDLINE_FILE" "$CMDLINE_FILE.host-setup.bak"
+      changed=1
+    fi
+    echo "cmdline: $token"
+    line=$(head -n 1 "$CMDLINE_FILE")
+    printf '%s %s\n' "$line" "$token" | sudo tee "$CMDLINE_FILE" > /dev/null
+  done
+  if [ "$changed" -eq 1 ]; then
+    echo "cmdline: backup in $CMDLINE_FILE.host-setup.bak; takes effect after a reboot"
+  fi
+}
+
 check_packages() {
   local p
   for p in "${APT_PACKAGES[@]}"; do
@@ -648,6 +721,9 @@ echo "host-setup: $HOST, repo $REPO_ROOT"
 if [ "$APPLY" -eq 1 ]; then
   apply_packages
   apply_links
+  apply_copies
+  apply_boot
+  apply_cmdline
 fi
 echo
 

@@ -348,7 +348,7 @@ sudo apt install git
 git clone <gitea-url> ~/homelab-infra
 
 ~/homelab-infra/shared/scripts/host-setup.sh           # check only, exit 1 on any MISSING/WRONG
-~/homelab-infra/shared/scripts/host-setup.sh --apply   # apt packages + missing links, then check
+~/homelab-infra/shared/scripts/host-setup.sh --apply   # add missing packages, links, copies, boot lines, then check
 ```
 
 Everything else (copied configs, units, cron, boot config, host-local secrets) is reported with the command to fix it. Run `sudo -v` first to include the root crontab. Details: [shared/README.md](shared/README.md#host-setupsh).

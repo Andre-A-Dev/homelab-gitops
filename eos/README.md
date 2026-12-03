@@ -402,7 +402,8 @@ gives each step.
 Images: `render_assets.py` renders them from the client's theme and fonts
 (`.venv/bin/python3 eos/plymouth/render_assets.py`, then commit). The
 initramfs holds a copy of the theme, so after changing anything under
-`eos/plymouth/`: copy the files (`host-setup.sh` lists them), then
+`eos/plymouth/`: copy the files (`host-setup.sh --apply` adds new ones; a
+changed one it reports with its `diff`, copy that with `sudo cp`), then
 `sudo update-initramfs -u`. Kernel command line: `splash
 plymouth.ignore-serial-consoles` (with `console=serial0` on the line,
 Plymouth would fall back to text otherwise).

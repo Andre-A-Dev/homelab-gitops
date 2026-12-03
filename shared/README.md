@@ -121,14 +121,19 @@ host after `git clone`, and as a drift check on a running one.
 
 ```bash
 host-setup.sh            # check only, no root; exit 1 on any MISSING/WRONG
-host-setup.sh --apply    # install missing apt packages, create missing links, then check
+host-setup.sh --apply    # add what is missing, then check
 ```
 
-`--apply` stops there on purpose: it never replaces an existing file or link
-(it may be a local change worth keeping), never copies configs, enables units
-or edits cron. Those lines come with the command to fix them. Not covered
-at all: installing Docker itself, Pi-hole/Unbound, `tailscale up`,
-starting stacks.
+`--apply` only adds what is missing: apt packages, links, copies (with the
+repo file's mode), `config.txt` lines (under `[all]`) and kernel command line
+words, with a `.host-setup.bak` of each boot file it changes. A second run
+changes nothing, so a paste that runs twice or on the wrong host does no
+harm: the hostname picks the branch, an unknown host stops. It never replaces
+a file, link or line that exists but differs (it may be a local change worth
+keeping; for a `config.txt` setting with another value it names the line),
+never enables units and never edits cron. Those come with the command to fix
+them. Not covered at all: installing Docker itself, Pi-hole/Unbound,
+`tailscale up`, starting stacks.
 
 Runs as the login user from the checkout, not linked to `/usr/local/bin`.
 The root crontab needs `sudo`; without a cached `sudo -v` it shows as `SKIP`.
