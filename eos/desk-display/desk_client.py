@@ -1839,18 +1839,28 @@ class Painter:
 
     # -- overlays -----------------------------------------------------------
 
-    def footer(self, state: State, f: Frame, icons: bool = False) -> None:
+    def footer(self, state: State, f: Frame, icons: bool = False,
+               active: bool = False) -> None:
         """icons: moon, gear and power sit on the right (ACTIVE), notes end
-        left of them."""
+        left of them. active: the hairline stays over an empty footer; on
+        STANDBY it goes with the footer's content."""
         y = self.height - 72
-        pygame.draw.line(self.s, self.t.hairline, (64, y - 20),
-                         (self.width - 64, y - 20))
+
+        def hairline() -> None:
+            pygame.draw.line(self.s, self.t.hairline, (64, y - 20),
+                             (self.width - 64, y - 20))
+
         if not state.ever_fetched:
+            hairline()
             self.dot(self.t.muted, (74, y + self.text_mid("label")))
             self.text("label", "Waiting for data", self.t.muted, (96, y))
             return
         alerts = state.alerts
         silent = not f.stale and state.watchdog_silent
+        # Without the watchdog "ok" is a claim nobody checked. Checked and
+        # nothing firing, the footer stays empty: every other state brings
+        # its text, so an empty footer cannot be mistaken for one of them.
+        clear = not f.stale and not silent and not alerts and state.overall == "ok"
         if f.stale:
             summary = "Status unknown"
         elif alerts:
@@ -1859,8 +1869,6 @@ class Painter:
             if critical:
                 summary += f" · {critical} critical"
         else:
-            # Without the watchdog "ok" is a claim nobody checked. Checked,
-            # the green dot says it alone: text only where something is off.
             summary = "No alerts" if silent else ""
         if f.stale:
             colour = self.t.muted
@@ -1868,19 +1876,6 @@ class Painter:
             colour = self.t.warning
         else:
             colour = self.t.status(state.overall)
-        mid = y + self.text_mid("label")
-        self.dot(colour, (74, mid), ring=f.stale)
-        left, x = pygame.Rect(65, mid - 9, 18, 18), 96
-        if f.wlan == "WLAN down":
-            # Eos' own link, not the homelab, and only while it is gone:
-            # with a single link a standing "connected" would say nothing.
-            image = self.icon("wlan_off", 36, self.t.warning)
-            left = left.union(self.s.blit(image, image.get_rect(midleft=(x, mid))))
-            x = left.right + 12
-        # Display only: the pill at the top opens the centre and shows what
-        # is new (App.draw_pill), one way in instead of two.
-        if summary:
-            left = left.union(self.text("label", summary, self.t.muted, (x, y)))
         # Data health on the right: the homelab part, then each calendar
         # that failed for longer than calendar_stale_after or never loaded.
         notes = []
@@ -1897,6 +1892,24 @@ class Painter:
                 notes.append(f"{title} calendar: no data")
             elif age > f.calendar_stale_after:
                 notes.append(f"{title} calendar {age_text(age)} old")
+        if active or not clear or notes or f.wlan == "WLAN down":
+            hairline()
+        mid = y + self.text_mid("label")
+        if clear:
+            left, x = pygame.Rect(64, mid - 9, 0, 18), 64
+        else:
+            self.dot(colour, (74, mid), ring=f.stale)
+            left, x = pygame.Rect(65, mid - 9, 18, 18), 96
+        if f.wlan == "WLAN down":
+            # Eos' own link, not the homelab, and only while it is gone:
+            # with a single link a standing "connected" would say nothing.
+            image = self.icon("wlan_off", 36, self.t.warning)
+            left = left.union(self.s.blit(image, image.get_rect(midleft=(x, mid))))
+            x = left.right + 12
+        # Display only: the pill at the top opens the centre and shows what
+        # is new (App.draw_pill), one way in instead of two.
+        if summary:
+            left = left.union(self.text("label", summary, self.t.muted, (x, y)))
         if notes:
             right = self.width - 64 - (self.FOOTER_ICONS_W if icons else 0)
             self.text("label", " · ".join(notes), self.t.warning,
@@ -4264,7 +4277,7 @@ class App:
             if edge is not None:
                 self.compose_shade(state, frame, top, edge)
             icons = self.mode == ACTIVE and not self.overlay and not self.focus_done
-            p.footer(state, frame, icons=icons)
+            p.footer(state, frame, icons=icons, active=self.mode == ACTIVE)
             self.draw_pill(state, frame, edge, critical)
             if critical:
                 p.banner(critical)
@@ -4744,7 +4757,7 @@ def snapshot(app: App, out_dir: Path) -> int:
         return data
 
     def all_ok(data: dict) -> dict:
-        """Watchdog there, nothing firing: the footer's dot alone."""
+        """Watchdog there, nothing firing: an empty footer."""
         data["alerts"], data["overall"] = [], "ok"
         return data
 

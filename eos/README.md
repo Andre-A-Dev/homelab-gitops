@@ -63,11 +63,12 @@ alerts" with an amber dot and "Watchdog silent" on the right, and the
 alert card says "Watchdog silent · Alerting may be broken". Same signal as
 the rack panel's watchdog row.
 
-With the watchdog there and nothing firing, the footer shows the green dot
-alone: on a panel that sits on the desk all day a standing "All systems
-ok" is noise. Text appears only where something is off (alerts, "No
-alerts" without the watchdog, "Status unknown"), so the colour never
-carries the state on its own.
+With the watchdog there and nothing firing, the footer stays empty: on a
+panel that sits on the desk all day a standing "All systems ok", or a dot
+that is always green, is noise. Every other state brings its text (alerts,
+"No alerts" without the watchdog, "Status unknown"), so an empty footer
+cannot be mistaken for one of them. ACTIVE keeps the footer's hairline
+above its icons; STANDBY draws it only while the footer has content.
 
 Screens:
 
