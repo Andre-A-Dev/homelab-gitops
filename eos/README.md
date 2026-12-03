@@ -114,7 +114,8 @@ planned" if there is none, no line without calendar data.
 Animations (`animation.*` in `desk.yml`, 0 disables each;
 `display.animation_fps`
 while one moves, at rest one frame a second plus one at once on touch, a new
-minute or a mode change, input polled at 20 Hz):
+minute (a new second while the notification centre is open) or a mode
+change, input polled at 20 Hz):
 
 | What   | Look                                                              | Night |
 |--------|-------------------------------------------------------------------|-------|
@@ -468,6 +469,9 @@ from Alertmanager's `startsAt` (`since` in the state document, Unix seconds)
 and the summary. Below, the feed of the last `feed.days` (7), newest first,
 under a header per day ("Today", "Yesterday", "Monday 23"): an icon per
 kind, title, detail line and time. What does not fit counts as "+N older".
+Top left, in the strip above, the time to the second and the date
+("16:47:55 Mon 30 Nov"): no screen shows seconds at rest, the centre is
+where to glance at them.
 A teal dot marks what is new since the centre was last opened; the pill
 shows that there is some (in the accent colour, also on `STANDBY`, so the
 morning shows what happened at night), and opening the centre marks it

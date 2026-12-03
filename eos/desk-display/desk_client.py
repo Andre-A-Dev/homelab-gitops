@@ -1731,8 +1731,14 @@ class Painter:
         tap on the critical banner: what fires now, critical first, then the
         feed of the last days, newest first, under a header per day. A teal
         dot marks what is new since the centre was last opened; what does
-        not fit is counted."""
+        not fit is counted. Top left, in the strip above, the time to the
+        second and the date: a glance at the seconds without a clock that
+        ticks at rest (App.run redraws on each new second)."""
         t = self.t
+        clock = self.text("label", f"{f.wall:%H:%M:%S}", t.text,
+                          (64, self.header_y(top)), "midleft")
+        self.text("label", f"{f.wall:%a} {f.wall.day} {f.wall:%b}", t.muted,
+                  (clock.right + 12, clock.centery), "midleft")
         critical = [a for a in state.alerts if a.get("severity") == "critical"]
         active = critical + [a for a in state.alerts if a not in critical]
         firing = f"Active · {len(active)}"
@@ -4486,8 +4492,13 @@ class App:
                 self.metrics.account(self.mode, now)
                 moving = self.animating(now)
                 glow_fps = self.glow_layer()
-                key = (self.mode, self.page, self.overlay,
-                       wall.replace(second=0, microsecond=0))
+                # To the second while the notification centre shows the
+                # seconds; the idle frame alone drifts against the wall clock
+                # and would skip one now and then.
+                shown = wall.replace(microsecond=0)
+                if not (self.mode == ACTIVE and self.overlay == "notifications"):
+                    shown = shown.replace(second=0)
+                key = (self.mode, self.page, self.overlay, shown)
                 # At rest one frame a second is enough: new data shows within
                 # it. Input, a new minute (the flip starts on time) and a mode
                 # change draw at once, and so does a switch to or from the
