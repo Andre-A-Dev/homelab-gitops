@@ -154,6 +154,9 @@ heating:
   stale_after: 5m
 
 input:
+  # A touch belongs to its first finger: further fingers neither move its
+  # trail nor end it, until it lifts. Mouse events SDL makes from touch are
+  # ignored, the finger's own events count.
   # One physical tap may arrive twice (event device + mouse emulation), as
   # on the rack panel. Verify on the Touch Display 2 and drop it if not.
   debounce: 350ms

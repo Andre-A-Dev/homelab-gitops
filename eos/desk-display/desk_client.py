@@ -1828,6 +1828,10 @@ class Painter:
 # drawing ten a second only to wait for touches took a third of a core.
 IDLE_FRAME_S = 1.0
 IDLE_POLL_HZ = 20
+# A touch is bound to its first finger; other fingers are ignored until it
+# lifts. Should its lift ever get lost, a new touch takes over after this
+# long instead of the panel ignoring every finger from then on.
+TOUCH_LOST_S = 10.0
 
 
 # What the options page changed, on Eos only: desk.yml in the checkout holds
@@ -2166,6 +2170,9 @@ class App:
         self.touch_debounce = parse_duration(config.get("input.debounce"), 0.35)
         self.swipe_px = int(config.get("input.swipe_px", 80))
         self.touch_start: tuple[tuple[int, int], float] | None = None
+        # The finger (or mouse) the current touch belongs to, see _pointer:
+        # a second finger neither moves its trail nor ends it.
+        self.pointer: tuple | None = None
         self.last_touch = 0.0
 
         # Animations. 0 switches each off. None of them runs at night, except
@@ -2472,9 +2479,16 @@ class App:
             if event.type == pygame.QUIT:
                 self.stop()
             elif event.type in (pygame.MOUSEBUTTONDOWN, pygame.FINGERDOWN):
+                pointer = self._pointer(event)
+                if pointer is None:
+                    continue
+                if (self.touch_start is not None
+                        and now - self.touch_start[1] < TOUCH_LOST_S):
+                    continue              # another finger while one is down
                 if now - self.last_touch < self.touch_debounce:
                     continue
                 self.last_touch = now
+                self.pointer = pointer
                 self.touch_start = (self._event_pos(event), now)
                 # Feedback where the finger lands, at once; never at night,
                 # where it would be the light the room should not get.
@@ -2482,7 +2496,7 @@ class App:
                     self.glow_at = self.trail_from = self.touch_start
                     self.glow_strength = 1.0
             elif event.type in (pygame.MOUSEMOTION, pygame.FINGERMOTION):
-                if self.trail_from is not None:
+                if self.trail_from is not None and self._pointer(event) == self.pointer:
                     pos = self._event_pos(event)
                     self.extend_trail(pos, now)
                     # The landing glow gives way to the trail as the finger
@@ -2492,10 +2506,10 @@ class App:
                     away = math.hypot(pos[0] - x, pos[1] - y) / self.swipe_px
                     self.glow_strength = min(self.glow_strength, max(0.0, 1.0 - away))
             elif event.type in (pygame.MOUSEBUTTONUP, pygame.FINGERUP):
-                if self.touch_start is None:
+                if self.touch_start is None or self._pointer(event) != self.pointer:
                     continue
                 start, _ = self.touch_start
-                self.touch_start = self.trail_from = None
+                self.touch_start = self.trail_from = self.pointer = None
                 self.last_input = now
                 self.forced = None
                 dx = self._event_pos(event)[0] - start[0]
@@ -2518,6 +2532,18 @@ class App:
                     self.forced = mapping[event.key]
                     self.transition(self.forced, now)
         return bool(events)
+
+    @staticmethod
+    def _pointer(event) -> tuple | None:
+        """The finger or mouse an input event belongs to. None for the mouse
+        events SDL makes from touch (touch=True): the finger's own events
+        come too, and the made-up ones only follow whichever finger SDL
+        picked."""
+        if event.type in (pygame.FINGERDOWN, pygame.FINGERMOTION, pygame.FINGERUP):
+            return ("finger", event.touch_id, event.finger_id)
+        if getattr(event, "touch", False):
+            return None
+        return ("mouse",)
 
     def extend_trail(self, pos: tuple[int, int], now: float) -> None:
         """Fill the way from the last point (at first where the finger
