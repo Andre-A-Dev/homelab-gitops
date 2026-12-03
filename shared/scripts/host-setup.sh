@@ -350,6 +350,7 @@ case "$HOST" in
       "$HOME/.config/desk-display.env|DESK_CALENDAR_* for the client, mode 600, eos/README.md"
       "/usr/local/share/ca-certificates/caddy-mnemosyne.crt|Caddy root CA, then sudo update-ca-certificates, eos/README.md"
       "/usr/lib/NetworkManager/system-connections/eos-wlan.nmconnection|WLAN profile as a read-only copy, eos/README.md"
+      "/usr/lib/NetworkManager/system-connections/eos-wlan-away.nmconnection|second WLAN profile (other location), eos/README.md"
       "/etc/cloud/cloud-init.disabled|sudo touch /etc/cloud/cloud-init.disabled (only the Imager's first boot needs it; ~2.4 s before the desk client)"
       "/etc/msmtprc|credentials, wiki/Update-Notifications.md"
       "/etc/ssh/sshd_config.d/10-no-password.conf|RUNBOOK \"Disable SSH Password Login\""

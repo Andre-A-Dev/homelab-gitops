@@ -295,6 +295,22 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   sudo rm /etc/NetworkManager/system-connections/<SSID>.nmconnection && sync
   sudo nmcli connection reload
   ```
+
+  Second profile for another location, the same way, in
+  `eos-wlan-away.nmconnection` next to it. Priority -10, so the home WLAN
+  (priority 0) wins wherever both are in range. Created anywhere, the network
+  needs no range for `add`. It must offer WPA2 (WPA2/WPA3 mixed is fine):
+  the modprobe option above keeps SAE off, so a WPA3-only network fails.
+
+  ```bash
+  read -rsp 'PSK: ' PSK; echo
+  sudo nmcli connection add type wifi con-name '<SSID>' ssid '<SSID>' \
+    wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PSK" connection.autoconnect-priority -10
+  unset PSK
+  sudo install -m 600 '/etc/NetworkManager/system-connections/<SSID>.nmconnection' /usr/lib/NetworkManager/system-connections/eos-wlan-away.nmconnection
+  sudo rm '/etc/NetworkManager/system-connections/<SSID>.nmconnection' && sync
+  sudo nmcli connection reload
+  ```
 - Calendars: Debian's `python3-icalendar` 6.0.1 is enough (developed
   against 7.3.0). First runs as a service: Nextcloud answered every CalDAV
   `REPORT` from Eos with 207, no fetch or parse warnings in the journal.
