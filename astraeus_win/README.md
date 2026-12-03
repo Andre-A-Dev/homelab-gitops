@@ -1,13 +1,14 @@
 # astraeus_win
 
-x86_64 workstation (Windows 11), primary development machine. One of two SSDs
+x86_64 workstation (Windows 11), booted only for a few exceptions; the primary
+environment is CachyOS. One of two SSDs
 in the same physical machine — the other boots CachyOS and is tracked under
 `astraeus_nx/`.
 
 ## Role in the homelab
 
-- Primary workstation for development, Gitea access via Tailscale, and
-  homelab management
+- Windows-only tools and the diagnostics script; development happens on
+  CachyOS
 - `windows_exporter` runs as a service on `:9182`, scraped by Prometheus on
   Mnemosyne (`windows` job, 15s interval)
 - No Docker stacks — x86_64-only tooling lives here, not on the Pi nodes

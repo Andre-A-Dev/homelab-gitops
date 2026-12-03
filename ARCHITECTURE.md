@@ -129,7 +129,7 @@ A separate MariaDB or PostgreSQL instance for Gitea adds another service to main
 
 **CI/CD: Gitea Actions**
 
-A Gitea Act Runner handles validation on every push. The runner runs on Mnemosyne in a Docker container with the Caddy root CA mounted so it can clone from `git.home`. Gitea Free does not support repository secrets — the clone token is passed via the runner's `.env` file. The existing webhook handler remains in charge of deployments; Actions is used exclusively for validation (YAML lint, Prometheus rule checks, Grafana JSON, shellcheck, `.env.example` completeness).
+A Gitea Act Runner validates every push. The runner runs on Mnemosyne in a Docker container with the Caddy root CA mounted so it can clone from `git.home`. Tokens and topics live in Actions secrets (`CLONE_TOKEN`, `DEPLOY_HOOK_SECRET`, the ntfy topics); Gitea reserves the `GITEA_` prefix, hence the names. Only after validation passes does the `deploy` job call the webhook on Mnemosyne, which applies exactly the validated commit. Details: [Workflow](wiki/Workflow.md).
 
 **Servers pull with read-only deploy keys**
 

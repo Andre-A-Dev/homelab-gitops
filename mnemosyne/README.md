@@ -20,8 +20,10 @@ symlinks.
 
 ## Deployment
 
-Stacks are deployed via a Gitea webhook that runs selective
-`docker compose up -d` on push — never manually. The `~/stacks/` directory is a
+Stacks are deployed by the CI-gated deploy handler
+(`scripts/deploy-handler.sh`): the `deploy` job calls the webhook after
+validation, and the handler applies a per-file plan for exactly the validated
+commit (`wiki/Workflow.md`). Never manually. The `~/stacks/` directory is a
 symlink to `~/homelab-infra/mnemosyne/stacks/` so compose files are always the
 checked-out repo working tree.
 
@@ -97,17 +99,24 @@ validation passes. Triggered by a Gitea webhook.
 
 ## `systemd/`
 
-Deploy with:
-```bash
-sudo cp mnemosyne/systemd/*.service mnemosyne/systemd/*.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now fan-metrics.timer container-update-metrics.timer
-```
+No handler deploys units: copy each changed file to `/etc/systemd/system/`
+(drop-in directories included), then `sudo systemctl daemon-reload` and
+restart or `enable --now` the unit.
 
-| Unit | Trigger | Script |
-|---|---|---|
-| `fan-metrics.timer` | every 30 s, 15 s after boot | `fan-metrics.sh` |
-| `container-update-metrics.timer` | daily, 5 min after boot | `container-update-metrics.sh` |
+| File | Purpose |
+|---|---|
+| `backup/backup-services.{service,timer}` | Nightly local backup, 02:00 |
+| `backup/verify-backup.{service,timer}` | Full backup verification, 04:00 |
+| `restic/restic-offsite.{service,timer}` | Offsite backup; the timer is the 06:00 fallback |
+| `restic/restic-maintenance.{service,timer}` | Weekly prune and check, Sundays 05:00 |
+| `*.service.d/healthchecks.conf` | Healthchecks.io start and result pings of the four units above |
+| `fan-metrics.{service,timer}` | `fan-metrics.sh`, every 30 s |
+| `container-update-metrics.{service,timer}` | `container-update-metrics.sh`, 5 min after boot, then every 24 h |
+| `drift-check.{service,timer}` | `drift_check.py`, daily 06:30, report only |
+| `smartctl-exporter.service` | Native smartctl exporter (disk health) |
+| `rack-display-client.service` | Rack panel client, see `stacks/rack-display/` |
+| `webhook.service.d/override.conf` | Deploy webhook: hooks template, secrets from a root-only `EnvironmentFile`, bound to `docker0` |
+| `50-persistent-storage.conf` | journald drop-in (`/etc/systemd/journald.conf.d/`): persistent journal, max. 2 GB |
 
 Both services are `Type=oneshot` — systemd considers them done when the script exits.
 

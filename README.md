@@ -181,27 +181,34 @@ nano .env
 
 ```
 homelab-infra/
-├── .gitea/workflows/               # CI: validate + deploy, nightly backup verification
+├── .gitea/workflows/               # CI: validate + deploy, wiki sync (private repo only)
+├── .github/workflows/              # CI of the public mirror: validate, wiki sync
+├── .claude/                        # Claude Code rules and skills
 ├── clusters/daidalos/              # Kubernetes manifests, reconciled by Flux
 ├── shared/
 │   ├── scripts/                    # Multi-host scripts — hostname-dispatched, symlinked to /usr/local/bin/
-│   ├── dotfiles/                   # fish, ssh_config for all homelab hosts
-│   ├── apticron/                   # apticron.conf for all Pis
+│   ├── workstations/               # Dotfiles, panel widget, scripts and units for every workstation
+│   ├── apticron/                   # apticron.conf for all Pis and Daidalos
+│   ├── ssh/                        # sshd drop-in (password login off), claude-ro keys
+│   ├── webhook/                    # Pull webhook template for the Pis and Daidalos
 │   └── compose-profiles.yml        # Allowed Compose profiles per host (CI-enforced)
 ├── mnemosyne/
 │   ├── stacks/                     # One Compose stack per service — index: mnemosyne/stacks/README.md
 │   ├── scripts/                    # Deploy handler, backup/restore, restic, drift check, textfile exporters
 │   ├── systemd/                    # Units grouped by topic (backup/, restic/), drop-ins next to their unit
 │   ├── docker/                     # daemon.json
+│   ├── polkit/                     # Rule for the rack panel's restart/shutdown
 │   └── webhook/                    # Deploy webhook config template
 ├── boreas/                         # Caddy (standby), node-exporter, pihole6-exporter, backup script
 ├── zephyros/                       # Caddy, monitoring (node + Fritz exporters), Pi-hole config, scripts
 ├── hephaestus/                     # vcontrold, Viessmann exporter + API, status display, node-exporter
 ├── daidalos/                       # Host bootstrap (Debian 13 + k3s), node-exporter config
+├── eos/                            # Desk display: client, units, boot splash
 ├── astraeus_nx/                    # CachyOS workstation: Ollama, hardware health checks
 ├── astraeus_win/                   # Windows: diagnostics script
 ├── docs/assets/                    # Logo files: banner, mark, ntfy icon, social preview
-└── scripts/                        # Repo tooling: public mirror export, secret audit, repo tree
+├── wiki/                           # Wiki pages, synced to the wiki on push
+└── scripts/                        # Repo tooling: CI checks, public mirror export, secret audit, update runner
 ```
 
 Most directories carry their own `README.md` with details.

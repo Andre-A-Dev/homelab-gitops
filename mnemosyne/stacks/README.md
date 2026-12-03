@@ -4,9 +4,10 @@ All Docker Compose stacks running on Mnemosyne. This directory is the target of
 the `~/stacks/` symlink on the host, so compose files are always the live
 checked-out working tree.
 
-Stacks are deployed via Gitea webhook → selective `docker compose up -d` on
-push. Never run `docker compose up/down/restart` manually unless explicitly
-needed for a one-off operation.
+Stacks are deployed by the CI-gated deploy handler, which applies a per-file
+plan for exactly the validated commit (`wiki/Workflow.md`). Never run
+`docker compose up/down/restart` manually unless explicitly needed for a
+one-off operation.
 
 ---
 
@@ -19,20 +20,20 @@ needed for a one-off operation.
 | [nextcloud](nextcloud/) | File sync + CalDAV/CardDAV | `cloud.yourdomain.dedyn.io` (public) | `/mnt/codex/nextcloud/{data,db}` |
 | [gitea](gitea/) | Self-hosted Git | `git.home` | `/mnt/codex/gitea/data` |
 | [gitea-runner](gitea-runner/) | Gitea Actions CI runner | — | — |
-| [immich](immich/) | Photo library | `immich.home` | `UPLOAD_LOCATION`, `DB_DATA_LOCATION` (see `.env`) |
+| [immich](immich/) | Photo library | `immich.home` | `/mnt/codex/immich/{upload,db}` (`UPLOAD_LOCATION`, `DB_DATA_LOCATION`) |
 | [monitoring](monitoring/) | Prometheus + Grafana + Alertmanager + Loki + Alloy + exporters | `grafana.home` `prometheus.home` `alertmanager.home` `alloy.home` | `/mnt/codex/{prometheus,grafana,alertmanager}` |
 | [calibre](calibre/) | Calibre-Web ebook library + KOSync read-progress sync | `calibre.home` `kosync.home` | `/mnt/codex/calibre-library` |
 | [homepage](homepage/) | Homelab dashboard (inactive profile) | `homepage.home` (disabled) | — |
 | [ghost](ghost/) | Blog (inactive profile; `ghost-db` keeps running for the backup dump) | `blog.yourdomain.dedyn.io` (public, disabled) | — |
 | [ghostproxy](ghostproxy/) | Ghost API proxy (inactive profile) | `ghostproxy.home` (disabled) | — |
 | [ghostwrite](ghostwrite/) | Ghost writing interface (inactive profile) | `ghostwrite.home` (disabled) | — |
-| [wakapi](wakapi/) | Coding time tracker | `wakapi.home` | — |
+| [wakapi](wakapi/) | Coding time tracker | `wakapi.home` | `/mnt/codex/wakapi` |
 | [aether](aether/) | Weather console | `weather.home` | — |
-| [jobiris](jobiris/) | Job board monitor | `jobiris.home` | — |
+| [jobiris](jobiris/) | Job board monitor | `jobiris.home` | `/mnt/vault/jobiris` |
 | [carousel](carousel/) | Instagram carousel generator (Markdown → PNG slides) | `carousel.home` | `/mnt/codex/carousel/jobs` |
 | [rack-display](rack-display/) | Rack front panel: collector container; client and mirror run under systemd | `rack.home` | — |
 | [diun](diun/) | Container image update notifier | — | — |
-| [solar](solar/) | FusionSolar exporter | — | — (inactive) |
+| [solar](solar/) | FusionSolar exporter (inactive profile) | — | — |
 | [galatea](galatea/) | Control platform for Pygmalion (Prusa MK4S) — in development | `galatea.home` | `./data` |
 | [discord-inactivity](discord-inactivity/) | Discord inactivity notifier — in development | — | `/mnt/codex/discord-inactivity` (inactive) |
 
@@ -54,8 +55,8 @@ healthchecks.
 **gitea** — uses SQLite (not a separate DB container). SSH git is exposed on
 port `2222` (not 22). HTTP port `3000` is bound to `127.0.0.1` only — the
 webhook handler on the host reaches it via localhost, external access goes
-through Caddy. Webhook allowed hosts include Boreas, Hephaestus, and Zephyros
-by IP.
+through Caddy. Webhook allowed hosts: Boreas, Hephaestus, Zephyros, Daidalos
+and Eos by IP, plus the Docker host for the deploy webhook.
 
 **immich** — requires Immich's own Postgres image `ghcr.io/immich-app/postgres`
 (VectorChord extension, not plain Postgres) for vector
@@ -68,7 +69,8 @@ so both image tags must always match.
 
 **solar** — currently inactive (FusionSolar integration not in use).
 
-**diun** — no persistent state; just polls the Docker socket and sends
+**diun** — keeps only its image database in the named volume `diun-data`;
+polls the Docker socket and sends
 notifications when image digests change. Complements
 `mnemosyne/scripts/container-update-metrics.sh` (which writes Prometheus
 metrics) by sending push notifications.

@@ -20,7 +20,7 @@ flowchart TD
     W --> Z["git pull +\nhost-specific actions"]
 ```
 
-Mnemosyne deploys only after validation passed, and only the exact commit that was validated. The other Pis pull on every push through their own webhook, independent of CI.
+Mnemosyne deploys only after validation passed, and only the exact commit that was validated. The other servers pull on every push through their own webhook, independent of CI.
 
 ---
 

@@ -15,6 +15,10 @@ into `~/.local/bin` as `sync-public` and `audit-repo`.
 | `export_public.py` | Python | Export a sanitized public copy of the repo |
 | `audit_repo.py` | Python | Scan repo for secrets before publishing |
 | `update-hosts.sh` | Bash | Guided `system-update` run over all servers, with a Markdown report |
+| `prompt.sh` | Bash | Host-aware bash prompt for all servers (sourced, not executed) |
+| `deploy-prompt.sh` | Bash | Copy `prompt.sh` to all servers and hook it into `~/.bashrc` of the login user and root |
+| `sync_public.py` | Python | Sync the sanitized repo into the local clone of the public mirror; linked as `sync-public` |
+| `publicignore.py`, `publiccheck.py` | Python | Blocklist and content checks shared by `export_public.py` and `sync_public.py` |
 | `ci/` | Python, sh | CI checks (`check_configs.py`, `check_env_drift.py`) and the ntfy notifier, run by the Gitea and the GitHub CI; runnable locally |
 
 ---
@@ -56,7 +60,7 @@ key stores, SOPS files and common credential files are excluded by name.
 python export_public.py                         # export next to current repo
 python export_public.py --out /path/to/output  # explicit output path
 python export_public.py --dry-run              # show what would happen
-python export_public.py --push https://github.com/you/homelab-infra.git
+python export_public.py --push https://github.com/you/homelab-gitops.git
 python export_public.py --overwrite            # update existing export
 ```
 

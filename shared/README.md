@@ -1,9 +1,16 @@
-# shared/scripts
+# shared
 
-Generic maintenance scripts shared across all hosts. Each script is symlinked
-to `/usr/local/bin/` on every host that uses it.
+Files used by more than one host. This README covers `scripts/`: generic
+maintenance scripts, each symlinked to `/usr/local/bin/` on every host that
+uses it (or run from the checkout where noted).
 
-Files for the workstations only: [`workstations/README.md`](workstations/README.md).
+| Folder | Contents |
+|---|---|
+| [`workstations/`](workstations/README.md) | Files for the workstations only |
+| `apticron/` | `apticron.conf`, linked on all Pis and Daidalos (`wiki/Update-Notifications.md`) |
+| `ssh/` | sshd drop-in that turns off password login, `claude-ro` keys (RUNBOOK) |
+| `webhook/` | `hooks.json` template for the pull webhook on the Pis and Daidalos |
+| `compose-profiles.yml` | Allowed Compose profiles per host, enforced by CI |
 
 ---
 
@@ -16,6 +23,8 @@ Files for the workstations only: [`workstations/README.md`](workstations/README.
 | `gitea-webhook-handler.sh` | Pull repo changes and run host-specific actions | Boreas, Hephaestus, Zephyros, Daidalos, Eos |
 | `gitea-pull.sh` | Pull latest repo changes unattended (cron) | Boreas, Hephaestus, Zephyros, Daidalos, Eos |
 | `host-setup.sh` | Check what a server needs from the repo; `--apply` installs packages and links | Hephaestus, Boreas, Zephyros, Daidalos, Eos |
+| `setup-claude-ro.sh` | Provision the read-only user `claude-ro` from `ssh/claude-ro.keys`; run from the checkout with `sudo` | every server (RUNBOOK "Set Up Claude Code Read-Only SSH") |
+| `network-quality.sh` | Measure a link's throughput, latency and stability toward the iperf3 server on Mnemosyne (`network-quality.conf`) | by hand, on the host under test |
 
 ---
 
@@ -90,14 +99,15 @@ Called by `adnanh/webhook` on port 9000, and by `gitea-pull.sh` (argument
 `cron`) when cron finds commits the webhook missed. Logs to
 `/var/log/webhook-handler.log`.
 
-> Mnemosyne uses its own handler at `mnemosyne/scripts/gitea-webhook-handler.sh`.
+> Mnemosyne uses its own, CI-gated handler:
+> `mnemosyne/scripts/deploy-handler.sh`.
 
 ---
 
 ## gitea-pull.sh
 
 Cron fallback for the webhook (every 15 minutes) on Boreas, Hephaestus,
-Zephyros and Daidalos, for pushes whose webhook did not arrive (host
+Zephyros, Daidalos and Eos, for pushes whose webhook did not arrive (host
 offline, Tailscale down). Runs `git fetch`; when upstream has new commits it
 runs `gitea-webhook-handler.sh cron`, so a change pulled by cron is applied
 like one pulled by the webhook. A `flock` in the handler keeps a webhook and

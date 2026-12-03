@@ -1,6 +1,6 @@
 # Runbook
 
-Common operational procedures. No explanations — just the commands.
+Common operational procedures: the commands first, with the context needed to run them safely.
 
 ---
 
@@ -318,7 +318,7 @@ Run after making changes to dashboards in the Grafana UI:
 ~/homelab-infra/mnemosyne/scripts/export-grafana-dashboards.sh
 ```
 
-Then commit and push the updated JSON files from Windows.
+The script writes the JSON files into the dashboards directory of the checkout it runs from.
 
 ---
 

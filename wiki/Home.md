@@ -58,16 +58,17 @@ All internal services run behind Caddy with an internal CA. No plaintext secrets
 
 ```
 homelab-infra/
-├── shared/             # Multi-host scripts, hostname-dispatched
-├── scripts/            # Script for Git management (sanitize, audit, sync Gitea <> GitHub)
+├── shared/             # Multi-host scripts (hostname-dispatched), workstation files, shared configs
+├── scripts/            # Repo tooling: CI checks, public mirror export, secret audit, update runner
 ├── mnemosyne/          # Docker stacks, scripts, systemd units
-├── boreas/             # Pi-hole exporter
-├── zephyros/           # Pi-hole exporter, Caddy reverse proxy
-├── hephaestus/         # vcontrold, Viessmann exporter, Flask API
+├── boreas/             # Pi-hole exporter drop-in, standby Caddy, backup script
+├── zephyros/           # Caddy reverse proxy, monitoring stack, Pi-hole config, backup script
+├── hephaestus/         # vcontrold, Viessmann exporter and API, status displays
 ├── daidalos/           # k3s node: bootstrap, node-exporter flags (manifests: clusters/)
+├── eos/                # Desk display: client, units, boot splash
+├── astraeus_nx/        # CachyOS workstation: host dotfiles, Ollama, scripts
 ├── astraeus_win/       # Windows diagnostics scripts
-├── astraeus_nx/        # CachyOS dotfiles, SSH config
-├── clusters/           # k3s/Flux GitOps learning environment (daidalos) -- separate from the Compose stacks above
+├── clusters/           # k3s/Flux GitOps learning environment (daidalos) — separate from the Compose stacks above
 └── wiki/               # Documentation
 ```
 
@@ -87,11 +88,14 @@ homelab-infra/
 
 ## Deploy pipeline
 
-Changes committed on Windows push to a self-hosted Gitea instance. A webhook on Mnemosyne pulls and restarts only affected stacks. GitHub Actions mirrors the same validation checks on this public repo.
+Changes are committed on a workstation and pushed to Gitea. The Actions job `validate` checks every push; only then the job `deploy` calls the webhook on Mnemosyne, which fast-forwards to exactly the validated commit and applies a per-file plan (`up -d`, `--force-recreate`, rebuild). The other servers pull through their own webhook and a 15-minute cron, and Flux reconciles Daidalos. GitHub Actions runs the same validation checks on the public mirror.
 
 ```
-commit → Gitea → webhook → git pull → docker compose up -d
-                         ↘ CI validation (YAML, Prometheus rules, shellcheck)
+commit → Gitea → validate → deploy → Mnemosyne webhook → per-file plan → verify
+              ↘ Pi webhooks + cron (git pull)
+              ↘ Flux on Daidalos
 ```
+
+Details: [[Workflow]].
 
 See [[Runbook]] for operational procedures and [[Architecture]] for design rationale.
