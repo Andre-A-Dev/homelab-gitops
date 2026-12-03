@@ -16,7 +16,9 @@ Restart=always
 RestartSec=5
 
 # A runaway client must never touch Immich, Nextcloud or Prometheus.
-CPUQuota=15%
+# Sized for display.fps 60 at ~6 ms per frame (37 ms per 100 ms period).
+# Below that, transitions get throttled mid-animation and stutter.
+CPUQuota=60%
 MemoryMax=256M
 Nice=10
 

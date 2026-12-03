@@ -6,7 +6,10 @@ display:
   height: 400
   # "kmsdrm" on Mnemosyne, "window" for dry-running on a desktop.
   backend: kmsdrm
-  fps: 20
+  # DASHBOARD, page transitions and the touch ring. The panel refreshes at
+  # 60 Hz; ~6 ms per frame on the Pi 5 — CPUQuota in the systemd unit
+  # must cover fps x 6 ms with headroom.
+  fps: 60
 
 source:
   # The renderer container. Use a file:// URL to dry-run against a mock.
