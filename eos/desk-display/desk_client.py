@@ -2187,9 +2187,9 @@ class App:
         self.slide_s = parse_duration(config.get("animation.slide"), 0.24)
         self.open_s = parse_duration(config.get("animation.open"), 0.22)
         self.close_s = parse_duration(config.get("animation.close"), 0.15)
-        # (start, duration, style, tapped rect, frame left behind) while an
-        # overlay opens or closes, see open_overlay and compose_reveal.
-        self.reveal: tuple[float, float, str, pygame.Rect | None, pygame.Surface] | None = None
+        # (start, duration, style, frame left behind) while an overlay opens
+        # or closes, see open_overlay and compose_reveal.
+        self.reveal: tuple[float, float, str, pygame.Surface] | None = None
         self.reveal_buffer = self.surface.copy()
         self.wake_s = parse_duration(config.get("animation.wake"), 0.25)
         self.dim_s = parse_duration(config.get("animation.dim"), 1.5)
@@ -2391,27 +2391,25 @@ class App:
         cancels it; any tap on the week closes it."""
         for rect, action in reversed(self.painter.hits):
             if rect.collidepoint(pos):
-                self.act(action, now, rect)
+                self.act(action, now)
                 return
         if self.overlay in (*DETAILS, "power", "confirm", "failed"):
             self.open_overlay(None, now)
 
-    def open_overlay(self, overlay: str | None, now: float,
-                     origin: pygame.Rect | None = None) -> None:
-        """origin: what was tapped to open it; a page grows out of it."""
+    def open_overlay(self, overlay: str | None, now: float) -> None:
         if overlay != self.overlay and self.mode == ACTIVE:
-            # A page grows out of what was tapped, the dialog fades in over
-            # the page and grows a little, everything else (closing, the
-            # dialog's next step) fades the old frame out over the new one.
+            # The dialog fades in over the page and grows a little; anything
+            # else fades the old frame out over the new one, over
+            # animation.open for a page opening (growing out of the tapped
+            # card was too restless, 2026-11-25), animation.close otherwise.
             # The surface still holds the last frame: the one to leave.
-            if overlay in (*DETAILS, "options") and origin is not None:
-                style, span = "grow", self.open_s
-            elif overlay == "power" and self.overlay is None:
+            if overlay == "power" and self.overlay is None:
                 style, span = "dialog", self.open_s
+            elif overlay in (*DETAILS, "options"):
+                style, span = "fade", self.open_s
             else:
                 style, span = "fade", self.close_s
-            self.reveal = ((now, span, style, origin, self.surface.copy())
-                           if span > 0 else None)
+            self.reveal = (now, span, style, self.surface.copy()) if span > 0 else None
         self.overlay, self.overlay_at = overlay, now
         if overlay == "notifications":
             # Opening marks the feed read; the dots keep showing what was new.
@@ -2421,10 +2419,10 @@ class App:
             except OSError as exc:
                 LOG.warning("feed read marker not saved: %s", exc)
 
-    def act(self, action: tuple, now: float, origin: pygame.Rect | None = None) -> None:
+    def act(self, action: tuple, now: float) -> None:
         kind = action[0]
         if kind == "open":
-            self.open_overlay(action[1], now, origin)
+            self.open_overlay(action[1], now)
         elif kind == "close":
             self.open_overlay(None, now)
         elif kind == "dark":
@@ -2761,7 +2759,7 @@ class App:
     def compose_reveal(self, now: float) -> None:
         """An overlay opening or closing: the frame just drawn enters over
         the one left behind (open_overlay picked how)."""
-        start, span, style, origin, before = self.reveal
+        start, span, style, before = self.reveal
         t = (now - start) / span
         if t >= 1.0 or self.mode != ACTIVE:
             self.reveal = None
@@ -2771,33 +2769,20 @@ class App:
             before.set_alpha(round(255 * (1 - e)))
             self.surface.blit(before, (0, 0))
             return
+        # The dialog: shade darkens, panel fades in and grows a little.
         after = self.reveal_buffer
         after.blit(self.surface, (0, 0))
         self.surface.blit(before, (0, 0))
-        if style == "grow":
-            full = self.surface.get_rect()
-            rect = pygame.Rect(
-                round(origin.x + (full.x - origin.x) * e),
-                round(origin.y + (full.y - origin.y) * e),
-                max(1, round(origin.w + (full.w - origin.w) * e)),
-                max(1, round(origin.h + (full.h - origin.h) * e)))
-            # Nearest neighbour: a smooth scale of the whole frame took up to
-            # 2 ms on AstraeusNX, likely ten times that on the Pi 4.
-            image = pygame.transform.scale(after, rect.size)
-            # Opaque after a third: longer, both pages' text showed at once.
-            image.set_alpha(round(255 * min(1.0, 3 * t)))
-            self.surface.blit(image, rect)
-        else:                                   # dialog: shade, panel grows a little
-            shade = pygame.Surface(self.surface.get_size())
-            shade.fill((0, 0, 0))
-            shade.set_alpha(round(Painter.DIALOG_SHADE * e))
-            self.surface.blit(shade, (0, 0))
-            panel = self.painter.dialog_panel()
-            k = 0.96 + 0.04 * e
-            image = pygame.transform.smoothscale(after.subsurface(panel),
-                                                 (round(panel.w * k), round(panel.h * k)))
-            image.set_alpha(round(255 * e))
-            self.surface.blit(image, image.get_rect(center=panel.center))
+        shade = pygame.Surface(self.surface.get_size())
+        shade.fill((0, 0, 0))
+        shade.set_alpha(round(Painter.DIALOG_SHADE * e))
+        self.surface.blit(shade, (0, 0))
+        panel = self.painter.dialog_panel()
+        k = 0.96 + 0.04 * e
+        image = pygame.transform.smoothscale(after.subsurface(panel),
+                                             (round(panel.w * k), round(panel.h * k)))
+        image.set_alpha(round(255 * e))
+        self.surface.blit(image, image.get_rect(center=panel.center))
 
     def compose_page(self, now: float, state: State, frame: Frame, top: int,
                      page: str) -> None:

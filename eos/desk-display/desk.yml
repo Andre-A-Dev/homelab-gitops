@@ -255,9 +255,9 @@ animation:
   touch: 400ms
   # Swipe: the new page slides in, footer and pager stay put.
   slide: 240ms
-  # Opening a detail page or the options: it grows out of what was tapped
-  # (card, icon, banner) and turns opaque in the first third. The power
-  # dialog: the shade darkens, the panel fades in and grows from 96 %.
+  # Opening a detail page or the options: the page fades in over the old
+  # one. The power dialog: the shade darkens, the panel fades in and grows
+  # from 96 %.
   open: 220ms
   # Closing any of them, and the power dialog's next step: the old frame
   # fades out over the new one.
