@@ -31,6 +31,9 @@ services:
       - GITEA__security__ALLOWED_HOST_LIST=host.docker.internal,172.17.0.1,192.168.1.11,192.168.1.13,192.168.1.x,100.y.y.y,192.168.1.x
       - GITEA__security__EGRESS_MODE=lax
       - GITEA__metrics__ENABLED=true
+      # Diun already reports new tags; skip Gitea's own weekly version check
+      # ([cron.update_checker], `_0X2E_` encodes the dot in the section name).
+      - GITEA__cron_0X2E_update_checker__ENABLED=false
     volumes:
       - /mnt/codex/gitea/data:/data
     ports:
