@@ -333,11 +333,17 @@ A manual run (`python3 desk_client.py` over SSH) needs
 `systemctl --user stop desk-display` first: only one process can drive the
 panel.
 
-Panel off, e.g. while Eos is being built: `systemctl --user disable --now
-desk-display`. The client leaves the backlight at 0 when it stops, nothing
-else lights it, and it stays off through reboots and deploys (the handler
-restarts only an enabled client). On again: `systemctl --user enable --now
-desk-display`. `host-setup.sh` reports the disabled unit meanwhile.
+Panel off, e.g. while Eos is being built: `eos-panel off` from a
+workstation (fish function in the shared dotfiles), which touches
+`~/.config/desk-display.off` and stops the client. The client leaves the
+backlight at 0 when it stops and nothing else lights it; with the marker
+the unit does not start (`ConditionPathExists`, also at boot) and the
+handler leaves it off. On again: `eos-panel on` (removes the marker,
+starts the client); `eos-panel status` shows both. Not `systemctl --user
+disable`: the unit is a link into the checkout, and disabling a linked
+unit removes the link (2026-11-24); restore it with
+`ln -s ~/homelab-infra/eos/systemd/desk-display.service ~/.config/systemd/user/`
+or `host-setup.sh --apply`, then `systemctl --user daemon-reload`.
 Just darker for a moment, client running: `echo 0 >
 /sys/class/backlight/panel_backlight@1/brightness` (group `video`, no sudo);
 the client sets its own level again at the next change (touch, standby,

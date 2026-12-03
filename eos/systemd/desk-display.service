@@ -8,6 +8,10 @@
 # memory limit would not apply anyway.
 [Unit]
 Description=Eos desk display client
+# Panel off on purpose (eos-panel off, eos/README.md): no start, not even
+# at boot. Not "systemctl disable": this unit is a link into the checkout,
+# and disabling a linked unit removes the link itself.
+ConditionPathExists=!%h/.config/desk-display.off
 
 [Service]
 Type=simple
