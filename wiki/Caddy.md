@@ -17,7 +17,7 @@ Caddy is the reverse proxy for all services on Mnemosyne and the secondary proxy
 | Instance | Host | Port | Role |
 |---|---|---|---|
 | Mnemosyne | Mnemosyne | `80`, `443` | Primary reverse proxy + internal CA |
-| Zephyros | Zephyros | `443` | Forward proxy → Mnemosyne via Tailscale |
+| Zephyros | Zephyros | `80`, `443` | Reverse proxy → Mnemosyne via Tailscale |
 
 The instances are independent. Each has its own CA and issues its own certificates. Clients on the remote network import the Zephyros CA; clients on the home network import the Mnemosyne CA.
 
@@ -27,13 +27,13 @@ The instances are independent. Each has its own CA and issues its own certificat
 
 ### Network architecture
 
-Caddy owns the `caddy_proxy` Docker network. Every service that should be reachable through Caddy joins this network. Caddy resolves container names directly -- no IP addresses needed in the Caddyfile.
+`caddy_proxy` is an external Docker network, created once by hand (`docker network create caddy_proxy`); no stack creates it, Caddy included. Caddy and every service that should be reachable through it join this network. Caddy resolves container names directly -- no IP addresses needed in the Caddyfile.
 
 ```
 Client → Caddy :443 → container-name:port (via caddy_proxy network)
 ```
 
-Services that run outside Docker (Syncthing as systemd) are reached via `host.docker.internal`, which resolves to the host IP via the `extra_hosts` setting in the compose file.
+Services that run outside Docker are proxied to host addresses: Syncthing (systemd) to the host's LAN IP, the rack display mirror (systemd) to the Docker gateway `172.24.0.1`. The compose file also maps `host.docker.internal` to the host gateway (`extra_hosts`).
 
 ### Caddyfile patterns
 
@@ -238,7 +238,7 @@ certutil -d sql:$HOME/.pki/nssdb -A -t "CT,," -n "Caddy Local CA" -i ~/caddy-roo
 
 ## Zephyros Caddy
 
-Zephyros runs a second Caddy instance as a lightweight forward proxy. Devices on the remote network without Tailscale can access `.home` services by importing the Zephyros CA certificate once.
+Zephyros runs a second Caddy instance as a lightweight reverse proxy. Devices on the remote network without Tailscale can access `.home` services by importing the Zephyros CA certificate once.
 
 ```
 Remote device → Zephyros Caddy :443 → Mnemosyne Caddy (via Tailscale 100.x.x.x)
@@ -248,34 +248,43 @@ Remote device → Zephyros Caddy :443 → Mnemosyne Caddy (via Tailscale 100.x.x
 
 | | Mnemosyne | Zephyros |
 |---|---|---|
-| Ports | `80`, `443` | `443` only (Pi-hole owns `80`) |
-| `auto_https` | default | `disable_redirects` |
+| Ports | `80`, `443` | `80`, `443` (Pi-hole's web UI moved to `8081`) |
+| Upstreams | Containers on `caddy_proxy`, host addresses | Mnemosyne's Tailscale IP, with the site's name as `Host` and SNI |
 | Network | `caddy_proxy` (shared with services) | standalone bridge |
 | Data path | `/mnt/vault/caddy/` (SSD) | `./data/` (local to repo) |
 | TLS backend | own internal CA | `tls_insecure_skip_verify` (Mnemosyne CA not trusted) |
 
 ### Why `tls_insecure_skip_verify`
 
-Zephyros forwards requests to `https://service.home` on Mnemosyne. Mnemosyne's Caddy presents a certificate signed by the Mnemosyne CA. Zephyros does not import that CA, so verification would fail. `tls_insecure_skip_verify` skips it -- the connection is still encrypted, just not verified by the intermediate hop.
+Zephyros forwards each request to Mnemosyne's Tailscale IP over HTTPS. Mnemosyne's Caddy presents a certificate signed by the Mnemosyne CA. Zephyros does not import that CA, so verification would fail. `tls_insecure_skip_verify` skips it -- the connection is still encrypted, just not verified by the intermediate hop.
 
 The end-to-end trust is provided by the Zephyros CA on the client side, not by this hop.
 
 ### Caddyfile pattern (Zephyros)
 
+Every proxied site imports one snippet with its own name:
+
 ```caddy
-ghostwrite.home {
-  tls internal
-  reverse_proxy https://ghostwrite.home {
-    header_up Host ghostwrite.home
-    transport http {
-      tls_insecure_skip_verify
-      versions 1.1
+(mnemosyne) {
+    tls internal
+    reverse_proxy https://100.x.x.x {
+        header_up Host {args[0]}
+        transport http {
+            tls_insecure_skip_verify
+            tls_server_name {args[0]}
+            versions 1.1
+        }
     }
-  }
+}
+
+git.home {
+    import mnemosyne git.home
 }
 ```
 
-The `header_up Host` is required -- Mnemosyne's Caddy matches the virtual host by the `Host` header. Without it, the request arrives with the wrong host and is rejected.
+The `header_up Host` is required -- Mnemosyne's Caddy matches the virtual host by the `Host` header. Without it, the request arrives with the wrong host and is rejected. `tls_server_name` is required too: the upstream is an IP, so without it Caddy sends no SNI, Mnemosyne's Caddy finds no certificate for the site and aborts the handshake (502).
+
+Sites without a login of their own (`prometheus.home`, `alertmanager.home`, `alloy.home`) import `mnemosyne_readonly` instead, which answers anything but `GET` and `HEAD` with `403`: Mnemosyne trusts Zephyros' Tailscale IP like the home LAN, so every client on the remote network would otherwise get write access.
 
 ---
 

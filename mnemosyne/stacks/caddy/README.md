@@ -4,8 +4,9 @@ Reverse proxy and TLS termination for all Mnemosyne services. Uses Caddy's
 built-in ACME client for Let's Encrypt (public domains) and an internal CA
 (`tls internal`) for `.home` LAN-only domains.
 
-**Must be started before any other stack** — it creates the external
-`caddy_proxy` network that all other stacks join.
+Joins the external `caddy_proxy` network like every proxied stack; it does
+not create it. Create the network once before the first start
+(`docker network create caddy_proxy`, see `../README.md`).
 
 ## TLS
 
@@ -14,7 +15,8 @@ built-in ACME client for Let's Encrypt (public domains) and an internal CA
 | `*.yourdomain.dedyn.io` | Let's Encrypt (auto-renewed) | Everyone, already trusted |
 | `*.home` | Caddy internal CA | LAN clients — import the CA cert manually |
 
-The internal CA root certificate lives in `/mnt/vault/caddy/data/pki/`. To
+The internal CA root certificate lives in
+`/mnt/vault/caddy/data/caddy/pki/authorities/local/`. To
 trust `.home` domains on a LAN client, export it and add it to the browser/OS
 trust store:
 
@@ -43,6 +45,9 @@ recreate".
 
 ## Route reference
 
+Every `.home` site imports the `lan_only` snippet, which aborts connections
+from outside the private ranges and Tailscale; CI fails on a site without it.
+
 | Hostname | Upstream | Notes |
 |---|---|---|
 | `vault.home` | `vaultwarden:80` | Forwards `X-Real-IP` |
@@ -63,6 +68,13 @@ recreate".
 | `jobiris.home` | `jobiris-board:8042` | `flush_interval -1` for SSE streaming; `versions 1.1` |
 | `wakapi.home` | `wakapi:3000` | |
 | `weather.home` | `aether:8050` | |
+| `alloy.home` | `alloy:12345` | |
+| `carousel.home` | `carousel:5000` | |
+| `rack.home` | `172.24.0.1:9120` | Rack display mirror, runs on the host under systemd |
+| `galatea.home` | `galatea:8000` | Basic auth; Caddy injects `X-Galatea-Token` from `.env` |
+| `pihole.home`, `pihole-boreas.home` | `http://192.168.1.11:80` | Boreas Pi-hole; `pihole.home` is site-local (each network's DNS points it at its own Pi-hole) |
+| `pihole-zephyros.home` | `http://100.y.y.y:8081` | Zephyros Pi-hole over Tailscale |
+| `fritz-zephyros.home` | `https://100.y.y.y` | Remote FritzBox, handed to Zephyros' Caddy: both LANs use the same subnet, so the box is not routable from here |
 
 ## Non-obvious entries
 

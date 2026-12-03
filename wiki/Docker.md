@@ -167,7 +167,7 @@ docker compose up -d
 docker image prune -f
 ```
 
-Update Caddy last - other stacks depend on the `caddy_proxy` network it creates.
+`caddy_proxy` is an external network that no stack creates or removes: updating or recreating Caddy leaves it in place, and the other stacks stay attached.
 
 ---
 

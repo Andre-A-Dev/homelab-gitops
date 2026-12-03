@@ -77,7 +77,7 @@ The internal CA means all local services run on HTTPS without self-signed certif
 
 **Caddy on Zephyros**
 
-A second Caddy instance runs on Zephyros as a lightweight reverse proxy. It forwards `.home` requests from the remote network to Mnemosyne via Tailscale. This allows access to Ghostwrite and GhostProxy from an iPhone without Tailscale installed — only the Zephyros CA certificate needs to be imported once.
+A second Caddy instance runs on Zephyros as a lightweight reverse proxy. It forwards `.home` requests from the remote network to Mnemosyne via Tailscale. Devices there reach every Mnemosyne `.home` service without Tailscale installed — only the Zephyros CA certificate needs to be imported once.
 
 ---
 

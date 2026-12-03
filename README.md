@@ -98,7 +98,7 @@ See `.gitea/workflows/validate.yml`, `mnemosyne/scripts/deploy-handler.sh` and `
 | Alloy | `https://alloy.home` | `monitoring/` |
 | Syncthing | `https://syncthing.home` | systemd |
 
-Caddy on Mnemosyne also proxies the Pi-hole admin UIs (`pihole.home`, `pihole-zephyros.home`) and the remote FritzBox (`fritz-zephyros.home`).
+Caddy on Mnemosyne also proxies the Pi-hole admin UIs (`pihole.home`, `pihole-boreas.home`, `pihole-zephyros.home`) and the remote FritzBox (`fritz-zephyros.home`).
 
 ### Other hosts
 

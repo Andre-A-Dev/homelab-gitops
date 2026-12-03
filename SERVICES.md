@@ -86,9 +86,9 @@ Other ports:
 
 | Service | Port | Notes |
 |---|---|---|
-| Pi-hole | `80` | DNS filtering, v6; admin at `http://192.168.1.11/admin` |
+| Pi-hole | `53`, `8081` | DNS filtering, v6; web UI on `8081`, reached as `https://pihole-zephyros.home` |
 | Unbound | `5335` | Upstream for Pi-hole only |
-| Caddy | `443` | Reverse proxy → Mnemosyne via Tailscale |
+| Caddy | `80`, `443` | Reverse proxy → Mnemosyne via Tailscale; `80` redirects to HTTPS |
 | Node Exporter | `9100` | Scraped by Prometheus on Mnemosyne via Tailscale |
 | Pi-hole Exporter | `9666` | systemd service, scraped via Tailscale |
 | Fritz Exporter | `9787` | FritzBox at remote's location |
@@ -101,9 +101,9 @@ Devices on the remote's network without Tailscale can access all `.home` service
 | Domain | Notes |
 |---|---|
 | `pihole.home`, `pihole-zephyros.home` | Local Pi-hole admin, not proxied |
-| `immich.home` | Proxied directly to the Tailscale IP (the DNS chain would loop back) |
+| `fritz-zephyros.home` | Local FritzBox UI, not proxied |
 | `prometheus.home`, `alertmanager.home`, `alloy.home` | Read-only: only `GET`/`HEAD` pass, anything else gets `403` (no login of their own; blocks `/-/quit` and new silences) |
-| all other Mnemosyne `.home` sites | Proxied to Mnemosyne Caddy with the same hostname |
+| all other Mnemosyne `.home` sites | Proxied to Mnemosyne's Tailscale IP, with the site's name as `Host` and SNI |
 
 Details: `zephyros/README.md`.
 

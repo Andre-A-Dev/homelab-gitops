@@ -12,9 +12,10 @@ from that site.
 | Pi-hole v6 | native install | 53 / 8081 (admin) |
 | Unbound | native install | 5335 |
 | pihole6-exporter | systemd | 9666 |
-| Caddy | Docker | 443 |
+| Caddy | Docker | 80, 443 |
 | node-exporter | Docker | 9100 |
 | fritz-exporter | Docker | 9787 |
+| fritz-exporter-lua | Docker | 9042 |
 
 ## What is tracked here
 
@@ -27,28 +28,32 @@ Tailscale to Mnemosyne (`100.x.x.x`).
 
 ```
 Browser (remote LAN)
-  → DNS: Pi-hole resolves *.home → Zephyros LAN IP
-  → Caddy :443 (TLS, internal CA)
-    ├── pihole.home, pihole-zephyros.home → host.docker.internal:8081 (Pi-hole admin, local)
-    ├── pihole-boreas.home → Mnemosyne Caddy → Boreas Pi-hole
-    ├── immich.home  → 100.x.x.x  (Tailscale direct — bypasses DNS chain)
-    └── *.home       → https://<same hostname>.home  (resolved by Pi-hole → Mnemosyne Caddy)
+  → DNS: Pi-hole resolves every proxied .home name → Zephyros LAN IP
+  → Caddy :443 (TLS, Zephyros internal CA; :80 redirects to HTTPS)
+    ├── pihole.home, pihole-zephyros.home → host.docker.internal:8081 (local Pi-hole admin)
+    ├── fritz-zephyros.home               → http://192.168.1.x (local FritzBox)
+    └── every other site                  → https://100.x.x.x (Mnemosyne via Tailscale),
+                                             Host and SNI = the site's name
 ```
 
-`pihole.home` routes to `172.19.0.1` (Docker bridge gateway) instead of
-`localhost` because Caddy runs in Docker and Pi-hole runs natively on the host.
+`pihole.home` routes to `host.docker.internal:8081` (mapped to the host
+gateway by `extra_hosts`) because Caddy runs in Docker and Pi-hole runs
+natively on the host.
 
-`immich.home` is proxied directly to the Tailscale IP rather than via the
-hostname because the DNS resolution chain would loop back through Caddy.
-
-All upstream transports use `versions 1.1` — TLS 1.3 negotiation is unreliable
-on the armv7 build of Caddy's Go runtime on this hardware.
+Every other site imports the `mnemosyne` snippet with its own name. It sets
+`Host` and `tls_server_name`: the upstream is an IP, so without
+`tls_server_name` Caddy sends no SNI and Mnemosyne's Caddy cannot pick a
+certificate (502). It skips verification of Mnemosyne's internal CA (the hop
+runs inside the Tailscale tunnel) and forces HTTP/1.1 (`versions 1.1`). Sites
+without a login of their own (`prometheus.home`, `alertmanager.home`,
+`alloy.home`) import `mnemosyne_readonly`, which lets only `GET` and `HEAD`
+through.
 
 ```bash
 cd caddy && docker compose up -d
 ```
 
-### `monitoring/` — node-exporter + fritz-exporter
+### `monitoring/` — node-exporter + fritz-exporter + fritz-exporter-lua
 
 ```bash
 cp monitoring/.env.example monitoring/.env
@@ -57,10 +62,12 @@ cd monitoring && docker compose up -d
 ```
 
 `fritz-exporter` polls the local FritzBox router via TR-064 and exposes metrics
-on `:9787`. Both exporters are scraped by Prometheus on Mnemosyne over Tailscale.
+on `:9787`; `fritz-exporter-lua` reads DECT and system metrics through the
+FritzBox Lua API on `:9042`. All three exporters are scraped by Prometheus on
+Mnemosyne over Tailscale.
 
-node-exporter here does **not** mount a `textfile_collector` volume — there are
-no custom textfile metrics on this node.
+node-exporter mounts `/var/lib/node_exporter/textfile_collector` for
+`system_update.prom`, which `system-update` writes.
 
 ### `pihole/pihole.toml`
 
@@ -144,15 +151,16 @@ docker compose up -d --force-recreate
 ## Network
 
 ```
-Remote LAN (e.g. 192.168.x.0/24)
+Remote LAN (192.168.1.0/24, the same range as the home LAN)
         │
-   Zephyros :84 (Tailscale)
-        ├── Pi-hole v6 (DNS :53)
+   Zephyros (LAN .78, Tailscale 100.y.y.y)
+        ├── Pi-hole v6 (DNS :53, web UI :8081)
         │       └── Unbound (local resolution :5335)
-        ├── Caddy :443  ──── Tailscale ────▶ Mnemosyne :443
-        ├── pihole6-exporter :9666  ◀── Prometheus (Mnemosyne, via Tailscale)
-        ├── node-exporter   :9100  ◀── Prometheus (Mnemosyne, via Tailscale)
-        └── fritz-exporter  :9787  ◀── Prometheus (Mnemosyne, via Tailscale)
+        ├── Caddy :80/:443  ──── Tailscale ────▶ Mnemosyne :443
+        ├── pihole6-exporter   :9666  ◀── Prometheus (Mnemosyne, via Tailscale)
+        ├── node-exporter      :9100  ◀── Prometheus (Mnemosyne, via Tailscale)
+        ├── fritz-exporter     :9787  ◀── Prometheus (Mnemosyne, via Tailscale)
+        └── fritz-exporter-lua :9042  ◀── Prometheus (Mnemosyne, via Tailscale)
 ```
 
 DNS for remote LAN clients is set to Zephyros's LAN IP in the local FritzBox
