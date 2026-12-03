@@ -7,7 +7,14 @@
 #   mirror.bind    loopback only, this is a workstation
 #   boot.preview   shortened so the splash can be watched end to end
 #
-# Regenerate:  make dev-config   (or re-run the sed in the stack README)
+# Regenerate (bash, in this directory): this header, then display.yml with
+# the four lines swapped:
+#   { sed '/^# rack-display — client configuration/,$d' display.dev.yml
+#     sed -e 's/^  backend: kmsdrm$/  backend: window/' \
+#         -e 's|^  path: .*/rack_display.prom$|  path: /tmp/rack_display.prom|' \
+#         -e 's/^  bind: 0.0.0.0$/  bind: 127.0.0.1/' \
+#         -e 's/^  preview: 30s$/  preview: 12s/' display.yml
+#   } > display.dev.yml.new && mv display.dev.yml.new display.dev.yml
 #
 # Run with:
 #   RACK_DISPLAY_CONFIG=display.dev.yml \
@@ -21,7 +28,10 @@ display:
   height: 400
   # "kmsdrm" on Mnemosyne, "window" for dry-running on a desktop.
   backend: window
-  fps: 20
+  # DASHBOARD, page transitions and the touch ring. The panel refreshes at
+  # 60 Hz; ~6 ms per frame on the Pi 5 — CPUQuota in the systemd unit
+  # must cover fps x 6 ms with headroom.
+  fps: 60
 
 source:
   # The renderer container. Use a file:// URL to dry-run against a mock.
