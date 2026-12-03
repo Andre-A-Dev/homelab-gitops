@@ -2,13 +2,13 @@
 
 ## Principle: 3-2-1
 
-**3** copies of the data -- **2** different media -- **1** copy offsite. Until all three conditions are met, it is not a backup.
+**3** copies of the data — **2** different media — **1** copy offsite. Until all three conditions are met, it is not a backup.
 
 | Copy | Location | Medium |
 |---|---|---|
-| 1 -- Live data | Mnemosyne `/mnt/codex`, `/mnt/vault` | USB SSD |
-| 2 -- Local backup | Mnemosyne `/mnt/backup/<YYYY-MM-DD>/` | USB HDD (WD Red 4 TB, ext4), next to the Pi |
-| 3 -- Offsite | Hetzner Storage Box, restic repository | Encrypted and deduplicated by restic |
+| 1 — Live data | Mnemosyne `/mnt/codex`, `/mnt/vault` | USB SSD |
+| 2 — Local backup | Mnemosyne `/mnt/backup/<YYYY-MM-DD>/` | USB HDD (WD Red 4 TB, ext4), next to the Pi |
+| 3 — Offsite | Hetzner Storage Box, restic repository | Encrypted and deduplicated by restic |
 
 Copy 2 does not survive fire, theft or a power surge at the Pi. Only copy 3 does.
 
@@ -40,9 +40,9 @@ Copy 2 does not survive fire, theft or a power surge at the Pi. Only copy 3 does
 
 **Stack configs are critically underrated.** The `docker-compose.yml` and `Caddyfile` are small files, but without them a restore takes hours instead of minutes. The archive also contains every stack's `.env`, which makes it the most sensitive file in the set.
 
-**Databases are dumped, never tarred live.** Running `tar` on a live database directory produces corrupt backups. Nextcloud runs in maintenance mode during its dump, with a `trap ... EXIT` so maintenance mode is always disabled even if the script crashes. Photo and video data is archived uncompressed (`.tar`) -- it does not benefit from gzip.
+**Databases are dumped, never tarred live.** Running `tar` on a live database directory produces corrupt backups. Nextcloud runs in maintenance mode during its dump, with a `trap ... EXIT` so maintenance mode is always disabled even if the script crashes. Photo and video data is archived uncompressed (`.tar`) — it does not benefit from gzip.
 
-**Deliberately not backed up** (`DRIFT_IGNORE` in the script): Prometheus TSDB, Loki, Alloy state, Alertmanager state, Carousel job artefacts and the deployed pump rules (`/mnt/codex/prometheus-rules`, rendered from the `pump_alerts` repo) -- all regenerable. **Wakapi** (SQLite with coding statistics) is a deliberately accepted loss (decided 2026-08-30).
+**Deliberately not backed up** (`DRIFT_IGNORE` in the script): Prometheus TSDB, Loki, Alloy state, Alertmanager state, Carousel job artefacts and the deployed pump rules (`/mnt/codex/prometheus-rules`, rendered from the `pump_alerts` repo) — all regenerable. **Wakapi** (SQLite with coding statistics) is a deliberately accepted loss (decided 2026-08-30).
 
 **Hosts without a backup:** Eos, Hephaestus and Daidalos push nothing, and the script does not know them. Their code and config live in this repo; what stays host-local (Eos: calendar credentials, options-page settings, WLAN profiles; Hephaestus: `msmtprc`, crontabs, the API token in `.env`) is small and recreated by hand. Daidalos holds no data yet; it needs its own backup path before a service with data moves there.
 
@@ -78,21 +78,21 @@ Rebuild the host on a new Pi, mount the data SSD and the backup drive by UUID, r
 
 ## Backup Layers
 
-### Layer 1 -- Local backup (daily, 02:00)
+### Layer 1 — Local backup (daily, 02:00)
 
 `backup-services.timer` runs `backup-services.sh`, which archives all service data into a dated directory under `/mnt/backup`. Directories older than 14 days are deleted at the start of each run.
 
 Safeguards built into the script:
 
-- **Change detection** -- unchanged services are skipped and get a `.SKIPPED` marker that names the date of the last real archive. A skip chain never outlives the retention window: after 5 days a full archive is forced.
-- **Archive assertion** -- an archive with fewer than 2 entries counts as a failure. An empty directory is not a successful backup.
-- **Free-space preflight** -- the run aborts before starting if less than 150 GB are free.
-- **Root-only date directories** -- each `/mnt/backup/<YYYY-MM-DD>/` is created with mode `700`. The archives inside are `644` and contain every `.env`, the Caddy CA key and the Vaultwarden database; until 2026-10 any local user could read them.
-- **Mount drift** -- the script compares its source paths with the bind mounts of the running containers. A new stack with persistent data must either be added to `SOURCE_PATHS` or deliberately listed in `DRIFT_IGNORE`.
+- **Change detection** — unchanged services are skipped and get a `.SKIPPED` marker that names the date of the last real archive. A skip chain never outlives the retention window: after 5 days a full archive is forced.
+- **Archive assertion** — an archive with fewer than 2 entries counts as a failure. An empty directory is not a successful backup.
+- **Free-space preflight** — the run aborts before starting if less than 150 GB are free.
+- **Root-only date directories** — each `/mnt/backup/<YYYY-MM-DD>/` is created with mode `700`. The archives inside are `644` and contain every `.env`, the Caddy CA key and the Vaultwarden database; until 2026-10 any local user could read them.
+- **Mount drift** — the script compares its source paths with the bind mounts of the running containers. A new stack with persistent data must either be added to `SOURCE_PATHS` or deliberately listed in `DRIFT_IGNORE`.
 
 `verify-backup.timer` runs `verify-backup.sh` at 04:00: archives exist and are readable, Vaultwarden SQLite integrity, Nextcloud dump header, disk space.
 
-### Layer 2 -- Offsite backup (restic, daily)
+### Layer 2 — Offsite backup (restic, daily)
 
 On a clean local run, `backup-services.sh` starts `restic-offsite.service` with `systemctl start --no-block` and exits. The offsite run is a separate systemd unit with its own lock, metrics and exit code. A slow upload never blocks the local backup, and a failed upload never marks the local backup as failed. A local run with errors does not trigger offsite: a broken snapshot is not shipped. `restic-offsite.timer` fires at 06:00 as a fallback in case the trigger was missed.
 
@@ -116,7 +116,7 @@ restic backs up the **local tarball tree** (`/mnt/backup`), not the live data. T
 
 Encryption is client-side: the Storage Box only ever sees restic's encrypted packs. The flip side is that the restic password is a single point of failure. It must be stored in Vaultwarden **and** in an offline copy, together with a way to reach the Storage Box that does not depend on the Pi.
 
-### Layer 3 -- System image (monthly, manual)
+### Layer 3 — System image (monthly, manual)
 
 `rpi-clone` creates a full image of the system drive on a second drive. This covers the OS and all configuration outside the data directories.
 
@@ -124,7 +124,7 @@ Encryption is client-side: the Storage Box only ever sees restic's encrypted pac
 
 ## Backup Medium
 
-The local backup target is a WD Red 4 TB HDD on USB, formatted ext4 and mounted at `/mnt/backup` by UUID. The `nofail` mount option is required -- without it, a missing drive blocks the boot process. `restic-offsite.service` declares `RequiresMountsFor=/mnt/backup` and does not start when the drive is missing.
+The local backup target is a WD Red 4 TB HDD on USB, formatted ext4 and mounted at `/mnt/backup` by UUID. The `nofail` mount option is required — without it, a missing drive blocks the boot process. `restic-offsite.service` declares `RequiresMountsFor=/mnt/backup` and does not start when the drive is missing.
 
 ```
 /etc/fstab entry:
@@ -139,11 +139,11 @@ UUID=<uuid>  /mnt/backup  ext4  defaults,nofail,noatime  0  2
 |---|---|---|---|
 | Local backup (`backup-services.timer`) | Daily | 02:00 | Backup HDD |
 | Offsite backup (`restic-offsite.service`) | Daily | Right after a clean local backup; fallback timer 06:00 | Hetzner Storage Box |
-| Backup verification (`verify-backup.timer`) | Daily | 04:00 | -- |
+| Backup verification (`verify-backup.timer`) | Daily | 04:00 | — |
 | restic prune + check (`restic-maintenance.timer`) | Weekly | Sunday 05:00 | Hetzner Storage Box |
 | Disk space alerts (`DiskSpace*`, `DataDisk*`, `BackupDisk*` in Prometheus) | Continuous | — | Backup HDD, data SSD, root |
 | System image (rpi-clone) | Monthly | Manual | Second drive |
-| Restore test | Quarterly | Manual | -- |
+| Restore test | Quarterly | Manual | — |
 
 ---
 

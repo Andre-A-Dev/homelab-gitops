@@ -1,4 +1,4 @@
-![Asteria - homelab-gitops](docs/assets/asteria-banner.svg)
+![Asteria — homelab-gitops](docs/assets/asteria-banner.svg)
 
 # homelab-infra Wiki
 
@@ -28,19 +28,19 @@ Infrastructure-as-code for a privacy-first Raspberry Pi homelab. Self-hosted alt
 - Ghost (`blog.<domain>`) — public blog (inactive)
 
 **Internal (LAN + Tailscale)**
-- Vaultwarden -- password manager
-- Immich -- photo management
-- Grafana / Prometheus / Alertmanager -- monitoring
-- Calibre-Web + KOSync -- ebook library
-- Gitea -- self-hosted Git
-- Ghostwrite / GhostProxy -- writing tools (inactive)
-- Wakapi -- coding time tracker
-- Aether -- weather console (Netatmo/Tado/Shelly + forecast)
+- Vaultwarden — password manager
+- Immich — photo management
+- Grafana / Prometheus / Alertmanager — monitoring
+- Calibre-Web + KOSync — ebook library
+- Gitea — self-hosted Git
+- Ghostwrite / GhostProxy — writing tools (inactive)
+- Wakapi — coding time tracker
+- Aether — weather console (Netatmo/Tado/Shelly + forecast)
 - JobIris — job board monitor
-- Carousel -- Markdown -> Instagram carousel slides
-- Homepage -- homelab dashboard
-- Syncthing -- Obsidian vault sync
-- Viessmann Control API -- heating integration (Hephaestus)
+- Carousel — Markdown -> Instagram carousel slides
+- Homepage — homelab dashboard
+- Syncthing — Obsidian vault sync
+- Viessmann Control API — heating integration (Hephaestus)
 
 All internal services run behind Caddy with an internal CA. No plaintext secrets in tracked files.
 

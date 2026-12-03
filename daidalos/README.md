@@ -14,11 +14,11 @@ install or a Debian package.
 |---|---|---|
 | k3s server (API) | `get.k3s.io` installer, traefik + servicelb disabled | 6443 |
 | kubelet | part of k3s | 10250 |
-| Flux | in the cluster, reconciles `clusters/daidalos/` | – |
+| Flux | in the cluster, reconciles `clusters/daidalos/` | — |
 | Node Exporter | Debian `prometheus-node-exporter` | 9100 |
 | smartctl_exporter | Debian `prometheus-smartctl-exporter` | 9633 |
 | webhook | Debian `webhook`, systemd | 9000 |
-| Tailscale | native install | – |
+| Tailscale | native install | — |
 
 Prometheus on Mnemosyne scrapes `:9100` (job `node-exporter`) and `:9633`
 (job `smartctl`).

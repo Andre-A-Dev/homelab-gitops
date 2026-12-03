@@ -113,9 +113,9 @@ minute or a mode change, input polled at 20 Hz):
 | `flip` | changed clock digit flips, 600 ms                                 | –     |
 | `touch`| soft teal glow blooms where the finger lands and fades, 400 ms (the rack panel uses a crisp ring); a moving finger leaves a comet trail that fades and thins over the same 400 ms, and the landing glow gives way to it over `input.swipe_px`, so a swipe leaves no lit spot where it began | no |
 | `slide`| swipe: the page slides in, footer, pager and background stay put, 240 ms | –     |
-| `open` | a detail page or the options fade in over the old page, easing in and out, 350 ms (growing out of the tapped card was too restless; 220 ms easing out looked like a cut on the Pi) | – |
-| `close`| closing any of them and the power dialog's next step: the old frame fades out over the new one, the same way, 250 ms | – |
-| `dialog`| the power and focus dialogs: shade darkens, panel fades in and grows from 96 %, 220 ms | – |
+| `open` | a detail page or the options fade in over the old page, easing in and out, 350 ms (growing out of the tapped card was too restless; 220 ms easing out looked like a cut on the Pi) | — |
+| `close`| closing any of them and the power dialog's next step: the old frame fades out over the new one, the same way, 250 ms | — |
+| `dialog`| the power and focus dialogs: shade darkens, panel fades in and grows from 96 %, 220 ms | — |
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 
 Behind the `ACTIVE` swipe pages (also under the power and focus dialogs, not behind

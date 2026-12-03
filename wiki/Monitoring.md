@@ -113,7 +113,7 @@ cat /var/lib/node_exporter/textfile_collector/fan.prom
       target_label: instance
 ```
 
-2. If the exporter runs in a Docker container on Mnemosyne, add it to the `monitoring` network in its `docker-compose.yml`. Prometheus resolves container names via the shared network -- no IP address needed.
+2. If the exporter runs in a Docker container on Mnemosyne, add it to the `monitoring` network in its `docker-compose.yml`. Prometheus resolves container names via the shared network — no IP address needed.
 
 3. Commit and push. The deploy handler force-recreates `prometheus` (and runs `up -d` for new exporter containers). `prometheus.yml` and the alert files are single-file bind mounts, so `/-/reload` would re-read the old file (inode swap, see [[Caddy]], "Why a recreate"). By hand:
 

@@ -126,7 +126,7 @@ stacks/jobiris/
 
 Web UI at `jobiris.home` with:
 - **Metrics bar**: Gesamt / Heute / Interessant / Beworben / Mit Gehalt /
-  Home-Office – all clickable (filter table or sort by column)
+  Home-Office — all clickable (filter table or sort by column)
 - **Sortable columns**: date, title, company, location, distance, salary, tag, status
 - **Dark mode**: toggle top-right, persisted in `localStorage`,
   respects `prefers-color-scheme` on first visit
@@ -176,7 +176,7 @@ Key quirks of the Jobsuche API v6 (reverse-engineered, undocumented):
   available; `verguetungsangabe` string enum as fallback (`KEINE_ANGABEN` = none).
 - Results under `ergebnisliste` (not `stellenangebote` as in v4).
 - City nested under `stellenlokationen[0].adresse.ort` (region suffix stripped).
-- Browser-like `User-Agent` required - default `python-requests` UA triggers
+- Browser-like `User-Agent` required — default `python-requests` UA triggers
   403 when filter params are present.
 - `size` max 250; beyond-last-page returns HTTP 200 with empty list. The
   monitor fetches one page of 250 and logs a warning when `maxErgebnisse`

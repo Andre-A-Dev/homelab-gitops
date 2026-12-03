@@ -1,4 +1,4 @@
-![Asteria - homelab-gitops](docs/assets/asteria-banner.svg)
+![Asteria — homelab-gitops](docs/assets/asteria-banner.svg)
 
 # homelab-gitops
 

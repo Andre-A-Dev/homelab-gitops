@@ -27,9 +27,9 @@ sudo mount -a
 
 ---
 
-## Step 1 -- Verify the backup first
+## Step 1 — Verify the backup first
 
-Run `verify-backup.sh` before any restore. It checks archive integrity, database validity, disk space, and last backup timestamps -- without extracting or modifying anything.
+Run `verify-backup.sh` before any restore. It checks archive integrity, database validity, disk space, and last backup timestamps — without extracting or modifying anything.
 
 ```bash
 # Full verification (reads every archive with tar -tzf)
@@ -45,7 +45,7 @@ sudo /usr/local/bin/verify-backup.sh --date=2026-03-15
 sudo /usr/local/bin/verify-backup.sh --only=vaultwarden
 ```
 
-The script exits 0 if all checks pass (warnings are non-fatal). Exit code 1 means at least one check failed -- do not restore from a snapshot that fails verification without understanding why.
+The script exits 0 if all checks pass (warnings are non-fatal). Exit code 1 means at least one check failed — do not restore from a snapshot that fails verification without understanding why.
 
 `verify-backup.sh` also writes `backup_verify.prom` to the Node Exporter textfile collector so the last verify result is visible in Grafana.
 
@@ -61,7 +61,7 @@ The script exits 0 if all checks pass (warnings are non-fatal). Exit code 1 mean
 
 ---
 
-## Step 2 -- Run the restore
+## Step 2 — Run the restore
 
 ```bash
 sudo /usr/local/bin/restore-services.sh
@@ -69,12 +69,12 @@ sudo /usr/local/bin/restore-services.sh
 
 The script is fully interactive:
 
-1. **Snapshot selection** -- lists all available `YYYY-MM-DD` directories, newest first, with sizes. Default is the latest.
-2. **Service toggle menu** -- numbered list of all services. Toggle individual services or press `a` to select/deselect all. Press Enter to confirm.
-3. **File pre-check** -- verifies all required backup files are present (follows `.SKIPPED` markers to older snapshots) before touching any live data.
-4. **Confirmation prompt** -- shows the selected snapshot and services. Type `yes` to proceed.
-5. **Restore execution** -- each service is restored in sequence with a spinner and per-step timing.
-6. **Summary** -- pass/fail count and log path on exit.
+1. **Snapshot selection** — lists all available `YYYY-MM-DD` directories, newest first, with sizes. Default is the latest.
+2. **Service toggle menu** — numbered list of all services. Toggle individual services or press `a` to select/deselect all. Press Enter to confirm.
+3. **File pre-check** — verifies all required backup files are present (follows `.SKIPPED` markers to older snapshots) before touching any live data.
+4. **Confirmation prompt** — shows the selected snapshot and services. Type `yes` to proceed.
+5. **Restore execution** — each service is restored in sequence with a spinner and per-step timing.
+6. **Summary** — pass/fail count and log path on exit.
 
 Logs are written to `/var/log/restore-services.log`.
 
@@ -116,11 +116,11 @@ The data directory (attachments, sends, keys) is extracted first, **without** th
 Most complex restore in the set. The DB container stays up during the entire operation; only the app container stops.
 
 1. Maintenance mode is enabled via `occ` before the app stops
-2. File data is extracted from `nextcloud-data.tar` (uncompressed -- photos and videos are already compressed)
+2. File data is extracted from `nextcloud-data.tar` (uncompressed — photos and videos are already compressed)
 3. MariaDB dump is piped directly into the running database container
 4. App container restarts, maintenance mode is disabled
 
-A `trap` ensures maintenance mode is always lifted even if the restore fails mid-way. If data and DB archives come from different snapshots (possible after a partial backup failure), the script warns but continues -- a version mismatch is better than no restore.
+A `trap` ensures maintenance mode is always lifted even if the restore fails mid-way. If data and DB archives come from different snapshots (possible after a partial backup failure), the script warns but continues — a version mismatch is better than no restore.
 
 ### Ghost
 
@@ -144,7 +144,7 @@ Bind mounts (`/mnt/codex/calibre-web-config`, `/mnt/codex/kosync/data`, `/mnt/co
 
 ### Aegis 2FA backup
 
-No container to stop -- Aegis backups are encrypted JSON files stored in the Syncthing-watched folder. Restoring them places the file back in the watched directory; Syncthing syncs it back to Android on the next connection.
+No container to stop — Aegis backups are encrypted JSON files stored in the Syncthing-watched folder. Restoring them places the file back in the watched directory; Syncthing syncs it back to Android on the next connection.
 
 ### Stack configs
 
@@ -254,5 +254,5 @@ tail -50 /var/log/restore-services.log
 | Nextcloud restore fails mid-way | DB container not running | `docker start nextcloud-db` then re-run restore |
 | Maintenance mode left on after failed restore | `trap` did not fire | `docker exec -u www-data nextcloud php occ maintenance:mode --off` |
 | Immich photos back, albums/faces missing | DB not restored by the script | Runbook: "Immich database (manual)" |
-| Stack configs restore overwrites repo changes | Expected -- archive is the backup copy | After restore, `git diff` and `git stash` if needed |
+| Stack configs restore overwrites repo changes | Expected — archive is the backup copy | After restore, `git diff` and `git stash` if needed |
 | `sqlite3: command not found` | sqlite3 not installed (verify-backup only) | `sudo apt install sqlite3` |

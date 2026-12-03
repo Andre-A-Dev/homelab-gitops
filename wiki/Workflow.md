@@ -1,6 +1,6 @@
 # Workflow
 
-How changes move from the workstation (AstraeusNX) to running containers -- and how CI validates and gates them along the way.
+How changes move from the workstation (AstraeusNX) to running containers — and how CI validates and gates them along the way.
 
 ---
 
@@ -29,7 +29,7 @@ Mnemosyne deploys only after validation passed, and only the exact commit that w
 The `deploy` job in `validate.yml` signs the commit SHA with an HMAC and calls the webhook listener on the host synchronously. `mnemosyne/scripts/deploy-handler.sh` then:
 
 1. Takes a lock, so two quick pushes cannot interleave.
-2. Fast-forwards the checkout to exactly the validated SHA -- never past it, so an unvalidated newer commit cannot ride along. A SHA that is not on `main` or a diverged checkout aborts the deploy.
+2. Fast-forwards the checkout to exactly the validated SHA — never past it, so an unvalidated newer commit cannot ride along. A SHA that is not on `main` or a diverged checkout aborts the deploy.
 3. Builds a per-file plan with `mnemosyne/scripts/deploy_plan.py` and applies it.
 4. Waits 20 seconds and verifies every touched container: nothing `restarting`, `exited` with a non-zero code, or `unhealthy`.
 5. Prints one result line. A failure answers HTTP 500, which turns the job red and sends an ntfy notification.
@@ -39,7 +39,7 @@ The `deploy` job in `validate.yml` signs the commit SHA with an HMAC and calls t
 
 | Changed in the commit | Action |
 |---|---|
-| `docker-compose.yml` of a stack | `docker compose up -d` for that stack -- this also starts a new stack |
+| `docker-compose.yml` of a stack | `docker compose up -d` for that stack — this also starts a new stack |
 | A file a service bind-mounts (`alerts.yml`, Caddyfile, Alertmanager template, ...) | `--force-recreate` of exactly the services mounting it. A reload would keep the old inode. |
 | A file in a service's build context (`Dockerfile`, app code) | `docker compose build` + recreate |
 | A file no running service mounts or builds from | Nothing; reported as `manual=<stack>:unmapped` |
@@ -118,8 +118,8 @@ Both wiki syncs (`sync_wiki.yml`) replace every top-level page in the wiki with 
 
 Part of the `validate` job since 2026-10-23 (before that its own workflow, `env-drift.yml`, which ran beside validation and never blocked a deploy). It compares each stack's `.env.example` against the variables referenced in `docker-compose.yml`, for every compose stack in the repo (until 2026-11 only `mnemosyne/stacks/`):
 
-- **missing keys** -- referenced in compose but not documented in `.env.example`
-- **dead keys** -- documented in `.env.example` but not referenced in compose (skipped for stacks using `env_file:`)
+- **missing keys** — referenced in compose but not documented in `.env.example`
+- **dead keys** — documented in `.env.example` but not referenced in compose (skipped for stacks using `env_file:`)
 
 Stacks that use `env_file: .env` pass the entire file to the container at runtime. Their variables don't appear as `${VAR}` references in compose, so the dead-key check is skipped for them.
 
@@ -152,7 +152,7 @@ Take the token from the repository settings, never from Site Administration. The
 
 ### Change a stack
 
-Edit `docker-compose.yml` or any file the stack mounts, commit, push. The deploy handler applies it after validation -- check the result line for `manual=`.
+Edit `docker-compose.yml` or any file the stack mounts, commit, push. The deploy handler applies it after validation — check the result line for `manual=`.
 
 ### Change a script
 
@@ -233,7 +233,7 @@ Blackbox exporter needs an unauthenticated endpoint to probe.
 
 **Secret names must not start with `GITEA_` or `GITHUB_`.** Gitea reserves both prefixes; such a secret silently resolves to an empty string. The clone token secret is therefore named `CLONE_TOKEN`, and workflows abort on an empty token.
 
-**Alpine runner -- no `apt-get`.** Use `apk`. The first call needs `--no-check-certificate` because the CA bundle is not installed yet.
+**Alpine runner — no `apt-get`.** Use `apk`. The first call needs `--no-check-certificate` because the CA bundle is not installed yet.
 
 ---
 
@@ -265,4 +265,4 @@ docker logs gitea-act-runner --tail 50
 | `unregistered runner` restart loop | `.runner` missing or corrupt | Delete `.runner`, generate a new token |
 | `SSL certificate not trusted` on `git clone` | CA not mounted or wrong permissions | `chmod 644 /mnt/codex/gitea/runner/ca.crt` |
 | `apk: TLS not trusted` | Alpine has no CA bundle yet | `apk add --no-check-certificate ca-certificates && update-ca-certificates` |
-| Env drift false positives | `env_file:` stack -- vars not referenced in compose | Expected; the dead-key check is skipped for those stacks |
+| Env drift false positives | `env_file:` stack — vars not referenced in compose | Expected; the dead-key check is skipped for those stacks |

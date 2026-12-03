@@ -2,13 +2,13 @@
 
 ## Why Docker Compose?
 
-Most services run on the same host, Mnemosyne. Without containers, they share the same runtime environment - and that causes problems over time.
+Most services run on the same host, Mnemosyne. Without containers, they share the same runtime environment — and that causes problems over time.
 
 **Dependency conflicts.** Nextcloud requires PHP 8.2. Another service requires an older version. Both need to run on the same system.
 
 **Global state.** A broken update to one service can destabilize others. There is no isolation boundary.
 
-**No reproducible recovery.** If the hardware fails, every service has to be reinstalled manually - with no guarantee of the same result.
+**No reproducible recovery.** If the hardware fails, every service has to be reinstalled manually — with no guarantee of the same result.
 
 Docker Compose solves all three. Each service runs in its own container with exactly the dependencies it needs. The entire infrastructure is declared in `docker-compose.yml` files. A new Pi, a backup restore, and `docker compose up -d` - done.
 
@@ -32,7 +32,7 @@ Not every service belongs in a container. Complexity without benefit is an anti-
 
 | Service | Why not Docker? |
 |---|---|
-| `pihole6-exporter` (Boreas) | Pi-hole itself runs natively - a container adds no benefit here |
+| `pihole6-exporter` (Boreas) | Pi-hole itself runs natively — a container adds no benefit here |
 | Syncthing (Mnemosyne) | Runs as a systemd service; deep filesystem integration is simpler without a container boundary |
 | Node Exporter (Hephaestus) | Technically in Docker, but borderline for a single exporter on a minimal host |
 
@@ -103,7 +103,7 @@ Always specify `--user` when running commands inside service containers. Running
 docker compose exec --user www-data nextcloud php occ <command>
 ```
 
-### Docker Compose - stack operations
+### Docker Compose — stack operations
 
 ```bash
 docker compose up -d            # start stack (detached)
@@ -154,7 +154,7 @@ docker system prune -a          # remove everything unused (incl. images)
 docker system df                # show Docker disk usage
 ```
 
-`prune -a --volumes` deletes all volumes not actively mounted - including data volumes from stopped containers. Run `docker system df -v` first to review what would be removed.
+`prune -a --volumes` deletes all volumes not actively mounted — including data volumes from stopped containers. Run `docker system df -v` first to review what would be removed.
 
 ---
 

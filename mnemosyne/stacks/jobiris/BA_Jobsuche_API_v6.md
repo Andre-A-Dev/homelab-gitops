@@ -11,14 +11,14 @@ updated: 2026-06-19
 status: Done
 ---
 
-# Bundesagentur für Arbeit (Federal Employment Agency) – Job Search API v6 (unofficial)
+# Bundesagentur für Arbeit (Federal Employment Agency) — Job Search API v6 (unofficial)
 
 > [!warning] Unofficial API
 > This API is not publicly documented. All findings are based on the requests
 > the official job search website sends and on empirical tests.
 > Changes can happen at any time without notice. The official `openapi.yaml`
 > in `bundesAPI/jobsuche-api` (GitHub) still documents the outdated v4
-> schema – not reliable for v6.
+> schema — not reliable for v6.
 
 ---
 
@@ -47,7 +47,7 @@ User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 > agent string as the official web frontend.
 >
 > Without filter parameters the default UA is accepted (empirically
-> confirmed) – the WAF behaviour appears to depend on the parameters and may
+> confirmed) — the WAF behaviour appears to depend on the parameters and may
 > be non-deterministic.
 
 ```python
@@ -68,7 +68,7 @@ HEADERS = {
 
 ### Required parameters (in practice)
 
-Technically there are no hard required parameters – a request without
+Technically there are no hard required parameters — a request without
 `was`/`wo` returns HTTP 200 with generic results (empirically: nationwide
 listings without geo filtering). For meaningful search results, however, these
 are required:
@@ -232,7 +232,7 @@ region suffix (`"<city>, <region>"`).
 
 ### Facets (`facetten`)
 
-Aggregations over all hits – useful for filter UIs or statistics:
+Aggregations over all hits — useful for filter UIs or statistics:
 
 | Facet | Description |
 |---|---|
@@ -335,7 +335,7 @@ for job in data["ergebnisliste"]:
 - **`arbeitgeber` parameter**: Appears to depend on exact internal company
   names; several well-known large employers returned 0 hits. Possibly a hash/ID is
   required instead of plain text.
-- **`mj` value for `arbeitszeit`**: 0 hits – could be a valid value that simply
+- **`mj` value for `arbeitszeit`**: 0 hits — could be a valid value that simply
   does not occur for IT positions.
 
 ---

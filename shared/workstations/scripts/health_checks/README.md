@@ -1,4 +1,4 @@
-# Hardware Health Checks – AstraeusNX
+# Hardware Health Checks — AstraeusNX
 
 Tools to detect wear on AstraeusNX early: AIO cooling, GPU, RAM and drives. Each check establishes fixed test conditions, verifies that they actually hold, and compares the result with its own baseline. What matters is the trend over months. Absolute limits only serve as a rough safety net.
 
@@ -13,7 +13,7 @@ The folder lives in `shared/workstations/` because `disk_health.py` also runs on
 | `gpu_health.py` | GPU cooling (paste/pads), fan bearings, throttling, compute errors | approx. 17 min | every 3–4 months |
 | `ram_health.py` | Memory errors, EXPO still active, bandwidth, module temperature | approx. 31 min | every 3–4 months |
 | `health_all.py` | All four in sequence with a summary page | approx. 80 min | quarterly appointment |
-| `health_common.py` | Shared building blocks, not started directly | – | – |
+| `health_common.py` | Shared building blocks, not started directly | — | — |
 
 ## Prerequisites
 
@@ -29,7 +29,7 @@ All scripts need root and acquire `sudo` themselves when needed.
 | `stressapptest` | AUR | RAM |
 | `dmidecode` | extra | RAM (without it: no EXPO check) |
 | `smartmontools` | extra | drives |
-| CoolerControl | – | paused for the AIO and GPU tests and restarted afterwards |
+| CoolerControl | — | paused for the AIO and GPU tests and restarted afterwards |
 
 ```fish
 sudo pacman -S liquidctl stress-ng python-nvidia-ml-py cuda dmidecode smartmontools
@@ -84,16 +84,16 @@ All scripts accept `--out-dir PATH` (different results folder) and `--no-open` (
 | | `--idle-min-minutes` / `--idle-max-minutes` | 2 / 10 | bounds for settling at idle |
 | | `--cooldown-minutes` | 5 | cool-down phase |
 | | `--sweep-settle` / `--sweep-measure` | 15 / 10 s | pump sweep per step |
-| | `--quick` | – | trial run with 5 min load, not comparable with full runs |
-| | `--ambient` | – | room temperature entered by hand |
-| | `--prom-url` + `--prom-query` | – | room temperature from Prometheus; the query must return exactly one series |
+| | `--quick` | — | trial run with 5 min load, not comparable with full runs |
+| | `--ambient` | — | room temperature entered by hand |
+| | `--prom-url` + `--prom-query` | — | room temperature from Prometheus; the query must return exactly one series |
 | `gpu_health.py` | `--gpu-fan-duty` | 75 | fixed duty for the GPU fans |
 | | `--fan-duty` | 60 | fixed duty for the NZXT case fans |
 | | `--load-minutes` | 10 | duration of gpu-burn |
 | | `--gpu` | 0 | NVML index of the GPU |
 | `ram_health.py` | `--minutes` | 30 | duration of stressapptest |
-| `disk_health.py` | `--device PATH[:TYPE]` | – | additional drive, e.g. `/dev/sdd:sat` for USB enclosures |
-| `health_all.py` | `--skip NAME` | – | leave out `disk`, `aio`, `gpu` or `ram` |
+| `disk_health.py` | `--device PATH[:TYPE]` | — | additional drive, e.g. `/dev/sdd:sat` for USB enclosures |
+| `health_all.py` | `--skip NAME` | — | leave out `disk`, `aio`, `gpu` or `ram` |
 
 Example with room temperature from Netatmo:
 
@@ -119,8 +119,8 @@ All checks write to `~/.local/share/hardware-health/`. The files belong to the c
 | `aio-` | `aio-run-*.json` | `aio-report-*.html` | `aio-stress-*.log` |
 | `gpu-` | `gpu-run-*.json` | `gpu-report-*.html` | `gpu-burn-*.log` |
 | `ram-` | `ram-run-*.json` | `ram-report-*.html` | `ram-stress-*.log` |
-| `disk-` | `disk-run-*.json` | `disk-report-*.html` | – (raw SMART data is in the JSON) |
-| `all-` | `all-run-*.json` | `all-report-*.html` | – |
+| `disk-` | `disk-run-*.json` | `disk-report-*.html` | — (raw SMART data is in the JSON) |
+| `all-` | `all-run-*.json` | `all-report-*.html` | — |
 
 A single test opens its report in the browser at the end. The browser starts as your user in your desktop session, never as root. `health_all.py` only opens the summary page.
 

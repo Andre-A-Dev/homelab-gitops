@@ -103,7 +103,7 @@ Prerequisites before activating (documented in the Caddyfile header):
 msmtp sends outgoing mail from Pi-hole (alerts, weekly digests) and apticron
 via Gmail SMTP on port 587. `/etc/msmtprc` holds the credentials, so it is not
 in the repo (`.gitignore` excludes every `msmtprc`). Template and setup steps:
-`wiki/Update-Notifications.md`, section "msmtp -- SMTP relay".
+`wiki/Update-Notifications.md`, section "msmtp — SMTP relay".
 `scripts/backup-boreas.sh` copies `/etc/msmtprc` to Mnemosyne.
 
 ### `docker/daemon.json` — container log rotation

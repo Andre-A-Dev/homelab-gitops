@@ -40,7 +40,7 @@ graph LR
 
 **Why two `/32` routes instead of the whole `/24`?** Only these two addresses are needed remotely. A `/24` route would expose the FritzBox and every device without a login to the whole Tailnet, and the remote site uses the same `192.168.1.0/24`: a client there that accepts the route would send its local LAN traffic into the tunnel.
 
-**Why not WireGuard directly on the FritzBox?** Tailscale establishes peer-to-peer tunnels -- traffic goes directly between devices without routing through a central hub. For video streaming use cases this matters significantly. The coordination server (Tailscale's infrastructure) only handles key exchange and NAT traversal; it never sees traffic.
+**Why not WireGuard directly on the FritzBox?** Tailscale establishes peer-to-peer tunnels — traffic goes directly between devices without routing through a central hub. For video streaming use cases this matters significantly. The coordination server (Tailscale's infrastructure) only handles key exchange and NAT traversal; it never sees traffic.
 
 ---
 
@@ -53,7 +53,7 @@ graph LR
 | Subnet Router | `192.168.1.10/32`, `192.168.1.11/32` (advertised by Mnemosyne) |
 | Split DNS | `home` → Boreas' LAN IP (`192.168.1.11`), reached via the `/32` route |
 | Global nameservers | Boreas' Tailscale IP first, then Quad9 as fallback |
-| MagicDNS | Disabled -- Pi-hole handles DNS |
+| MagicDNS | Disabled — Pi-hole handles DNS |
 | Free tier | Up to 100 devices, 3 users |
 
 ---
@@ -66,7 +66,7 @@ graph LR
 curl -fsSL https://tailscale.com/install.sh | sh
 ```
 
-This sets up an apt repository -- subsequent updates come through `apt upgrade` like any other package.
+This sets up an apt repository — subsequent updates come through `apt upgrade` like any other package.
 
 ```bash
 tailscale version
@@ -106,7 +106,7 @@ https://login.tailscale.com/admin/machines
 → Mnemosyne → Edit route settings → Approve both /32 routes
 ```
 
-Without approval in the admin console, `--advertise-routes` is just an announcement -- no packets are forwarded.
+Without approval in the admin console, `--advertise-routes` is just an announcement — no packets are forwarded.
 
 ### Persistence across reboots
 
@@ -118,7 +118,7 @@ Download from [tailscale.com/download/windows](https://tailscale.com/download/wi
 
 ### Android
 
-Install from the Play Store. After connecting, disable battery optimization for the app -- Android aggressively kills background services:
+Install from the Play Store. After connecting, disable battery optimization for the app — Android aggressively kills background services:
 
 ```
 Settings → Apps → Tailscale → Battery → Unrestricted
@@ -162,7 +162,7 @@ Packet flow from Android to Boreas' LAN IP (`192.168.1.11`, split DNS):
 1. Android's routing table: `192.168.1.11/32` is reachable via Mnemosyne in the Tailnet
 2. Packet is encrypted and sent peer-to-peer to Mnemosyne (WireGuard)
 3. Mnemosyne decrypts and forwards into the LAN (normal IP routing)
-4. LAN device receives the packet -- sees Mnemosyne's LAN IP as source
+4. LAN device receives the packet — sees Mnemosyne's LAN IP as source
 
 ---
 
