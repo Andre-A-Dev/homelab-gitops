@@ -3,12 +3,10 @@
 Desk display in the office, which is also the bedroom. Clock and room
 climate at rest, the homelab on touch, dark at night.
 
-Status: **phase 1** done (2026-11-25): client, calendar and the device in
-its printed case, running on WLAN with the boot splash; the options page
-and power dialog from phase 2 are built too. Eos collects its own data;
-nothing on Mnemosyne serves it. Since the hardware arrived (2026-11-20) Eos
-is a regular node in the repo (`CLAUDE.md` node table, update order, server
-prompt), and this directory is part of the public mirror.
+Eos collects its own data; nothing on Mnemosyne serves it. It is a regular
+node in the repo (`CLAUDE.md` node table, update order, server prompt), and
+this directory is part of the public mirror. Concept, phases and ideas:
+vault note `Desk_Display.md`.
 
 | Part     | Hardware                                                 |
 |----------|----------------------------------------------------------|
@@ -319,7 +317,7 @@ humidity, and the wind icon while Tado sees an open window; a zone without
 a target or not powered is drawn grey with "off".
 
 `calendar`: a list of events from the two Nextcloud calendars (Private,
-Work; moved there from Outlook.com on 2026-11-16). Every 15 minutes
+Work). Every 15 minutes
 `sources.py` sends one CalDAV `calendar-query` `REPORT` per calendar
 (RFC 4791) with a time range of today to today + 8 days and `<C:expand>`:
 Nextcloud returns only that window, recurrences already resolved into single
@@ -442,7 +440,7 @@ Unix seconds, plus `start` for a resolved alert:
 | `household`, `notice` | info alerts (`notify="appliance"`: washer, dryer; else the update window) | when it starts: its summary |
 | `backup`    | `backup_last_success_timestamp`, `restic_offsite_last_success_timestamp`, `backup_verify_last_run_timestamp` (+ `_exit_code`, `_fail_count`), `restic_maintenance_last_run_timestamp` (+ `_exit_code`) | one per night: "local 02:15 · offsite 02:15, 06:03 · verified 04:02" |
 | `update`    | `system_update_last_run_timestamp_seconds`, `_packages_upgraded_total`, `_exit_code`, `_reboot_required` per host | one per update window (runs within an hour): hosts, packages, failures, "reboot: Daidalos" |
-| `deploy`    | `deploy_last_info` from `mnemosyne/scripts/deploy-handler.sh` | only deploys that applied a stack, need a manual step or failed (2 of 31 on 2026-11-24/25) |
+| `deploy`    | `deploy_last_info` from `mnemosyne/scripts/deploy-handler.sh` | only deploys that applied a stack, need a manual step or failed |
 
 The feed holds what the phone gets from ntfy, without ntfy: no topic names
 (write access to the phone) on Eos, no internet. Alerts come from
@@ -461,7 +459,7 @@ the deploys) and are complete however long Eos was off. Stacks in
 `feed.hide_stacks` (`jobiris`) appear only as a count ("1 stack"). Not in
 the feed: Diun image updates and CI results (no metric).
 
-## On the device (2026-11-20)
+## On the device
 
 Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
 
@@ -494,7 +492,7 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   that and come out landscape; scanout stays portrait, since vc4 turns by
   0 or 180 only, so the desk client keeps turning its frame on the GPU
   (`display.rotate: 90`; the overlay's angle counts the other way:
-  `rotation=90` put console and splash upside down, 2026-11-25). Quiet
+  `rotation=90` puts console and splash upside down). Quiet
   console: `quiet loglevel=3 logo.nologo
   vt.global_cursor_default=0` on the kernel command line and
   `getty@tty1` masked, so no text shows on the panel; Ctrl+Alt+F2 with a
@@ -505,7 +503,7 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   rewrites the file at boot, unlike the Imager's netplan profile that a
   power cut left empty (see "Power cut" below). A change with `nmcli` lands
   as a copy in `/etc/NetworkManager/system-connections/`, which then wins;
-  copy it back to keep it safe. Moved there on 2026-11-22:
+  copy it back to keep it safe:
 
   ```bash
   sudo install -m 600 /etc/NetworkManager/system-connections/<SSID>.nmconnection /usr/lib/NetworkManager/system-connections/eos-wlan.nmconnection
@@ -540,15 +538,15 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
 `eos/scripts/wlan-watchdog.sh` under the system unit
 `eos/systemd/eos-wlan-watchdog.service` pings the default gateway every
 minute. Offline for 5 minutes, it restarts NetworkManager; offline for 15, it
-reboots Eos. Two outages, each needing a reboot by hand:
+reboots Eos. The two outages it covers:
 
-- 2026-11-20: the brcmfmac firmware hung (see the WLAN bullet above); only a
-  reboot clears it.
-- 2026-11-27: the FritzBox steered Eos from 5 to 2.4 GHz (BSS transition
-  request); the 2.4 GHz AP's RSN IE in the 4-way handshake did not match its
-  beacon, so wpa_supplicant dropped the link (reason 17). NetworkManager took
-  that for a wrong PSK, found no secret agent and blocked the profile until
-  restarted (`no-secrets`). A NetworkManager restart clears that block.
+- The brcmfmac firmware hangs (see the WLAN bullet above); only a reboot
+  clears it.
+- The FritzBox steers Eos from 5 to 2.4 GHz (BSS transition request); the
+  2.4 GHz AP's RSN IE in the 4-way handshake does not match its beacon, so
+  wpa_supplicant drops the link (reason 17). NetworkManager takes that for a
+  wrong PSK, finds no secret agent and blocks the profile until restarted
+  (`no-secrets`). A NetworkManager restart clears that block.
 
 The reboot needs this boot to have been online once: where no known WLAN is
 in range, Eos would otherwise reboot every 15 minutes. A watchdog reboot at
@@ -617,7 +615,7 @@ the unit does not start (`ConditionPathExists`, also at boot) and the
 handler leaves it off. On again: `eos-panel on` (removes the marker,
 starts the client); `eos-panel status` shows both. Not `systemctl --user
 disable`: the unit is a link into the checkout, and disabling a linked
-unit removes the link (2026-11-24); restore it with
+unit removes the link; restore it with
 `ln -s ~/homelab-infra/eos/systemd/desk-display.service ~/.config/systemd/user/`
 or `host-setup.sh --apply`, then `systemctl --user daemon-reload`.
 Just darker for a moment, client running: `echo 0 >
@@ -625,32 +623,25 @@ Just darker for a moment, client running: `echo 0 >
 the client sets its own level again at the next change (touch, standby,
 night).
 
+Backlight during boot: `systemd-backlight` restores the level saved at the
+last clean shutdown (clamped to at least 1 of 31 by default). The client
+leaves `brightness.splash` (15 %) when it stops, or 0 when the panel is
+switched off (`eos-panel off`), and `eos/udev/90-desk-backlight.rules`
+turns the clamp off (`ID_BACKLIGHT_CLAMP=0`): Eos boots at 15 % for the
+splash, or dark when switched off, also after a power cut (then also at
+night, for the ~12 s until the client goes to night mode; accepted). If the
+client does not start, the panel shows the retained splash or the empty
+console: `eos-panel off` over SSH darkens it.
+
 Still open:
 
-- Night peek redesign (2026-11-25): check on the device at night whether
-  amber at 5 % backlight (level 2 of 31) is dark enough, or the backlight
-  should go to level 1 (the options stepper stops at 5 %), and whether
+- Night peek: check on the device at night whether amber at 5 % backlight
+  (level 2 of 31) is dark enough, or the backlight should go to level 1
+  (the options stepper stops at 5 %), and whether
   `fc-match 'IBM Plex Sans:style=Light'` resolves to the Light file.
 - Idle input poll (`IDLE_POLL_HZ`, 20): a touch at rest waits up to 50 ms
   before glow or slide start. 60 Hz would cut that to ~17 ms for some idle
-  CPU; nothing feels sluggish so far (2026-11-20), check again if it does.
-- Node setup: systemd unit for the client. Done: Tailscale, repo via
-  read-only deploy key, `claude-ro`, Healthchecks heartbeat in the crontab,
-  Node Exporter on :9100, pull deploy (Gitea webhook + `gitea-pull.sh`
-  cron; test delivery 2026-11-20), Prometheus scrape target `eos` (job
-  `node-exporter`, not `ephemeral`: `NodeDown` fires after 5 minutes),
-  Talos host dot (`rack-display/hosts.yml`).
-- Backlight during boot: `systemd-backlight` restores the level saved at
-  the last clean shutdown (clamped to at least 1 of 31 by default). The
-  client leaves `brightness.splash` (15 %) when it stops, or 0 when the
-  panel is switched off (`eos-panel off`), and
-  `eos/udev/90-desk-backlight.rules` turns the clamp off
-  (`ID_BACKLIGHT_CLAMP=0`): Eos boots at 15 % for the splash, or dark when
-  switched off, also after a power cut (then also at night, for the ~12 s
-  until the client goes to night mode; accepted 2026-11-24). Before the
-  splash (2026-11-20 to 24) it booted dark, ~20 s without a sign of life.
-  If the client does not start, the panel shows the retained splash or the
-  empty console: `eos-panel off` over SSH darkens it.
+  CPU; nothing feels sluggish so far, check again if it does.
 
 ### Options and power
 
@@ -659,8 +650,7 @@ a power symbol (power dialog) on its right, never on `STANDBY` or in the
 night peek. At night a swipe in the peek opens `ACTIVE` (a tap only keeps
 the peek lit), so night times set by mistake can be undone on the panel:
 dark theme, standby brightness, no touch or page glow, back to `NIGHT`
-`timeouts.active` after the last touch. Before that (until 2026-11-25) the
-options page was out of reach until the night ended. Swipe and its
+`timeouts.active` after the last touch. Swipe and its
 timeout also hold an `ACTIVE` that was in use when the night began.
 Tap targets are at least 96 px (~11.6 mm) wherever the drawn control is
 smaller.
@@ -873,15 +863,15 @@ plymouth quit --retain-splash
 grep -iE "script|error" /tmp/plymouth.log | tail
 ```
 - Time zone: `timedatectl` must say `Europe/Berlin`; Raspberry Pi OS does
-  not set it on its own (on Eos it does, set in the Imager; 2026-11-20). Night
+  not set it on its own (on Eos it is set, in the Imager). Night
   mode and every calendar time (`to_local`)
   follow the system zone.
 - Clock before NTP: the Pi 4 has no RTC and Raspberry Pi OS 13 has no
   `fake-hwclock`; at boot systemd sets the clock to the mtime of
   `/var/lib/systemd/timesync/clock`. A clean shutdown writes it, so after a
-  reboot the clock is seconds behind (2026-11-20: 21:26:12, kernel at
-  21:26:15); after a power cut it is the last sync, behind by the downtime
-  plus up to ~34 min (the longest poll interval). The first sync came 27 s
+  reboot the clock is seconds behind; after a power cut it is the last
+  sync, behind by the downtime plus up to ~34 min (the longest poll
+  interval). The first sync came 27 s
   after WLAN: timesyncd tried before WLAN was up and waited out
   `ConnectionRetrySec` (default 30 s); `eos/timesyncd/50-eos-retry.conf`
   sets 5 s. The boot screen keeps the clock blank until the sync. Left:
@@ -892,13 +882,12 @@ grep -iE "script|error" /tmp/plymouth.log | tail
   client keeps no state; the backlight stays dark through it (see above).
   Writes are few (journal, git pulls, logs), but an SD card cut mid-write
   can still lose or corrupt a file, worst during `system-update` (kernel and
-  firmware on the FAT boot partition). Prefer `sudo poweroff` and unplug
-  once the green LED stays off; a shutdown button belongs on the options
-  page. It happened on 2026-11-22: power was cut twice within two minutes
-  of booting, and both NetworkManager profiles (`/etc/netplan/90-NM-*.yaml`,
-  rewritten 9 s after boot) were left at 0 bytes, the WLAN one included.
-  Eos came back without WLAN and needed a cable and a new profile. The
-  journal of the boot before (2026-11-20 to 22) kept only 30 s.
+  firmware on the FAT boot partition). Prefer Shut down in the power
+  dialog (or `sudo poweroff`) and unplug once the green LED stays off. A
+  power cut shortly after boot can leave the Imager's NetworkManager
+  profiles (`/etc/netplan/90-NM-*.yaml`, rewritten 9 s after boot) at
+  0 bytes, the WLAN one included: Eos then comes back without WLAN and
+  needs a cable and a new profile. Hence the read-only WLAN profile above.
 
 Settled: the panel ships with DSI cables for Pi 1–4 and for Pi 5, a GPIO
 power cable and screws (product data; Berrybase lists it as "Portrait", same
