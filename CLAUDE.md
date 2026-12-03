@@ -78,6 +78,8 @@ print. Read-only `GET`s for verification are fine.
 - `clusters/daidalos/` — Kubernetes manifests, reconciled by Flux
 - `shared/scripts/` — multi-host scripts, symlinked to `/usr/local/bin/`,
   hostname-based dispatch
+- `shared/systemd/` — units used on more than one server, copied to
+  `/etc/systemd/system/`
 - `shared/workstations/` — files for every workstation (dotfiles, plasmoids,
   scripts, systemd units); `shared/workstations/install.sh` links them plus
   the host-specific `<host>/dotfiles/` (hostname `case`). Hardware-bound

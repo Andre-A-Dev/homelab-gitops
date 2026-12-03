@@ -65,6 +65,7 @@ case "$HOST" in
       python3-flask python3-flask-cors # viessmann-api.py
       python3-pil python3-pip          # hephaestus-oled.py
       build-essential cmake libxml2-dev     # vcontrold build, wiki/Viessmann-Optolink.md
+      iw                               # network-health: WLAN BSSID, band, bitrate
     )
     LINKS=(
       "shared/scripts/system-update.sh|/usr/local/bin/system-update"
@@ -83,6 +84,9 @@ case "$HOST" in
       "hephaestus/systemd/viessmann-api.service|/etc/systemd/system/viessmann-api.service"
       "hephaestus/systemd/hephaestus-display.service|/etc/systemd/system/hephaestus-display.service"
       "hephaestus/systemd/hephaestus-oled.service|/etc/systemd/system/hephaestus-oled.service"
+      "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
+      "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
+      "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
     )
     EXECUTABLES=(
       "/usr/local/sbin/vcontrold|build from source, wiki/Viessmann-Optolink.md"
@@ -101,6 +105,7 @@ case "$HOST" in
       "hephaestus-display.service|enabled"
       "hephaestus-oled.service|enabled"
       "viessmann-api.service|disabled"   # write errors, see hephaestus/README.md
+      "network-health.timer|enabled"
     )
     FILES=(
       "/etc/systemd/system/webhook.service|host-local unit, not in the repo"
@@ -150,6 +155,9 @@ case "$HOST" in
     COPIES=(
       "boreas/docker/daemon.json|/etc/docker/daemon.json"
       "boreas/systemd/pihole6-exporter.service.d/override.conf|/etc/systemd/system/pihole6-exporter.service.d/override.conf"
+      "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
+      "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
+      "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
     )
     EXECUTABLES=(
       "/usr/local/bin/pihole|Pi-hole installer, then restore its config, wiki/Pi-hole-Unbound.md"
@@ -162,6 +170,7 @@ case "$HOST" in
       "pihole-FTL.service|enabled"
       "unbound.service|enabled"
       "pihole6-exporter.service|enabled"
+      "network-health.timer|enabled"
     )
     FILES=(
       "/etc/systemd/system/webhook.service|host-local unit, not in the repo"
@@ -209,6 +218,9 @@ case "$HOST" in
     COPIES=(
       "zephyros/docker/daemon.json|/etc/docker/daemon.json"
       "zephyros/systemd/pihole6-exporter.service.d/override.conf|/etc/systemd/system/pihole6-exporter.service.d/override.conf"
+      "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
+      "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
+      "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
     )
     EXECUTABLES=(
       "/usr/bin/docker|Docker apt repo (download.docker.com), docker-ce + docker-compose-plugin"
@@ -223,6 +235,7 @@ case "$HOST" in
       "pihole-FTL.service|enabled"
       "unbound.service|enabled"
       "pihole6-exporter.service|enabled"
+      "network-health.timer|enabled"
     )
     FILES=(
       "/etc/systemd/system/webhook.service|host-local unit, not in the repo"
@@ -268,6 +281,9 @@ case "$HOST" in
     )
     COPIES=(
       "daidalos/monitoring/prometheus-node-exporter|/etc/default/prometheus-node-exporter"
+      "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
+      "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
+      "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
     )
     EXECUTABLES=(
       "/usr/local/bin/k3s|daidalos/scripts/bootstrap.sh"
@@ -281,6 +297,7 @@ case "$HOST" in
       "prometheus-node-exporter.service|enabled"
       "prometheus-node-exporter-apt.timer|enabled"
       "smartctl_exporter.service|enabled"
+      "network-health.timer|enabled"
     )
     FILES=(
       "/etc/systemd/system/webhook.service|host-local unit, not in the repo"
@@ -310,6 +327,7 @@ case "$HOST" in
       libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri # SDL KMSDRM needs EGL/GLES; pygame does not pull them in
       fonts-ibm-plex fontconfig        # fontconfig brings fc-match, which the client resolves fonts with
       plymouth                         # boot splash, eos/plymouth/
+      iw                               # network-health: WLAN BSSID, band, bitrate
     )
     LINKS=(
       "shared/scripts/system-update.sh|/usr/local/bin/system-update"
@@ -327,6 +345,9 @@ case "$HOST" in
       "eos/polkit/50-eos-power.rules|/etc/polkit-1/rules.d/50-eos-power.rules"   # power dialog, group eos-power
       "eos/scripts/wlan-watchdog.sh|/usr/local/sbin/eos-wlan-watchdog"   # copy: runs as root
       "eos/systemd/eos-wlan-watchdog.service|/etc/systemd/system/eos-wlan-watchdog.service"   # then sudo systemctl daemon-reload
+      "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
+      "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
+      "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
     )
     # Plymouth theme, one copy per file: the initramfs takes copies, so a
     # link into the home directory would be empty there.
@@ -341,6 +362,7 @@ case "$HOST" in
       "webhook.service|enabled"
       "prometheus-node-exporter.service|enabled"
       "eos-wlan-watchdog.service|enabled"   # eos/README.md, "WLAN watchdog"
+      "network-health.timer|enabled"
       "getty@tty1.service|masked"      # no login text on the panel; Ctrl+Alt+F2 still gets one
     )
     USER_UNITS=(

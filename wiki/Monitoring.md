@@ -71,6 +71,7 @@ All scripts write atomically: output goes to a `.tmp` file first, then `mv` repl
 | `viessmann.prom` | Hephaestus | `viessmann-exporter.sh` | Root cron, every minute |
 | `desk_display.prom` | Eos | Desk client | Every 60 s |
 | `network_quality.prom` | The host running the test | `network-quality.sh` | By hand |
+| `network_health.prom` | Every server | `network-health` (`shared/README.md`) | `network-health.timer`, every 5 min |
 
 Daidalos and Eos run the Debian `prometheus-node-exporter` package, which reads `/var/lib/prometheus/node-exporter` instead.
 

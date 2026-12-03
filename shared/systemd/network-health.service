@@ -1,0 +1,21 @@
+# network-health: this host's own network (gateway, internet, DNS, WLAN)
+# as Prometheus textfile metrics, see shared/README.md "network-health".
+#
+# Root, since only root may write the textfile directory; hence the script
+# is a root-owned copy in /usr/local/bin, not a link into the checkout:
+# root must not run a file the login user can change. Same unit on every
+# host: the script picks the textfile directory that exists.
+[Unit]
+Description=Network health check for Prometheus (network-health)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/network-health --write-metrics
+Nice=10
+ProtectSystem=strict
+ReadWritePaths=-/var/lib/node_exporter/textfile_collector -/var/lib/prometheus/node-exporter
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

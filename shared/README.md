@@ -10,6 +10,7 @@ uses it (or run from the checkout where noted).
 | `apticron/` | `apticron.conf`, linked on all Pis and Daidalos (`wiki/Update-Notifications.md`) |
 | `ssh/` | sshd drop-in that turns off password login, `claude-ro` keys (RUNBOOK) |
 | `webhook/` | `hooks.json` template for the pull webhook on the Pis and Daidalos |
+| `systemd/` | Units used on more than one server (`network-health.{service,timer}`), copied to `/etc/systemd/system/` |
 | `compose-profiles.yml` | Allowed Compose profiles per host, enforced by CI |
 
 ---
@@ -25,6 +26,7 @@ uses it (or run from the checkout where noted).
 | `host-setup.sh` | Check what a server needs from the repo; `--apply` installs packages and links | Hephaestus, Boreas, Zephyros, Daidalos, Eos |
 | `setup-claude-ro.sh` | Provision the read-only user `claude-ro` from `ssh/claude-ro.keys`; run from the checkout with `sudo` | every server (RUNBOOK "Set up Claude Code read-only SSH") |
 | `network-quality.sh` | Measure a link's throughput, latency and stability toward the iperf3 server on Mnemosyne (`network-quality.conf`) | by hand, on the host under test |
+| `network-health.py` | This host's own network without a peer: gateway and internet latency/loss/jitter, DNS, WLAN radio, optional throughput | every server (timer, copied) |
 
 ---
 
@@ -155,10 +157,68 @@ the live host really has (read-only `-ro` checks), not from memory.
 
 ---
 
+## network-health.py
+
+Checks the network of the host it runs on, with no peer: the default route,
+the WLAN radio (signal, band, bitrate, BSSID, power save; WLAN hosts only),
+loss, latency and jitter toward the gateway and `1.1.1.1`, and the lookup
+time of each resolver (the ones in `/etc/resolv.conf`, the local Pi-hole at
+`192.168.1.11` and `1.1.1.1`). `network-quality.sh` answers a different
+question: how good is the path toward Mnemosyne.
+
+```bash
+network-health                    # report, ~10 s
+network-health --count 300        # longer ping run, 1 min
+network-health --throughput       # add 25 MB down / 10 MB up, speed.cloudflare.com
+sudo network-health --write-metrics   # also write network_health.prom
+```
+
+The gateway ping covers the hop that matters most: on Mnemosyne the rack's
+WLAN uplink, on Eos and Hephaestus their own radio. With WLAN power save on,
+pings 0.2 s apart wait for the radio to wake up; the report says so, and the
+latency is real for any sparse traffic.
+
+`network-health.timer` runs it every 5 minutes with `--write-metrics`, as
+root, so the script is a **copy** in `/usr/local/bin/network-health`, not a
+link: root must not run a file the login user can change. A changed script
+needs the copy again on every host. Throughput is never part of the timer
+run: it loads the link it measures and depends on Cloudflare. Standard
+library only; needs `ping`, `iw` is optional.
+
+Metrics (`network_health.prom`, in whichever textfile directory exists):
+
+```
+network_health_route_info{interface,gateway,wireless}
+network_health_ping_loss_ratio{target="gateway|internet",address}
+network_health_ping_rtt_{avg,max,mdev}_seconds{target,address}
+network_health_dns_success_ratio{server,role="system|pihole|external"}
+network_health_dns_lookup_seconds{server,role}
+network_health_wlan_signal_dbm{interface}
+network_health_wlan_bitrate_bits_per_second{interface,direction="rx|tx"}
+network_health_wlan_info{interface,bssid,frequency_mhz}
+network_health_wlan_power_save{interface}
+network_health_throughput_bits_per_second{direction}   # manual runs only
+network_health_last_run_timestamp_seconds, network_health_run_duration_seconds
+```
+
+**Install** (every server in `host-setup.sh` lists it, `--apply` copies the
+files; Mnemosyne has no branch there and installs by hand):
+
+```bash
+cd ~/homelab-infra
+sudo install -m 755 shared/scripts/network-health.py /usr/local/bin/network-health
+sudo install -m 644 shared/systemd/network-health.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now network-health.timer
+```
+
+---
+
 ## Installation
 
 ```bash
 # Symlink to /usr/local/bin (run on each host) - never copy, a copy drifts
+# (exception: scripts that systemd runs as root, see network-health.py)
 sudo ln -sf ~/homelab-infra/shared/scripts/system-update.sh /usr/local/bin/system-update
 # Docker hosts only
 sudo ln -sf ~/homelab-infra/shared/scripts/check-container-updates.sh /usr/local/bin/check-container-updates
