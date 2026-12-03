@@ -1635,6 +1635,10 @@ class App:
             self.pill_pulse = self.pill_grow = None
             self.pill_wide = self.pill_due = False
             return
+        if not self.anim:
+            # Without animation: wide and bronze at once, no growth, no pulse.
+            self.pill_wide, self.pill_due = True, False
+            return
         if self.pill_grow is not None and now - self.pill_grow >= PILL_GROW_S:
             self.pill_grow, self.pill_wide = None, True
             self.pill_pulse, self.pill_next = now, now + self.pill_repeat_s
