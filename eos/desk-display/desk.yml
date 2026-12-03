@@ -118,6 +118,14 @@ climate:
   co2_warning: 1000
   co2_critical: 1400
 
+heating:
+  # Hot water and heating circuit of the Vitotronic on Hephaestus, a third
+  # page in ACTIVE, there only while the controller heats (mode reduced,
+  # normal or heating + hot water); on hot water only (summer) or off it is
+  # not. Age of the exporter's own timestamp: it writes every minute
+  # (2026-11-25), so older than this means it stopped; the card titles say so.
+  stale_after: 5m
+
 input:
   # One physical tap may arrive twice (event device + mouse emulation), as
   # on the rack panel. Verify on the Touch Display 2 and drop it if not.

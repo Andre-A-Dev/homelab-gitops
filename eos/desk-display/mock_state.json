@@ -162,5 +162,14 @@
       "humidity_pct": 85,
       "updated": 1794842365
     }
+  },
+  "heating": {
+    "mode": 3,
+    "hotwater_c": 46.7,
+    "hotwater_target_c": 55,
+    "storage_pump": 0,
+    "heating_pump": 1,
+    "flow_target_c": 41.83,
+    "updated": 1794842370
   }
 }

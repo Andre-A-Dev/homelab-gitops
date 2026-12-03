@@ -32,6 +32,7 @@ background thread of the client, so a slow network never stalls the clock:
 | hosts, `overall` | Prometheus `up`, host list in `desk.yml`                | 15 s  |
 | alerts           | Alertmanager API (silences respected; no watchdog/info) | 15 s  |
 | climate          | Prometheus, Netatmo exporter                            | 15 s  |
+| heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
 | calendar         | Nextcloud, CalDAV `REPORT`, two calendars               | 15 min |
 
 Prometheus and Alertmanager are read through Caddy (`prometheus.home`,
@@ -50,7 +51,7 @@ Screens:
 | Screen       | When                                | Brightness |
 |--------------|-------------------------------------|------------|
 | `STANDBY`    | daytime, after `timeouts.active`    | 15 %       |
-| `ACTIVE`     | touch; pages `home`, `homelab`      | 100 %      |
+| `ACTIVE`     | touch; pages `home`, `homelab`, `heating` (heating season) | 100 % |
 | `NIGHT`      | `night.start` to `night.end`        | 0          |
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
 | `BOOT`       | client start within `boot.within` of a system boot, not at night | 0 → 40 % |
@@ -204,6 +205,24 @@ the rack panel's `state.json`.
 | `climate.indoor.co2_ppm`         | `netatmo_sensor_co2_ppm{module="Office"}`                  |
 | `climate.indoor.updated`         | `netatmo_sensor_updated{module="Office"}` (Unix seconds)   |
 | `climate.outdoor.*`              | same metrics, `module="Outdoor"` (no CO₂)                  |
+
+| Field                       | Source (Prometheus, verified 2026-11-25)              |
+|-----------------------------|-------------------------------------------------------|
+| `heating.mode`              | `viessmann_operating_mode_m1` (0 hot water only, 1 reduced, 2 normal, 3 heating + hot water, 4 off) |
+| `heating.hotwater_c`        | `viessmann_temperature_hotwater_actual_celsius`       |
+| `heating.hotwater_target_c` | `viessmann_temperature_hotwater_target_celsius`       |
+| `heating.storage_pump`      | `viessmann_pump_storage_active`                       |
+| `heating.heating_pump`      | `viessmann_pump_heating_active`                       |
+| `heating.flow_target_c`     | `viessmann_vt_soll_current_celsius{band="min"}` (the heating curve at the current outdoor temperature) |
+| `heating.updated`           | `viessmann_last_update_timestamp` (Unix seconds)      |
+
+The `heating` page (hot water, heating circuit) exists only while
+`heating.mode` is 1, 2 or 3: in summer the controller runs on hot water
+only and the page, with its pager dot, is gone; whoever is on it lands on
+`home`. The exporter misses about 1 % of its runs and then writes no values
+at all, so the collector keeps the last copy that had a mode; past
+`heating.stale_after` both card titles say how old it is. On a client start
+without heating data there is no page until the first reading.
 
 `calendar`: a list of events from the two Nextcloud calendars (Private,
 Work; moved there from Outlook.com on 2026-11-16). Every 15 minutes

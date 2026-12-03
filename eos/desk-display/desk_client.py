@@ -69,6 +69,12 @@ BOOT_PARTS = ("clock", "date", "calendar", "climate0", "climate1", "climate2", "
 BOOT_STAGGER = {"date": 0.1, "climate1": 0.12, "climate2": 0.24, "footer": 0.3}
 BOOT_FPS = 30                       # the glow drifts slowly; 60 would only cost
 PAGES = ("home", "homelab")
+# Vitotronic operating mode (viessmann_operating_mode_m1). The heating page
+# joins PAGES only in the modes that heat: in summer the controller runs on
+# hot water only.
+HEATING_MODE_NAMES = {0: "Hot water only", 1: "Permanently reduced",
+                      2: "Permanently normal", 3: "Heating + hot water", 4: "Off"}
+HEATING_MODES = (1, 2, 3)
 
 
 # --------------------------------------------------------------------------
@@ -175,6 +181,16 @@ class State:
         # (2026-11-16: four exact zeros in 7 days). 0 is missing, not fresh air.
         value = reading(self.climate("indoor"), "co2_ppm")
         return value if value and value > 0 else None
+
+    @property
+    def heating(self) -> dict:
+        return self.data.get("heating") or {}
+
+    def pages(self) -> tuple[str, ...]:
+        """ACTIVE pages: the heating page only while the controller heats."""
+        if reading(self.heating, "mode") in HEATING_MODES:
+            return (*PAGES, "heating")
+        return PAGES
 
     def events(self) -> list[tuple[datetime, datetime, dict]] | None:
         """All events, sorted by start. None: no calendar in the document.
@@ -452,6 +468,7 @@ class Frame:
     stale_after: float
     calendar_stale_after: float
     climate_stale_after: float
+    heating_stale_after: float
     co2_warning: float
     co2_critical: float
 
@@ -805,6 +822,40 @@ class Painter:
             self.text("label", alert.get("summary") or alert.get("instance", ""),
                       self.t.muted, (box.x + 34, y + 46), max_width=box.w - 34)
 
+    def heating(self, state: State, f: Frame, top: int) -> None:
+        """Hot water and heating circuit of the Vitotronic on Hephaestus.
+        A page only while it heats, see State.pages."""
+        data = state.heating
+        note, colour = "", None
+        updated = reading(data, "updated")
+        if updated is not None and f.wall.timestamp() - updated > f.heating_stale_after:
+            note = f" · {age_text(f.wall.timestamp() - updated)} old"
+            colour = self.t.warning
+        half = (self.width - 128 - 32) // 2
+
+        box = self.card(pygame.Rect(64, top, half, self.content_bottom - top),
+                        "Hot water" + note, colour)
+        self.measure(box.x, box.y + 40, fmt(reading(data, "hotwater_c")), "°C",
+                     f"target {fmt(reading(data, 'hotwater_target_c'), 0)} °C")
+        self.pump(box.x, box.y + 150, "Storage pump", reading(data, "storage_pump"))
+
+        box = self.card(pygame.Rect(96 + half, top, half, self.content_bottom - top),
+                        "Heating" + note, colour)
+        self.measure(box.x, box.y + 40, fmt(reading(data, "flow_target_c")), "°C",
+                     "flow target")
+        mode = reading(data, "mode")
+        self.text("host", "–" if mode is None else
+                  HEATING_MODE_NAMES.get(int(mode), "Unknown mode"),
+                  self.t.text, (box.x, box.y + 150), max_width=box.w)
+        self.pump(box.x, box.y + 206, "Heating pump", reading(data, "heating_pump"))
+
+    def pump(self, x: int, y: int, name: str, value: float | None) -> None:
+        """Dot and state of a pump, green while it runs."""
+        on = value is not None and value > 0
+        state = "–" if value is None else "on" if on else "off"
+        self.dot(self.t.ok if on else self.t.muted, (x + 10, y + self.text_mid("host")))
+        self.text("host", f"{name} {state}", self.t.text, (x + 34, y))
+
     # -- overlays -----------------------------------------------------------
 
     def footer(self, state: State, f: Frame, icons: bool = False) -> None:
@@ -850,10 +901,10 @@ class Painter:
         self.text("banner", line, self.t.bg, (64, 32), "midleft",
                   max_width=self.width - 128)
 
-    def pager(self, index: int) -> None:
+    def pager(self, index: int, count: int) -> None:
         y, gap = self.height - 20, 22
-        x0 = self.width // 2 - gap * (len(PAGES) - 1) // 2
-        for i in range(len(PAGES)):
+        x0 = self.width // 2 - gap * (count - 1) // 2
+        for i in range(count):
             colour = self.t.accent if i == index else self.t.hairline
             self.dot(colour, (x0 + i * gap, y), 5)
 
@@ -1453,6 +1504,7 @@ class App:
         self.calendar_stale_after = parse_duration(
             config.get("source.calendar_stale_after"), 3600.0)
         self.climate_stale_after = parse_duration(config.get("climate.stale_after"), 2700.0)
+        self.heating_stale_after = parse_duration(config.get("heating.stale_after"), 300.0)
         self.co2_warning = float(config.get("climate.co2_warning", 1000))
         self.co2_critical = float(config.get("climate.co2_critical", 1400))
         self.active_timeout = parse_duration(config.get("timeouts.active"), 60.0)
@@ -1751,7 +1803,7 @@ class App:
             if self.slide_s > 0:
                 # The surface still holds the outgoing page's last frame.
                 self.slide = (now, direction, self.surface.copy())
-            self.page = (self.page + direction) % len(PAGES)
+            self.page = (self.page + direction) % len(self.source.state.pages())
         else:
             self.tap(now)                 # a swipe wakes like a tap
 
@@ -1850,6 +1902,7 @@ class App:
             stale_after=self.stale_after,
             calendar_stale_after=self.calendar_stale_after,
             climate_stale_after=self.climate_stale_after,
+            heating_stale_after=self.heating_stale_after,
             co2_warning=self.co2_warning,
             co2_critical=self.co2_critical,
         )
@@ -1884,7 +1937,10 @@ class App:
         elif self.mode != NIGHT:
             critical = state.first_critical()
             top = 104 if critical else 64
-            page = PAGES[self.page] if self.mode == ACTIVE else "home"
+            pages = state.pages()
+            if self.page >= len(pages):
+                self.page = 0             # the heating page went (summer mode)
+            page = pages[self.page] if self.mode == ACTIVE else "home"
             if self.mode == ACTIVE and self.overlay == "week":
                 page = "week"
             if self.slide:
@@ -1904,7 +1960,7 @@ class App:
             if critical:
                 p.banner(critical)
             if self.mode == ACTIVE and self.overlay != "week":
-                p.pager(self.page)
+                p.pager(self.page, len(pages))
             if icons:
                 p.footer_icons()
             if self.mode == ACTIVE and self.overlay in ("power", "confirm", "failed"):
@@ -2090,6 +2146,8 @@ def snapshot(app: App, out_dir: Path) -> int:
         data = copy.deepcopy(data)
         for module in (data.get("climate") or {}).values():
             module["updated"] = wall.timestamp() - 240
+        if data.get("heating"):
+            data["heating"]["updated"] = wall.timestamp() - 30
         for name in data.get("calendar_updated") or {}:
             data["calendar_updated"][name] = wall.timestamp() - 300
         return data
@@ -2109,6 +2167,11 @@ def snapshot(app: App, out_dir: Path) -> int:
                                     "work": None}
         return data
 
+    def heating_stale(data: dict) -> dict:
+        data["heating"]["updated"] = day.timestamp() - 2 * 3600
+        data["heating"].pop("storage_pump", None)
+        return data
+
     flip = app.painter.flip
     turn = datetime(2026, 11, 16, 22, 0)
 
@@ -2118,6 +2181,8 @@ def snapshot(app: App, out_dir: Path) -> int:
         ("standby", STANDBY, 0, day, fresh(base, day), 0, None),
         ("active-home", ACTIVE, 0, day, fresh(base, day), 0, None),
         ("active-homelab", ACTIVE, 1, day, fresh(base, day), 0, None),
+        ("active-heating", ACTIVE, 2, day, fresh(base, day), 0, None),
+        ("active-heating-stale", ACTIVE, 2, day, heating_stale(fresh(base, day)), 0, None),
         ("night-peek", NIGHT_PEEK, 0, night, fresh(base, night), 0, None),
         ("active-critical", ACTIVE, 0, day, critical(fresh(base, day)), 0, None),
         ("standby-stale", STANDBY, 0, day, stale(fresh(base, day)), 300, None),

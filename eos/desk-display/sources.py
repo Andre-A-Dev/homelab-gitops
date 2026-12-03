@@ -6,7 +6,7 @@ background thread of the client (Collector), so a slow or dead network never
 stalls the render loop.
 
 Builds the document mock_state.json shows: overall, hosts, alerts, climate,
-calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
+heating, calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
 calendars from Nextcloud over CalDAV with Eos's own app password.
 
 Query helpers and the alert filter follow
@@ -42,6 +42,20 @@ CLIMATE_METRICS = {
     "netatmo_sensor_humidity_percent": "humidity_pct",
     "netatmo_sensor_co2_ppm": "co2_ppm",
     "netatmo_sensor_updated": "updated",
+}
+
+# Viessmann exporter on Hephaestus (textfile collector), verified against
+# Prometheus 2026-11-25. "updated" is the exporter's own Unix time, written
+# every minute; the client judges its age. The mode is a number (0 hot water
+# only, 1 reduced, 2 normal, 3 heating + hot water, 4 off).
+HEATING_METRICS = {
+    "viessmann_operating_mode_m1": "mode",
+    "viessmann_temperature_hotwater_actual_celsius": "hotwater_c",
+    "viessmann_temperature_hotwater_target_celsius": "hotwater_target_c",
+    "viessmann_pump_storage_active": "storage_pump",
+    "viessmann_pump_heating_active": "heating_pump",
+    "viessmann_vt_soll_current_celsius": "flow_target_c",
+    "viessmann_last_update_timestamp": "updated",
 }
 
 # Today plus the seven days of the week page, with one day of margin.
@@ -130,6 +144,28 @@ def fetch_climate(prometheus: str) -> dict:
         except (TypeError, ValueError, KeyError):
             continue
     return climate
+
+
+def fetch_heating(prometheus: str) -> dict:
+    """Hot water and heating circuit in one query. Empty when the exporter
+    wrote no values (vclient got no answer): the collector keeps its last
+    copy then."""
+    heating: dict[str, float] = {}
+    names = "|".join(HEATING_METRICS)
+    for series in query(prometheus, f'{{__name__=~"{names}"}}'):
+        labels = series["metric"]
+        # The flow target comes in three bands; "min" is the heating curve
+        # itself, the others add 10 and 20 K.
+        if labels.get("band", "min") != "min":
+            continue
+        field = HEATING_METRICS.get(labels.get("__name__"))
+        if field is None:
+            continue
+        try:
+            heating[field] = float(series["value"][1])
+        except (TypeError, ValueError, KeyError):
+            continue
+    return heating
 
 
 def overall(hosts: list[dict], alerts: list[dict]) -> str:
@@ -254,8 +290,8 @@ def basic_auth(user: str, password: str) -> str | None:
 # --------------------------------------------------------------------------
 
 class Collector:
-    """Refreshes homelab and climate every `refresh`, calendars every
-    `calendar_refresh`, each keeping its last good copy on failure."""
+    """Refreshes homelab, climate and heating every `refresh`, calendars
+    every `calendar_refresh`, each keeping its last good copy on failure."""
 
     def __init__(self, prometheus: str, alertmanager: str, hosts: list[dict],
                  calendars: dict[str, str], refresh: float,
@@ -273,6 +309,7 @@ class Collector:
         self.lock = threading.Lock()
         self.homelab: dict = {}
         self.homelab_at = 0.0              # monotonic time of the last success
+        self.heating: dict = {}
         self.calendars: dict[str, list[dict]] = {}
         self.calendar: list[dict] | None = None
         # name -> Unix time of the last successful fetch, None until then.
@@ -320,17 +357,24 @@ class Collector:
             hosts = fetch_hosts(self.prometheus, self.hosts)
             alerts = fetch_alerts(self.alertmanager)
             climate = fetch_climate(self.prometheus)
+            heating = fetch_heating(self.prometheus)
         except Exception as exc:  # noqa: BLE001 - any failure keeps the last copy
             # All or nothing: a half-updated page would mix two moments.
             # The footer shows how old the last good copy is.
             LOG.warning("homelab fetch failed: %s", exc)
             return
+        # The exporter misses about 1 % of its runs (2026-11-25) and then
+        # writes no values at all. Without the last copy the heating page
+        # would vanish for a poll; with it, its "updated" tells the age.
+        if "mode" in heating:
+            self.heating = heating
         document = {
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             "overall": overall(hosts, alerts),
             "hosts": hosts,
             "alerts": alerts,
             "climate": climate,
+            "heating": self.heating,
         }
         with self.lock:
             self.homelab = document
