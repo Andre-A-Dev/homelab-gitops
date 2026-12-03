@@ -277,7 +277,9 @@ def fetch_backup(alerts: list[dict]) -> dict:
     # Disk health lives with the backup chain rather than on a page of its
     # own: SMART attributes barely move over months, and the event that
     # actually happened here was a disk vanishing, not a value degrading.
-    backup["disks_seen"] = scalar("smartctl_devices")
+    # Mnemosyne's disks only: Daidalos exports smartctl_devices too, and
+    # scalar() takes the first series, which was Daidalos' 2 of "3 expected".
+    backup["disks_seen"] = scalar('smartctl_devices{instance="mnemosyne"}')
     backup["disks_expected"] = SMART_EXPECTED_DEVICES or None
     backup["disks_failing"] = sorted(
         r["metric"].get("device", "?")
