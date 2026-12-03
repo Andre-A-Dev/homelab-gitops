@@ -68,9 +68,9 @@ journalctl -u webhook --since today | grep result=
 
 ---
 
-## Boreas, Hephaestus, Zephyros
+## Boreas, Hephaestus, Zephyros, Daidalos, Eos
 
-A Gitea repo webhook calls the listener on each Pi, which runs `shared/scripts/gitea-webhook-handler.sh`. A cron job (`gitea-pull.sh`, every 15 minutes) is the fallback: when upstream has commits the webhook missed, it runs the same handler, so they are applied too. These hosts are not gated by CI.
+A Gitea repo webhook calls the listener on each host, which runs `shared/scripts/gitea-webhook-handler.sh`. A cron job (`gitea-pull.sh`, every 15 minutes) is the fallback: when upstream has commits the webhook missed, it runs the same handler, so they are applied too. These hosts are not gated by CI.
 
 | Host | After the pull |
 |---|---|
@@ -78,6 +78,7 @@ A Gitea repo webhook calls the listener on each Pi, which runs `shared/scripts/g
 | Boreas | Pull only. Every change under `boreas/` is manual. |
 | Hephaestus | Restarts `vcontrold` when its unit changed. Anything else is manual. |
 | Daidalos | Pull only: its shared files are symlinks into the checkout. `clusters/daidalos/` is reconciled by Flux, independent of this webhook. |
+| Eos | `eos/desk-display/` or `eos/systemd/` changed: restarts the desk client (`systemctl --user`, no sudo) and checks that it still runs. |
 
 The handler logs to `/var/log/webhook-handler.log` on each host.
 
@@ -256,7 +257,7 @@ journalctl -u webhook --since today | grep result=
 # Live webhook log (Mnemosyne or any Pi)
 journalctl -u webhook -f
 
-# Handler log on Boreas / Hephaestus / Zephyros
+# Handler log on Boreas / Hephaestus / Zephyros / Daidalos / Eos
 tail -30 /var/log/webhook-handler.log
 
 # Runner

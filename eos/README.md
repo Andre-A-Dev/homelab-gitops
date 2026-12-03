@@ -8,8 +8,7 @@ its printed case, running on WLAN with the boot splash; the options page
 and power dialog from phase 2 are built too. Eos collects its own data;
 nothing on Mnemosyne serves it. Since the hardware arrived (2026-11-20) Eos
 is a regular node in the repo (`CLAUDE.md` node table, update order, server
-prompt); this directory itself stays out of the public mirror for now
-(`scripts/config/.publicignore`).
+prompt), and this directory is part of the public mirror.
 
 | Part     | Hardware                                                 |
 |----------|----------------------------------------------------------|

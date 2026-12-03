@@ -28,9 +28,10 @@ is a finding, not a success.
   Changed paths: `git diff --name-only <base>..<target>`; commits:
   `git log --oneline <base>..<target>`.
 - Group the paths by host: `mnemosyne/`, `boreas/`, `hephaestus/`,
-  `zephyros/`, `clusters/daidalos/`, `shared/` (symlinked on every Pi, live
-  as soon as that Pi has pulled). Skip hosts with no changed path. Docs-only
-  changes (`*.md`, `wiki/`, `.claude/`): say so and stop after step 2.
+  `zephyros/`, `eos/`, `daidalos/`, `clusters/daidalos/`, `shared/`
+  (symlinked on every server, live as soon as that server has pulled). Skip
+  hosts with no changed path. Docs-only changes (`*.md`, `wiki/`,
+  `.claude/`): say so and stop after step 2.
 
 ## 2. Mnemosyne deploy log
 
@@ -82,7 +83,8 @@ ssh mnemosyne-ro 'sudo -n docker ps -a --filter label=com.docker.compose.project
 
 ## 4. Other hosts
 
-**Boreas, Hephaestus, Zephyros** (webhook pull plus 15-minute cron):
+**Boreas, Hephaestus, Zephyros, Daidalos, Eos** (webhook pull plus 15-minute
+cron):
 
 ```
 ssh <host>-ro 'tail -n 60 /var/log/webhook-handler.log'
@@ -96,7 +98,9 @@ ssh <host>-ro 'journalctl -t gitea-pull --since "-1h" --no-pager -o short-iso'
 - `gitea-pull` errors before a later successful pull are transient (Gitea or
   Tailscale briefly unreachable): mention only if the latest attempt failed.
 - The handler acts only on: Hephaestus `vcontrold.service`, Zephyros
-  `caddy/` (validated first) and `monitoring/`. Boreas is pull only.
+  `caddy/` (validated first) and `monitoring/`, Eos `eos/desk-display/` and
+  `eos/systemd/` (restarts the desk client as a user unit). Boreas and
+  Daidalos are pull only.
   Every other changed file on these hosts is a manual step; name it.
 - Zephyros containers: `ssh zephyros-ro 'sudo -n docker ps --format "{{.Names}}\t{{.Status}}"'`.
 - `claude-ro` cannot read the repo checkout on these hosts.

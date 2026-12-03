@@ -222,10 +222,12 @@ Current flow:
   them kills the running job), changed systemd units, and changed files that no
   running service mounts (`<stack>:unmapped`). Ignored: `*.md`, `.env.example`,
   Grafana dashboards.
-- **Boreas, Hephaestus, Zephyros:** Gitea repo webhook plus a 15-minute cron
-  `git pull`. Zephyros applies its `caddy/` (validated first) and `monitoring/`
-  stacks. Boreas and Hephaestus only restart specific systemd services; any
-  other change there needs a manual step.
+- **Boreas, Hephaestus, Zephyros, Daidalos, Eos:** Gitea repo webhook plus a
+  15-minute cron `git pull`. Zephyros applies its `caddy/` (validated first)
+  and `monitoring/` stacks, Eos restarts its desk client on changes under
+  `eos/desk-display/` or `eos/systemd/`. Hephaestus restarts `vcontrold` when
+  its unit changed; Boreas and Daidalos only pull. Any other change there
+  needs a manual step.
 - **Workstations (AstraeusNX, Proteus):** no handler. `shared/workstations/install.sh`
   symlinks the dotfiles into the repo checkout, so on the workstation you run
   on, saving a linked file is the deploy. The other workstation gets it with

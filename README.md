@@ -27,14 +27,15 @@ The public GitHub repository is a sanitized mirror of a private Gitea repository
 | Host | Device | Role | IP | Tailscale IP |
 |---|---|---|---|---|
 | **Mnemosyne** | Raspberry Pi 5 (8 GB, arm64) | Primary server, almost all stacks | `192.168.1.10` | `100.x.x.x` |
-| **Boreas** | Raspberry Pi 3B (arm32) | DNS + ad blocking (home network) | `192.168.1.11` | — |
+| **Boreas** | Raspberry Pi 3B (armhf) | DNS + ad blocking (home network) | `192.168.1.11` | `100.x.x.x` |
 | **Zephyros** | Raspberry Pi 3B+ (arm64) | DNS + ad blocking, reverse proxy (remote network) | `192.168.1.11`* | `100.y.y.y` |
-| **Hephaestus** | Raspberry Pi 3B (arm32) | Viessmann heating integration | `192.168.1.13` | — |
-| **Daidalos** | Dell OptiPlex 7070 Micro (i5-9500T, 16 GB, x86_64) | Single-node k3s learning cluster, Flux | `192.168.1.x` | — |
-| **Astraeus(NX)** | Desktop PC (Ryzen 9 9950X3D, RTX 5080, 64 GB) | Primary workstation, CachyOS (Windows 11 dual-boot for a few exceptions) | `192.168.1.x` | — |
-| **Proteus** | Acer Switch Alpha 12 (N16P3) | Secondary workstation, mobile, CachyOS | DHCP | — |
+| **Hephaestus** | Raspberry Pi 3B (armhf) | Viessmann heating integration | `192.168.1.13` | `100.x.x.x` |
+| **Daidalos** | Dell OptiPlex 7070 Micro (i5-9500T, 16 GB, x86_64) | Single-node k3s learning cluster, Flux | `192.168.1.x` | `100.x.x.x` |
+| **Eos** | Raspberry Pi 4 (2 GB, arm64), Touch Display 2 (7") | Desk display | `192.168.1.x` | `100.x.x.x` |
+| **AstraeusNX** | Desktop PC (Ryzen 9 9950X3D, RTX 5080, 64 GB) | Primary workstation, CachyOS (Windows 11 dual-boot for a few exceptions) | `192.168.1.x` | `100.x.x.x` |
+| **Proteus** | Acer Switch Alpha 12 (N16P3) | Secondary workstation, mobile, CachyOS | `192.168.1.x` | `100.x.x.x` |
 
-> \* Zephyros is on a separate network at a different location.
+> \* Zephyros is on the remote network, which uses the same `192.168.1.0/24` range as the home network.
 
 Mnemosyne and Daidalos sit in a self-printed 5U rack with its own switch. A 2U touch panel on its front (`rack-display` stack) shows the live state of the homelab and is mirrored at `https://rack.home`.
 
@@ -45,7 +46,7 @@ Mnemosyne and Daidalos sit in a self-printed 5U rack with its own switch. A 2U t
 All changes are made on a workstation and pushed to Gitea. Nothing is edited on a server.
 
 - **Mnemosyne:** the Actions job `validate` checks every push (compose config, update-class labels, alert rules, Prometheus/Alertmanager configs, Grafana JSON, `.env.example` drift, shellcheck, executable bits, suppressed error output). Only if it passes, the job `deploy` calls the host webhook. `deploy-handler.sh` fast-forwards to exactly the validated commit and applies a per-file plan from `deploy_plan.py`: `docker compose up -d` for changed compose files, `--force-recreate` for services whose bind-mounted config changed, a rebuild for changed build contexts. It then verifies the touched containers. Changes it must not apply itself (Gitea and its runner, systemd units, unmounted files) are reported as manual follow-ups.
-- **Boreas, Zephyros, Hephaestus:** a Gitea webhook plus a 15-minute cron pull (`shared/scripts/gitea-webhook-handler.sh`, `gitea-pull.sh`). Zephyros applies its Caddy and monitoring stacks; the others restart specific systemd services.
+- **Boreas, Zephyros, Hephaestus, Daidalos, Eos:** a Gitea webhook plus a 15-minute cron pull (`shared/scripts/gitea-webhook-handler.sh`, `gitea-pull.sh`). Zephyros applies its Caddy and monitoring stacks, Eos restarts its desk client, Hephaestus restarts `vcontrold` when its unit changed; Boreas and Daidalos only pull.
 - **Daidalos:** Flux reconciles `clusters/daidalos/`. A push there is a deploy.
 
 ```mermaid

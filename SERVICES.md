@@ -133,6 +133,29 @@ Details: `zephyros/README.md`.
 
 ---
 
+## Eos — `192.168.1.x` · Tailscale `100.x.x.x`
+
+| Service | Port | Notes |
+|---|---|---|
+| Node Exporter | `9100` | Debian package, scraped by Prometheus on Mnemosyne; textfile `desk_display.prom` |
+| Webhook listener | `9000` | Gitea webhook → `gitea-webhook-handler.sh` (restarts the desk client) |
+
+The desk client itself serves no port: it reads Prometheus, Alertmanager and the calendars and draws on the panel (`eos/README.md`).
+
+---
+
+## Workstations
+
+| Host | Service | Port | Notes |
+|---|---|---|---|
+| AstraeusNX (`192.168.1.x`) | Node Exporter | `9100` | Scraped by Prometheus on Mnemosyne |
+| AstraeusNX | Ollama | `11434` | Native, `127.0.0.1` only |
+| AstraeusNX | Open WebUI | `8080` | `astraeus_nx/stacks/ollama/`, host network |
+| AstraeusNX, Windows boot | Windows Exporter | `9182` | Scraped as job `windows` |
+| Proteus (`192.168.1.x`) | Node Exporter | `9100` | Scraped by Prometheus on Mnemosyne |
+
+---
+
 ## DNS Records (Pi-hole, Boreas)
 
 Every Mnemosyne site listed above, `yourdomain.dedyn.io`, `cloud.yourdomain.dedyn.io` and `blog.yourdomain.dedyn.io` resolve to Mnemosyne (`192.168.1.10`). The two subdomains are also public via deSEC DynDNS. Other records:

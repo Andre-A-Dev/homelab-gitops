@@ -393,7 +393,7 @@ The `-ro` aliases verify host keys against the LAN entry in `known_hosts` (`Host
 
 ### On every host (after each change to `claude-ro.keys`)
 
-Mnemosyne, Boreas, Hephaestus, Zephyros and Daidalos, once the push has been pulled:
+Mnemosyne, Boreas, Hephaestus, Zephyros, Daidalos and Eos, once the push has been pulled:
 
 ```bash
 sudo ~/homelab-infra/shared/scripts/setup-claude-ro.sh --dry-run
@@ -559,7 +559,7 @@ Every client needs a working key first (workstations, phone). Check that no pass
 journalctl --since -30d -q -t sshd-session | grep "Accepted password"
 ```
 
-Per host (Mnemosyne, Boreas, Hephaestus, Zephyros, Daidalos), with a second SSH session open as fallback:
+Per host (Mnemosyne, Boreas, Hephaestus, Zephyros, Daidalos, Eos), with a second SSH session open as fallback:
 
 ```bash
 sudo install -m 644 -o root -g root ~/homelab-infra/shared/ssh/10-no-password.conf /etc/ssh/sshd_config.d/
@@ -602,7 +602,7 @@ Create or rotate, with the stick open. Generate the key directly on the stick: a
 ```fish
 env SSH_ASKPASS_REQUIRE=never ssh-keygen -t ed25519 -a 100 -C emergency@homelab-<yyyy-mm-dd> -f /mnt/keys/homelab/id_ed25519_emergency
 # replace the previous key's line (old comment) and append the new one, on every host
-for h in mnemosyne boreas hephaestus zephyros daidalos
+for h in mnemosyne boreas hephaestus zephyros daidalos eos
     ssh $h 'echo "$(hostname): removing $(grep -c " emergency@homelab-<old-date>$" ~/.ssh/authorized_keys) old line(s)"; sed -i "/ emergency@homelab-<old-date>\$/d" ~/.ssh/authorized_keys && cat >> ~/.ssh/authorized_keys' < /mnt/keys/homelab/id_ed25519_emergency.pub
 end
 for ip in <host-ips>

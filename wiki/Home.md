@@ -10,12 +10,14 @@ Infrastructure-as-code for a privacy-first Raspberry Pi homelab. Self-hosted alt
 
 | Host | Device | Role |
 |---|---|---|
-| **Mnemosyne** | Raspberry Pi 5 (8 GB, arm64) | Primary server -- all Docker stacks |
-| **Boreas** | Raspberry Pi 3B | DNS + network services (home) |
-| **Zephyros** | Raspberry Pi 3B+ | DNS + reverse proxy (secondary location) |
+| **Mnemosyne** | Raspberry Pi 5 (8 GB, arm64) | Primary server — almost all Docker stacks |
+| **Boreas** | Raspberry Pi 3B | DNS + ad blocking (home network) |
+| **Zephyros** | Raspberry Pi 3B+ | DNS + reverse proxy (remote network) |
 | **Hephaestus** | Raspberry Pi 3B | Viessmann heating integration |
-| **Astraeus(NX)** | Desktop PC (Ryzen 9 9950X3D, RTX 5080) | Primary workstation, dual-boot Windows 11 / CachyOS |
-| **Proteus** | Acer Switch Alpha 12 (N16P3) | CachyOS |
+| **Daidalos** | Dell OptiPlex 7070 Micro | Single-node k3s learning cluster |
+| **Eos** | Raspberry Pi 4 (2 GB), Touch Display 2 | Desk display |
+| **AstraeusNX** | Desktop PC (Ryzen 9 9950X3D, RTX 5080) | Primary workstation, CachyOS (Windows 11 dual-boot for a few exceptions) |
+| **Proteus** | Acer Switch Alpha 12 (N16P3) | Secondary workstation, mobile, CachyOS |
 
 ---
 
