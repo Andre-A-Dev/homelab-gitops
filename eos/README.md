@@ -125,7 +125,10 @@ uploads the canvas. Before (until 2026-11-25) every glow frame scaled the
 canvas up on the CPU and uploaded the whole frame: on Eos a frame took
 23.5 ms (glow 11.2, of which the upscale 7.5; pygame's `smoothscale` has
 no SIMD on ARM, backend `GENERIC`), `ACTIVE` used 72–82 % of a core, the
-focus screen at ~9 fps 23 %. Not layered: while an overlay fades
+focus screen at ~9 fps 23 %. Layered, on Eos (2026-11-25, `/proc/<pid>/stat`
+ticks): `ACTIVE` 21 % (35 s untouched), the focus screen 10.6 % (4 min),
+Eos at 50–54 °C in an 18 °C room; the GPU's linear filter also makes the
+glow look a little softer. Not layered: while an overlay fades
 (`compose_reveal` blends whole frames; the first one is put together on
 the CPU once, `frame_copy`), under the power and focus dialogs and "Focus
 done" (pygame blends the dialog's shade over the layer's half-transparent
@@ -628,7 +631,7 @@ level the glow all but vanishes. The glow is a GPU layer as behind the
 `ACTIVE` pages and drifts at `focus.glow_fps` (10; 9.2 in the loop on
 AstraeusNX), the page beneath the minutes is drawn once a second; input
 is polled at 20 Hz. On Eos the focus screen took 23 % of a core before
-the layer (2026-11-25, Eos at 55.5 °C in an 18 °C room). On the `home`
+the layer, 10.6 % with it (2026-11-25). On the `home`
 page of `ACTIVE` a teal bar under the clock shrinks with the time left
 and the date line ends in "· 17 min" (without "Focus": the longest date
 ran into the climate column with it).
