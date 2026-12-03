@@ -45,6 +45,7 @@ restart or `enable --now` the unit.
 | `backup/verify-backup.{service,timer}` | Full backup verification, 04:00 |
 | `restic/restic-offsite.{service,timer}` | Offsite backup; the timer is the 06:00 fallback |
 | `restic/restic-maintenance.{service,timer}` | Weekly prune and check, Sundays 05:00 |
+| `jobiris/jobiris-monitor-{daily,weekly}.{service,timer}` | JobIris search runs: daily profiles 07:00, 11:00, 15:00, 19:00; weekly profiles Mondays 07:00 |
 | `*.service.d/healthchecks.conf` | Healthchecks.io start and result pings of the four units above |
 | `fan-metrics.{service,timer}` | `fan-metrics.sh`, every 30 s |
 | `container-update-metrics.{service,timer}` | `container-update-metrics.sh`, 5 min after boot, then every 24 h |

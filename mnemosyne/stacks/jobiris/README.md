@@ -32,7 +32,7 @@ docker compose up -d --build
 docker compose run --rm jobiris-monitor python3 /app/job-monitor.py --schedule daily --dry-run
 
 # 5. Install systemd timers
-sudo cp jobiris-monitor-*.service jobiris-monitor-*.timer /etc/systemd/system/
+sudo cp ../../systemd/jobiris/jobiris-monitor-* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now jobiris-monitor-daily.timer
 sudo systemctl enable --now jobiris-monitor-weekly.timer
@@ -90,9 +90,7 @@ stacks/jobiris/
 ├── docker-compose.yml
 ├── requirements.txt
 ├── .env                         # Secrets (gitignored)
-├── .env.example
-├── jobiris-monitor-daily.service/.timer
-└── jobiris-monitor-weekly.service/.timer
+└── .env.example
 ```
 
 ---
@@ -116,7 +114,7 @@ stacks/jobiris/
 | Search terms, radii, profiles | `search-profiles.yaml` | No |
 | Board design / layout | `templates/board.html`, `templates/run.html` | No (deploy handler recreates the board) |
 | ntfy topic/token | `.env` | No |
-| Schedule | `jobiris-monitor-*.timer` (`OnCalendar`) | No |
+| Schedule | `mnemosyne/systemd/jobiris/jobiris-monitor-*.timer` (`OnCalendar`), then copy and `daemon-reload` | No |
 | Archive cap | `MAX_ENTRIES` in `job-monitor.py` | No |
 | Python dependencies | `requirements.txt` | Yes |
 
