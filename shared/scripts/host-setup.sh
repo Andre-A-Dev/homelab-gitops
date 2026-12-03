@@ -67,8 +67,8 @@ case "$HOST" in
       "hephaestus/scripts/viessmann-exporter.sh|/usr/local/bin/viessmann-exporter.sh"
     )
     COPIES=(
-      "hephaestus/scripts/hephaestus-display.sh|/usr/local/bin/hephaestus-display.sh"
-      "hephaestus/scripts/hephaestus-oled.py|/usr/local/bin/hephaestus-oled.py"
+      "hephaestus/tft/hephaestus-display.sh|/usr/local/bin/hephaestus-display.sh"
+      "hephaestus/oled/hephaestus-oled.py|/usr/local/bin/hephaestus-oled.py"
       "hephaestus/vcontrold/vcontrold.xml|/etc/vcontrold/vcontrold.xml"
       "hephaestus/vcontrold/vito.xml|/etc/vcontrold/vito.xml"
       "hephaestus/docker/daemon.json|/etc/docker/daemon.json"

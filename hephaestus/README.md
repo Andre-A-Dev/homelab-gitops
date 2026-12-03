@@ -38,7 +38,8 @@ Vitotronic 200 KW2
 | `vcontrold/vito.xml` | Command definitions for the KW2 protocol |
 | `scripts/viessmann-exporter.sh` | Reads all metrics in one vclient call, emits Prometheus textfile |
 | `scripts/viessmann-api.py` | Flask API with bearer-token auth for write operations from Grafana |
-| `scripts/hephaestus-display.sh` | Framebuffer dashboard: Heating → Network → Services, 10 s/page |
+| `tft/hephaestus-display.sh` | Framebuffer dashboard: Heating → Network → Services, 10 s/page |
+| `oled/oled-preview.py` | Workstation preview: renders the `hephaestus-oled.py` pages with sample data to a PNG (not deployed) |
 | `systemd/viessmann-api.service` | Runs the Flask API as `<user>`, `Requires=vcontrold.service` |
 | `systemd/hephaestus-display.service` | Runs the display loop as root (needs fb/tty access) |
 | `monitoring/docker-compose.yml` | node-exporter with `textfile_collector` volume |
@@ -107,7 +108,7 @@ Valid `betriebsart` modes: `ww`, `red`, `norm`, `hww`, `abschalt`.
 ### TFT display
 
 ```bash
-sudo cp scripts/hephaestus-display.sh /usr/local/bin/
+sudo cp tft/hephaestus-display.sh /usr/local/bin/
 sudo cp systemd/hephaestus-display.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now hephaestus-display
 ```

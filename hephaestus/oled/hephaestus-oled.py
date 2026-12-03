@@ -253,11 +253,16 @@ def get_heating_data() -> dict:
             capture_output=True, text=True, timeout=15,
         )
         if result.returncode == 0 and result.stdout.strip():
+            # vclient prints "getTempA:" on one line, the value on the next
             data = {}
-            for line in result.stdout.strip().split("\n"):
-                if ":" in line:
-                    key, val = line.split(":", 1)
-                    data[key.strip()] = val.strip()
+            key = None
+            for line in result.stdout.splitlines():
+                line = line.strip()
+                if line.endswith(":"):
+                    key = line[:-1]
+                elif key and line:
+                    data[key] = line
+                    key = None
             _heating_cache = data
             _heating_cache_ts = now
             return data
