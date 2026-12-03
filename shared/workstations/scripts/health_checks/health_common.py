@@ -271,7 +271,8 @@ class CoolerControlPause:
 
 
 class NzxtCooling:
-    """Kraken X pump control plus all NZXT fan controllers."""
+    """Kraken pump control, the Kraken's own fan header (2023+ models) and all
+    NZXT fan controllers."""
 
     def __init__(self) -> None:
         try:
@@ -305,9 +306,12 @@ class NzxtCooling:
 
         if self.kraken is None:
             self.close()
-            die("no NZXT Kraken X found - check 'liquidctl list'")
+            die("no NZXT Kraken found - check 'liquidctl list'")
         self.kraken_name = self.kraken.description
         self.kraken_hwmon = getattr(getattr(self.kraken, "_hwmon", None), "driver", None)
+        # Kraken 2023+ models have a fan header on the pump (radiator fans);
+        # the Kraken X3 has none and reports no "Fan speed".
+        self.kraken_has_fan = "speed" in self._kraken_fan()
 
     @staticmethod
     def _safe_status(dev) -> list:
@@ -325,6 +329,12 @@ class NzxtCooling:
 
     def set_pump(self, duty: int) -> None:
         self.kraken.set_fixed_speed("pump", duty)
+
+    def _kraken_fan(self) -> dict:
+        """{'speed': rpm, 'duty': %} of the Kraken's fan header, empty if it has none."""
+        values = {k: v for k, v, _ in self._safe_status(self.kraken)}
+        return {field: values[key] for field, key in
+                (("speed", "Fan speed"), ("duty", "Fan duty")) if key in values}
 
     def _fan_status(self, dev) -> dict[int, dict]:
         """{channel: {'speed': rpm, 'duty': %, 'mode': str}} from one fan controller."""
@@ -366,6 +376,21 @@ class NzxtCooling:
             else:
                 problems += [f"{name} fan{ch}: duty stuck at "
                              f"{self._fan_status(dev)[ch].get('duty')} %" for ch in off]
+        if self.kraken_has_fan:
+            for attempt in range(2):
+                try:
+                    self.kraken.set_fixed_speed("fan", duty)
+                except Exception as exc:  # noqa: BLE001
+                    problems.append(f"{self.kraken_name} fan: write failed ({exc})")
+                    break
+                time.sleep(3)
+                got = self._kraken_fan().get("duty")
+                if got is not None and abs(got - duty) <= 3:
+                    break
+                if attempt == 0:
+                    warn(f"{self.kraken_name}: fan did not take {duty} % - retrying")
+            else:
+                problems.append(f"{self.kraken_name} fan: duty stuck at {got} %")
         return problems
 
     def fan_rpms(self) -> dict[str, list[int]]:
@@ -373,6 +398,9 @@ class NzxtCooling:
         for name, dev in self.fan_devices:
             out[name] = [int(v) for k, v, _ in self._safe_status(dev)
                          if k.startswith("Fan ") and k.endswith(" speed")]
+        speed = self._kraken_fan().get("speed") if self.kraken_has_fan else None
+        if speed is not None:
+            out[self.kraken_name] = [int(speed)]
         return out
 
     def fan_details(self) -> dict[str, dict]:
@@ -386,6 +414,9 @@ class NzxtCooling:
                     if field in ("control mode", "duty", "voltage", "current"):
                         entry = out.setdefault(f"{name} fan{parts[1]}", {})
                         entry[field] = f"{value} {unit}".strip()
+        duty = self._kraken_fan().get("duty") if self.kraken_has_fan else None
+        if duty is not None:
+            out[f"{self.kraken_name} fan1"] = {"duty": f"{duty} %"}
         return out
 
     def close(self) -> None:

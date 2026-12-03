@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-aio_health.py - automated health check for an NZXT Kraken X AIO on Linux.
+aio_health.py - automated health check for an NZXT Kraken AIO on Linux.
 
 Test sequence
   1. Stop CoolerControl so nothing else fights over pump/fan control.
-  2. Pin every fan channel on all NZXT fan controllers to one fixed duty,
-     so airflow is identical between runs.
+  2. Pin every fan channel on all NZXT fan controllers and the Kraken's own fan
+     header (radiator fans) to one fixed duty, so airflow is identical between runs.
   3. Pump sweep: step the pump through several duties, check the RPM response.
   4. Idle baseline: pump at 100 %, wait until the coolant temperature settles.
   5. Load: full CPU load for a fixed time; record coolant/CPU temps and power.
@@ -55,7 +55,8 @@ from health_common import (CSS, FAIL, INFO, INVALID, OK, RESULTS_DIR, SEVERITY, 
 
 FILE_PREFIX = "aio"
 
-PUMP_SPEC_RPM = 2800        # NZXT spec sheet, Kraken X53/X63/X73 at 100 % duty
+PUMP_SPEC_RPM = 2800        # NZXT spec sheet at 100 % duty; same for Kraken X53/X63/X73
+                            # and the USB Kraken Plus 360 2024 (Turbine pump, 1200-2800)
 PUMP_SPEC_TOL = 300         # +/- tolerance from the same spec sheet
 SWEEP_DUTIES = (40, 60, 80, 100)
 
@@ -65,12 +66,13 @@ IDLE_WINDOW_S = 60          # tail of the idle phase used as baseline
 STABLE_SLOPE_K_PER_MIN = 0.2
 
 # Safety limits - the test aborts the load immediately when hit.
-LIQUID_ABORT_C = 55.0       # Kraken X firmware treats ~59 C as critical
+LIQUID_ABORT_C = 55.0       # Kraken firmware treats ~59 C as critical (liquidctl kraken3)
 PUMP_DEAD_RPM = 300         # pump commanded to 100 % but basically not spinning
 
 # Health heuristics. Absolute limits are rough guesses for a 360 mm AIO;
 # the trend against your own first run is the more meaningful signal.
-# First valid baseline on Astraeus (2026-10-12): 0.074 K/W with all fans at 60 %.
+# First valid baseline on Astraeus (2026-10-12, previous Kraken X): 0.074 K/W with
+# all fans at 60 %. The Kraken Plus starts its own baseline (device in fingerprint()).
 R_WARN, R_FAIL = 0.09, 0.12             # K/W: coolant rise per extra CPU watt
 DT_WARN, DT_FAIL = 12.0, 15.0           # K: coolant rise if power is unknown
 PUMP_CV_WARN, PUMP_CV_FAIL = 0.02, 0.05  # pump RPM coefficient of variation
@@ -855,7 +857,7 @@ def render_html(run: dict, history: list[dict]) -> str:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="Automated health check for an NZXT Kraken X AIO (needs root).")
+        description="Automated health check for an NZXT Kraken AIO (needs root).")
     p.add_argument("--fan-duty", type=int, default=60,
                    help="fixed duty for all NZXT fan channels during the test (default 60)")
     p.add_argument("--load-minutes", type=float, default=15)

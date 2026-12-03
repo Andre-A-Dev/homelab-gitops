@@ -219,7 +219,7 @@ Drives that were present last time and are now missing are only noted, not count
 ## Known pitfalls
 
 - **Fans not actually set:** Writing all channels in one go via `sync` left one channel at its old value. The scripts therefore write each channel individually and read it back. If a pinning warning remains anyway, the run is not comparable.
-- **Fan mapping:** Each NZXT controller has only three fan channels. Several fans hang on splitters, and only one of them reports its speed. Channels with 0 rpm are unused or have no tach output.
+- **Fan mapping:** Each NZXT controller has only three fan channels. Several fans hang on splitters, and only one of them reports its speed. Channels with 0 rpm are unused or have no tach output. The radiator fans hang on the fan header of the Kraken Plus (side intake); `NzxtCooling` pins that channel too and reports it as `NZXT Kraken 2024 Plus fan1`.
 - **Turbo mode and power profile:** The X3D turbo mode halves the core count, `power-saver` reduces the load. Both change the measurements and therefore start a new baseline.
 - **USB drives:** USB enclosures often need `--device /dev/sdX:sat`.
 - **Report does not open:** Without a detectable Wayland or X session, only the path is printed. Then run `xdg-open <path>` as the normal user.
