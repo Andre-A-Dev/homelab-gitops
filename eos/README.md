@@ -114,8 +114,8 @@ minute or a mode change, input polled at 20 Hz):
 
 Behind the `ACTIVE` swipe pages (also under the power and focus dialogs, not behind
 the details or the options page, never at night) the boot glow drifts on, dimmed
-(`display.active_glow`, 0.4; 0 switches it off), in the light theme in
-light tints of the same hues (`theme_light.boot_glow_1..3`). Cards are
+(`display.active_glow`, 0.4; 0 switches it off), in the light theme as a
+dawn in gold, rose and apricot (`theme_light.boot_glow_1..3`). Cards are
 see-through over it, as the boot skeleton's. It never stops: it drifts at
 30 fps until `ACTIVE` times out, the page itself is drawn once a second
 and at `animation_fps` while anything on it moves. Mid-slide both pages

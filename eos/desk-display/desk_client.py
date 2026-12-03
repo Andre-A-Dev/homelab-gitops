@@ -421,8 +421,8 @@ class Theme:
     }
     # Light palette for ACTIVE in a sunlit room (options page, "Light").
     # Boot screen and power screen always stay dark; the light boot glows
-    # are the ones behind the ACTIVE pages: the dark glows' hue and chroma
-    # (CIELAB), as far below bg in L* as the dark ones sit above it.
+    # are the ones behind the ACTIVE pages: a dawn in gold, rose and
+    # apricot, which shows on a light ground where darker tints did not.
     LIGHT_DEFAULTS: ClassVar[dict[str, str]] = {
         "bg": "#EEF0F3", "surface": "#FFFFFF", "hairline": "#C9CED5",
         "text": "#15181C", "muted": "#59616B",
@@ -432,7 +432,7 @@ class Theme:
         "heat": "#B35A1F",
         "indoor": "#009083", "outdoor": "#6F5BD8",
         "flip_top": "#E2E5E9", "flip_bottom": "#D6DAE0",
-        "boot_glow_1": "#93C1C3", "boot_glow_2": "#BBC2F4", "boot_glow_3": "#73ACA7",
+        "boot_glow_1": "#EDB77B", "boot_glow_2": "#FEAAB5", "boot_glow_3": "#FFAD91",
     }
     # Night peek: warm amber on pure black, no blue. hairline is the moon's
     # unlit side.
