@@ -1,0 +1,16 @@
+// Eos: the desk client's power dialog may restart and shut down the Pi.
+// The client is a systemd user unit without a login session, so logind asks
+// polkit, which would want a password. Members of the group eos-power may,
+// for these four actions only; no user name in the repo, claude-ro is not a
+// member. Copied to /etc/polkit-1/rules.d/ (host-setup.sh --apply).
+polkit.addRule(function (action, subject) {
+    var allowed = [
+        "org.freedesktop.login1.reboot",
+        "org.freedesktop.login1.reboot-multiple-sessions",
+        "org.freedesktop.login1.power-off",
+        "org.freedesktop.login1.power-off-multiple-sessions"
+    ];
+    if (allowed.indexOf(action.id) >= 0 && subject.isInGroup("eos-power")) {
+        return polkit.Result.YES;
+    }
+});

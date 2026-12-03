@@ -374,6 +374,39 @@ Still open:
   If the client does not start, the panel shows the retained splash or the
   empty console: `eos-panel off` over SSH darkens it.
 
+### Options and power
+
+In `ACTIVE` the footer carries a gear (options page) and a power symbol
+(power dialog) on its right, never on `STANDBY` or at night. Tap targets
+are at least 96 px (~11.6 mm) wherever the drawn control is smaller.
+
+Options page: brightness of standby, active and night peek (5 % steps, the
+panel shows a new level for 2 s), night start and end (15 min steps) and
+the standby contrast (`high`: no grey text on `STANDBY`). Every change
+applies and saves at once to `~/.config/desk-display/settings.yml`, only
+the keys that differ from `desk.yml`, written safe against a power cut
+(temporary file, fsync, rename). A deploy never touches it; "Reset to
+defaults" deletes it; a broken or hand-edited file falls back to
+`desk.yml` per key, with a warning in the journal. No orientation switch:
+the splash and console follow `config.txt`, which the client cannot change.
+
+Power dialog, two steps: Restart / Shut down / Cancel, then "… Eos now?"
+with the confirm button on the side the choice was not on and Cancel in
+its place, so a double tap cancels. A tap beside the dialog or 10 s
+without one cancels too. On confirm the panel shows "Restarting…" or
+"Shutting down…" over the boot glow, then the client runs `systemctl
+reboot` / `poweroff`. Only with the `kmsdrm` backend: in a workstation
+window the dialog answers "Only on Eos" instead. The client has no login
+session, so logind asks polkit: `eos/polkit/50-eos-power.rules` allows
+exactly these actions for the group `eos-power` (no user name in the repo;
+`claude-ro` is not a member). Setup, once:
+
+```bash
+shared/scripts/host-setup.sh --apply        # copies the polkit rule
+sudo groupadd --system eos-power && sudo usermod -aG eos-power "$USER"
+sudo reboot                                 # the lingering user manager picks up the group
+```
+
 ### Boot splash
 
 Plymouth (`eos/plymouth/`, a script theme) shows the start of the desk

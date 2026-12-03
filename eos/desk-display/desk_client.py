@@ -382,6 +382,10 @@ class Theme:
             "agenda_time": self._font(mono, 26),
             "banner": self._font(sans, 32, bold=True),
             "wordmark": self._font(sans, 84),
+            # Options page and power dialog.
+            "heading": self._font(sans, 36, bold=True),
+            "button": self._font(sans, 32, bold=True),
+            "stepper": self._font(mono, 44),
         }
 
     @staticmethod
@@ -542,6 +546,9 @@ class Painter:
         self._skeletons: dict[tuple, pygame.Surface] = {}
         # Where home() put each of BOOT_PARTS, for the boot screen.
         self.parts: dict[str, pygame.Rect] = {}
+        # Tap targets of the frame just drawn: (rect, action) for App.press.
+        self.hits: list[tuple[pygame.Rect, tuple]] = []
+        self._icons: dict[tuple, pygame.Surface] = {}
         self.width, self.height = surface.get_size()
         # Cards end here; the footer below starts with a hairline.
         self.content_bottom = self.height - 108
@@ -778,7 +785,9 @@ class Painter:
 
     # -- overlays -----------------------------------------------------------
 
-    def footer(self, state: State, f: Frame) -> None:
+    def footer(self, state: State, f: Frame, icons: bool = False) -> None:
+        """icons: gear and power sit on the right (ACTIVE), notes end
+        left of them."""
         y = self.height - 72
         pygame.draw.line(self.s, self.t.hairline, (64, y - 20),
                          (self.width - 64, y - 20))
@@ -807,9 +816,9 @@ class Painter:
             elif age > f.calendar_stale_after:
                 notes.append(f"{name.title()} calendar {age_text(age)} old")
         if notes:
+            right = self.width - 64 - (self.FOOTER_ICONS_W if icons else 0)
             self.text("label", " · ".join(notes), self.t.warning,
-                      (self.width - 64, y), "topright",
-                      max_width=self.width - 64 - left.right - 48)
+                      (right, y), "topright", max_width=right - left.right - 48)
 
     def banner(self, alert: dict) -> None:
         pygame.draw.rect(self.s, self.t.critical, (0, 0, self.width, 64))
@@ -926,6 +935,158 @@ class Painter:
         mark.set_alpha(alpha)
         self.s.blit(mark, mark.get_rect(center=(self.width // 2, self.height // 2 - 10)))
 
+    # -- options page and power dialog --------------------------------------
+
+    HIT = 96                     # minimum tap target, ~11.6 mm on the panel
+    FOOTER_ICONS_W = 220         # gear and power with their tap areas
+
+    def icon(self, kind: str, size: int, colour) -> pygame.Surface:
+        """Gear, power or close, drawn at 4x and scaled down for smooth
+        curves (pygame draws thick arcs without anti-aliasing). Cached."""
+        key = (kind, size, tuple(colour))
+        if key not in self._icons:
+            s = 4 * size
+            big = pygame.Surface((s, s), pygame.SRCALPHA)
+            c, r, lw = s // 2, int(s * 0.36), max(1, int(s * 0.09))
+            if kind == "power":
+                rect = pygame.Rect(c - r, c - r, 2 * r, 2 * r)
+                pygame.draw.arc(big, colour, rect, math.radians(125), math.radians(415), lw)
+                pygame.draw.line(big, colour, (c, c - int(r * 1.15)), (c, c - int(r * 0.15)), lw)
+            elif kind == "gear":
+                for k in range(8):
+                    a, half = 2 * math.pi * k / 8, s * 0.075
+                    ca, sa = math.cos(a), math.sin(a)
+                    tooth = [(c + ca * d - sa * w, c + sa * d + ca * w)
+                             for d, w in ((r * 0.75, half), (r * 1.2, half),
+                                          (r * 1.2, -half), (r * 0.75, -half))]
+                    pygame.draw.polygon(big, colour, tooth)
+                pygame.draw.circle(big, colour, (c, c), int(r * 0.88))
+                pygame.draw.circle(big, (0, 0, 0, 0), (c, c), int(r * 0.4))
+            else:                                   # close
+                d = int(r * 0.8)
+                pygame.draw.line(big, colour, (c - d, c - d), (c + d, c + d), lw)
+                pygame.draw.line(big, colour, (c - d, c + d), (c + d, c - d), lw)
+            self._icons[key] = pygame.transform.smoothscale(big, (size, size))
+        return self._icons[key]
+
+    def hit(self, rect: pygame.Rect, action: tuple) -> None:
+        """A tap target, grown to at least HIT x HIT around its centre."""
+        grown = rect.inflate(max(0, self.HIT - rect.w), max(0, self.HIT - rect.h))
+        self.hits.append((grown, action))
+
+    def footer_icons(self) -> None:
+        """Gear (options) and power (dialog) on the footer's text line."""
+        y = self.height - 72 + 16
+        for kind, cx, target in (("gear", self.width - 64 - 20 - 96, "options"),
+                                 ("power", self.width - 64 - 20, "power")):
+            image = self.icon(kind, 40, self.t.muted)
+            rect = self.s.blit(image, image.get_rect(center=(cx, y)))
+            self.hit(rect, ("open", target))
+
+    def button(self, rect: pygame.Rect, text: str, fill, action: tuple,
+               colour=None, border: bool = True) -> None:
+        pygame.draw.rect(self.s, fill, rect, border_radius=14)
+        if border:
+            pygame.draw.rect(self.s, self.t.hairline, rect, width=2, border_radius=14)
+        image = self.t.fonts["button"].render(text, True, colour or self.t.text)
+        self.s.blit(image, image.get_rect(center=rect.center))
+        self.hit(rect, action)
+
+    def stepper(self, right: int, y: int, key: str, value: str) -> None:
+        """- value + , right-aligned; the buttons show 72 px, tap 96."""
+        plus = pygame.Rect(right - 72, y - 36, 72, 72)
+        minus = pygame.Rect(plus.x - 72 - 168, y - 36, 72, 72)
+        for rect, sign, direction in ((minus, "−", -1), (plus, "+", 1)):
+            pygame.draw.rect(self.s, self.t.flip_top, rect, border_radius=12)
+            self.text("stepper", sign, self.t.text, rect.center, "center")
+            self.hit(rect, ("step", key, direction))
+        self.text("stepper", value, self.t.text, ((minus.right + plus.x) // 2, y), "center")
+
+    def segmented(self, right: int, y: int, key: str, options: tuple, chosen: str) -> None:
+        width = 150
+        x = right - width * len(options)
+        pygame.draw.rect(self.s, self.t.flip_top, (x, y - 36, width * len(options), 72),
+                         border_radius=12)
+        for i, option in enumerate(options):
+            rect = pygame.Rect(x + i * width, y - 36, width, 72)
+            if option == chosen:
+                pygame.draw.rect(self.s, self.t.accent, rect.inflate(-8, -8), border_radius=10)
+            self.text("label", option.title(), self.t.bg if option == chosen else self.t.text,
+                      rect.center, "center")
+            self.hit(rect, ("set", key, option))
+
+    def options(self, settings: dict, saved: bool) -> None:
+        """Settings page: brightness, night times, standby contrast. Every
+        change applies and saves at once (App.change_settings)."""
+        t = self.t
+        self.text("heading", "Settings", t.text, (64, 40))
+        close = self.icon("close", 40, t.muted)
+        self.hit(self.s.blit(close, close.get_rect(center=(self.width - 64 - 20, 64))),
+                 ("close",))
+        box = self.card(pygame.Rect(64, 120, 640, 470), "Brightness")
+        for i, (key, label) in enumerate((("standby", "Standby"), ("active", "Active"),
+                                          ("night_peek", "Night peek"))):
+            y = box.y + 60 + i * 130
+            self.text("event", label, t.text, (box.x, y), "midleft")
+            self.stepper(box.right, y, key, f"{round(settings[key] * 100)} %")
+        box = self.card(pygame.Rect(736, 120, 480, 300), "Night")
+        for i, (key, label) in enumerate((("night_start", "Start"), ("night_end", "End"))):
+            y = box.y + 60 + i * 120
+            self.text("event", label, t.text, (box.x, y), "midleft")
+            self.stepper(box.right, y, key, settings[key])
+        box = self.card(pygame.Rect(736, 440, 480, 150), "Standby contrast")
+        self.segmented(box.right, box.y + 36, "contrast", CONTRASTS, settings["contrast"])
+        reset = self.text("label", "Reset to defaults", t.muted, (64, self.height - 82))
+        self.hit(reset.inflate(32, 0), ("reset",))
+        if saved:
+            self.text("label", "Saved", t.muted, (self.width - 64, self.height - 82), "topright")
+
+    def power_dialog(self, stage: str, action: str, error: str) -> None:
+        """Two steps: choose, then confirm. The confirm button takes the side
+        the choice was not on, and Cancel takes its place: a double tap on
+        the choice lands on Cancel. A tap beside the panel cancels too."""
+        t = self.t
+        shade = pygame.Surface(self.s.get_size())
+        shade.fill((0, 0, 0))
+        shade.set_alpha(170)
+        self.s.blit(shade, (0, 0))
+        panel = pygame.Rect(self.width // 2 - 340, self.height // 2 - 190, 680, 380)
+        pygame.draw.rect(self.s, t.surface, panel, border_radius=18)
+        pygame.draw.rect(self.s, t.hairline, panel, width=2, border_radius=18)
+        self.hits.append((panel, ("none",)))        # the panel itself does not cancel
+        left = pygame.Rect(panel.x + 40, panel.y + 120, 280, 120)
+        right = pygame.Rect(panel.right - 320, panel.y + 120, 280, 120)
+        verb = {"restart": "Restart", "shutdown": "Shut down"}.get(action, "Power")
+        title_at = (panel.centerx, panel.y + 32)
+        if stage == "power":
+            self.text("heading", "Eos", t.text, title_at, "midtop")
+            self.button(left, "Restart", t.flip_top, ("choose", "restart"))
+            self.button(right, "Shut down", t.flip_top, ("choose", "shutdown"))
+            self.button(pygame.Rect(panel.centerx - 140, panel.bottom - 100, 280, 72),
+                        "Cancel", t.surface, ("close",), colour=t.muted, border=False)
+        elif stage == "confirm":
+            self.text("heading", f"{verb} Eos now?", t.text, title_at, "midtop")
+            note = ("Unplug once the screen is dark." if action == "shutdown"
+                    else "Back in about half a minute.")
+            self.text("label", note, t.muted, (panel.centerx, panel.y + 86), "midtop")
+            chosen, other = (right, left) if action == "shutdown" else (left, right)
+            fill, colour = ((t.critical, t.text) if action == "shutdown" else (t.accent, t.bg))
+            self.button(other.move(0, 30), verb, fill, ("confirm",), colour=colour, border=False)
+            self.button(chosen.move(0, 30), "Cancel", t.flip_top, ("close",))
+        else:                                        # failed
+            self.text("heading", f"{verb} failed", t.text, title_at, "midtop")
+            self.text("label", error, t.muted, (panel.centerx, panel.y + 100), "midtop",
+                      max_width=panel.w - 80)
+            self.button(pygame.Rect(panel.centerx - 140, panel.bottom - 130, 280, 90),
+                        "OK", t.flip_top, ("close",))
+
+    def power_busy(self, now: float, action: str) -> None:
+        """While systemd stops everything: the boot glow and a line."""
+        self.glow_field(now, 1.0)
+        self.wordmark(255)
+        text = "Restarting…" if action == "restart" else "Shutting down…"
+        self.text("label", text, self.t.muted, (self.width // 2, self.height // 2 + 50), "midtop")
+
     GLOW_RADIUS = 72
 
     def _glow_sprite(self) -> pygame.Surface:
@@ -972,6 +1133,76 @@ class Painter:
 # drawing ten a second only to wait for touches took a third of a core.
 IDLE_FRAME_S = 1.0
 IDLE_POLL_HZ = 20
+
+
+# What the options page changed, on Eos only: desk.yml in the checkout holds
+# the defaults, a deploy never touches this file, "Reset to defaults" deletes
+# it. Only the keys that differ from desk.yml are kept.
+SETTINGS_PATH = Path.home() / ".config" / "desk-display" / "settings.yml"
+SETTING_LEVELS = ("standby", "active", "night_peek")       # brightness, 0.05..1
+SETTING_TIMES = ("night_start", "night_end")                # "HH:MM"
+CONTRASTS = ("normal", "high")
+
+
+def load_settings(path: Path, defaults: dict) -> dict:
+    """defaults with the valid values of path laid over them."""
+    settings = dict(defaults)
+    try:
+        stored = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except FileNotFoundError:
+        return settings
+    except (OSError, yaml.YAMLError) as exc:
+        LOG.warning("ignoring %s: %s", path, exc)
+        return settings
+    for key, value in (stored.items() if isinstance(stored, dict) else ()):
+        try:
+            if key in SETTING_LEVELS:
+                value = min(1.0, max(0.05, float(value)))
+            elif key in SETTING_TIMES:
+                parse_clock(value)
+            elif key == "contrast" and value not in CONTRASTS:
+                raise ValueError(value)
+            elif key not in defaults:
+                raise KeyError(key)
+        except (TypeError, ValueError, KeyError) as exc:
+            LOG.warning("ignoring setting %s=%r in %s: %s", key, value, path, exc)
+            continue
+        settings[key] = value
+    return settings
+
+
+def save_settings(path: Path, settings: dict, defaults: dict) -> None:
+    """Keep what differs from desk.yml, safe against a power cut: write a
+    temporary file, fsync, rename, fsync the directory. A power cut right
+    after boot once left NetworkManager's files at 0 bytes (2026-11-22)."""
+    changed = {key: value for key, value in settings.items() if value != defaults[key]}
+    try:
+        if not changed:
+            path.unlink(missing_ok=True)
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        with temporary.open("w", encoding="utf-8") as handle:
+            yaml.safe_dump(changed, handle, default_flow_style=False)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        directory = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    except OSError as exc:
+        LOG.warning("cannot save settings to %s: %s", path, exc)
+
+
+def step_setting(key: str, value: Any, direction: int) -> Any:
+    """One step of a stepper: 5 % brightness, 15 min night times."""
+    if key in SETTING_LEVELS:
+        return round(min(1.0, max(0.05, value + 0.05 * direction)), 2)
+    clock = parse_clock(value)
+    minutes = (clock.hour * 60 + clock.minute + 15 * direction) % (24 * 60)
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
 PLYMOUTH_PID = Path("/run/plymouth/pid")
@@ -1185,15 +1416,30 @@ class App:
         self.co2_critical = float(config.get("climate.co2_critical", 1400))
         self.active_timeout = parse_duration(config.get("timeouts.active"), 60.0)
         self.peek_timeout = parse_duration(config.get("timeouts.peek"), 15.0)
-        self.night_start = parse_clock(config.get("night.start", "23:00"))
-        self.night_end = parse_clock(config.get("night.end", "07:00"))
-        self.levels = {
-            STANDBY: float(config.get("brightness.standby", 0.15)),
-            ACTIVE: float(config.get("brightness.active", 1.0)),
-            NIGHT: 0.0,
-            NIGHT_PEEK: float(config.get("brightness.night_peek", 0.05)),
-            BOOT: float(config.get("brightness.boot", 0.4)),
+        self.levels = {NIGHT: 0.0, BOOT: float(config.get("brightness.boot", 0.4))}
+        # What the options page changes: desk.yml gives the defaults,
+        # SETTINGS_PATH what was changed on the panel (apply_settings fills
+        # levels, night times and the standby contrast).
+        self.defaults = {
+            "standby": float(config.get("brightness.standby", 0.15)),
+            "active": float(config.get("brightness.active", 1.0)),
+            "night_peek": float(config.get("brightness.night_peek", 0.05)),
+            "night_start": config.get("night.start", "23:00"),
+            "night_end": config.get("night.end", "07:00"),
+            "contrast": config.get("display.standby_contrast", "normal"),
         }
+        self.settings = load_settings(SETTINGS_PATH, self.defaults)
+        self.apply_settings()
+        # Options page and power dialog, ACTIVE only: None, "options",
+        # "power" (choose), "confirm", "busy" (command sent) or "failed".
+        self.backend = backend
+        self.overlay: str | None = None
+        self.overlay_at = 0.0
+        self.power_action: str | None = None        # "restart" or "shutdown"
+        self.power_request: str | None = None       # run after the next frame
+        self.power_error = ""
+        self.preview: tuple[float, float] | None = None   # level shown until
+        self.saved_at = -math.inf
         # Left on the panel when the client stops (unless switched off):
         # systemd-backlight restores it at boot, for Plymouth's splash.
         self.splash_level = float(config.get("brightness.splash", 0.15))
@@ -1287,9 +1533,19 @@ class App:
             return start <= t < end
         return t >= start or t < end      # window across midnight
 
+    def apply_settings(self) -> None:
+        s = self.settings
+        self.levels.update({STANDBY: s["standby"], ACTIVE: s["active"],
+                            NIGHT_PEEK: s["night_peek"]})
+        self.night_start = parse_clock(s["night_start"])
+        self.night_end = parse_clock(s["night_end"])
+        self.high_contrast = s["contrast"] == "high"
+
     def transition(self, target: str, now: float) -> None:
         if target != self.mode:
             LOG.info("%s -> %s", self.mode, target)
+            if target != ACTIVE and self.overlay != "busy":
+                self.overlay = None       # back to standby: page and dialog close
             self.mode = target
             self.entered_at = now
             # The brightness ramp to the new level starts now. At rest the
@@ -1364,7 +1620,7 @@ class App:
 
     # -- input --------------------------------------------------------------
 
-    def tap(self, now: float) -> None:
+    def tap(self, now: float, pos: tuple[int, int] | None = None) -> None:
         if self.mode == NIGHT:
             self.transition(NIGHT_PEEK, now)
         elif self.mode == STANDBY:
@@ -1372,9 +1628,84 @@ class App:
             self.transition(ACTIVE, now)
         elif self.mode == NIGHT_PEEK:
             self.entered_at = now         # stays lit while being looked at
-        # ACTIVE: a tap only resets the timeout until tiles get detail views.
+        elif self.mode == ACTIVE and pos is not None:
+            self.press(pos, now)
+
+    def press(self, pos: tuple[int, int], now: float) -> None:
+        """A tap in ACTIVE: whatever the last frame drew there (Painter.hits),
+        else nothing but the reset timeout. A tap beside the power dialog
+        cancels it."""
+        for rect, action in reversed(self.painter.hits):
+            if rect.collidepoint(pos):
+                self.act(action, now)
+                return
+        if self.overlay in ("power", "confirm", "failed"):
+            self.open_overlay(None, now)
+
+    def open_overlay(self, overlay: str | None, now: float) -> None:
+        self.overlay, self.overlay_at = overlay, now
+
+    def act(self, action: tuple, now: float) -> None:
+        kind = action[0]
+        if kind == "open":
+            self.open_overlay(action[1], now)
+        elif kind == "close":
+            self.open_overlay(None, now)
+        elif kind in ("step", "set"):
+            key = action[1]
+            value = (step_setting(key, self.settings[key], action[2]) if kind == "step"
+                     else action[2])
+            self.change_settings({key: value}, now)
+            if key in SETTING_LEVELS:
+                # Show the level for a moment, even the standby one while active.
+                self.preview = (value, now + 2.0)
+        elif kind == "reset":
+            self.change_settings(dict(self.defaults), now)
+        elif kind == "choose":
+            self.power_action = action[1]
+            self.open_overlay("confirm", now)
+        elif kind == "confirm":
+            self.open_overlay("busy", now)
+            self.power_request = self.power_action
+
+    def change_settings(self, values: dict, now: float) -> None:
+        self.settings.update(values)
+        self.apply_settings()
+        save_settings(SETTINGS_PATH, self.settings, self.defaults)
+        self.saved_at = now
+
+    def expire_overlay(self, now: float) -> None:
+        """The power dialog cancels itself after 10 s without a tap."""
+        if self.overlay in ("power", "confirm", "failed") and now - self.overlay_at > 10.0:
+            self.open_overlay(None, now)
+
+    def run_power(self, action: str) -> None:
+        """systemctl reboot/poweroff; polkit lets the group eos-power
+        (eos/polkit/). Only on the panel: a workstation preview must never
+        shut down the workstation."""
+        self.power_request = None
+        command = ["systemctl", "reboot" if action == "restart" else "poweroff"]
+        if self.backend != "kmsdrm":
+            error = f"Only on Eos (would run: {' '.join(command)})"
+        else:
+            LOG.info("power dialog: %s", " ".join(command))
+            try:
+                result = subprocess.run(command, capture_output=True, text=True,
+                                        timeout=15, check=False)
+            except (OSError, subprocess.SubprocessError) as exc:
+                error = str(exc)
+            else:
+                if result.returncode == 0:
+                    return                # systemd stops this client shortly
+                lines = result.stderr.strip().splitlines()
+                error = lines[-1] if lines else f"exit code {result.returncode}"
+        LOG.error("power dialog: %s failed: %s", action, error)
+        self.power_error = error
+        self.open_overlay("failed", time.monotonic())
 
     def swipe(self, direction: int, now: float) -> None:
+        if self.mode == ACTIVE and self.overlay:
+            return                        # no paging under the options or a dialog
         if self.mode == ACTIVE:
             if self.slide_s > 0:
                 # The surface still holds the outgoing page's last frame.
@@ -1401,17 +1732,19 @@ class App:
             elif event.type in (pygame.MOUSEBUTTONUP, pygame.FINGERUP):
                 if self.touch_start is None:
                     continue
-                (start_x, _), _ = self.touch_start
+                start, _ = self.touch_start
                 self.touch_start = None
                 self.last_input = now
                 self.forced = None
-                dx = self._event_pos(event)[0] - start_x
+                dx = self._event_pos(event)[0] - start[0]
                 if abs(dx) >= self.swipe_px:
                     # Swipe left means "forward": the next page comes in from
                     # the right, following the finger.
                     self.swipe(-1 if dx > 0 else 1, now)
                 else:
-                    self.tap(now)
+                    # Where the finger went down: a tap that drifts a little
+                    # still hits the button it started on.
+                    self.tap(now, start)
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_q:
                     self.stop()
@@ -1480,11 +1813,30 @@ class App:
             co2_critical=self.co2_critical,
         )
         p = self.painter
+        p.hits.clear()                    # this frame's tap targets, see press()
         self.shift = shift_offset(int(wall.timestamp() // 60), self.shift_px)
         self.surface.fill(p.t.bg if self.mode != NIGHT else (0, 0, 0))
         if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
             self.slide = None
-        if self.mode == BOOT:
+        muted = p.t.muted
+        if self.mode == STANDBY and self.high_contrast:
+            p.t.muted = p.t.text          # standby contrast "high": no grey text
+        try:
+            self.draw_screen(now, state, frame)
+        finally:
+            p.t.muted = muted
+        level = self.ramp_level(now)
+        if self.backlight.emulated:
+            p.shade(level)
+        self.backlight.set(level)
+
+    def draw_screen(self, now: float, state: State, frame: Frame) -> None:
+        p = self.painter
+        if self.mode == ACTIVE and self.overlay == "options":
+            p.options(self.settings, saved=now - self.saved_at < 2.0)
+        elif self.mode == ACTIVE and self.overlay == "busy":
+            p.power_busy(now, self.power_action or "")
+        elif self.mode == BOOT:
             self.boot_frame(now, state, frame)
         elif self.mode == NIGHT_PEEK:
             p.peek(state, frame)
@@ -1504,18 +1856,19 @@ class App:
                 self.compose_page(now)
             else:
                 getattr(p, page)(state, frame, top)
-            p.footer(state, frame)
+            icons = self.mode == ACTIVE and not self.overlay
+            p.footer(state, frame, icons=icons)
             if critical:
                 p.banner(critical)
             if self.mode == ACTIVE:
                 p.pager(self.page)
-            if self.glow_at and self.touch_s > 0:
-                (x, y), start = self.glow_at
-                p.glow((x, y), (now - start) / self.touch_s)
-        level = self.ramp_level(now)
-        if self.backlight.emulated:
-            p.shade(level)
-        self.backlight.set(level)
+            if icons:
+                p.footer_icons()
+            if self.mode == ACTIVE and self.overlay in ("power", "confirm", "failed"):
+                p.power_dialog(self.overlay, self.power_action or "", self.power_error)
+        if self.glow_at and self.touch_s > 0 and self.mode in (STANDBY, ACTIVE):
+            (x, y), start = self.glow_at
+            p.glow((x, y), (now - start) / self.touch_s)
 
     def boot_frame(self, now: float, state: State, frame: Frame) -> None:
         """Glow, skeleton and wordmark, with each part of the real standby
@@ -1567,6 +1920,10 @@ class App:
         """Brightness moves towards the mode's level instead of jumping:
         up over animation.wake, down over animation.dim (full range)."""
         target = self.levels[self.mode]
+        if self.preview and (self.mode != ACTIVE or now >= self.preview[1]):
+            self.preview = None
+        if self.preview:
+            target = self.preview[0]      # a brightness just set on the options page
         if self.mode == BOOT:
             # The panel comes up from dark (eos/udev/) with the intro.
             rise_s = self.boot_intro_s or self.boot_reveal_s or 0.5
@@ -1591,6 +1948,7 @@ class App:
     def animating(self, now: float) -> bool:
         return (self.painter.flip.animating(now)
                 or self.mode == BOOT          # the glow never stops drifting
+                or self.overlay == "busy"     # nor while Eos shuts down
                 or self.slide is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
                 or self.level != self.levels[self.mode])
@@ -1615,8 +1973,10 @@ class App:
                 touched = self.handle_events(now)
                 self.source.poll(now)
                 self.transition(self.resolve(now, wall), now)
+                self.expire_overlay(now)
                 moving = self.animating(now)
-                key = (self.mode, self.page, wall.replace(second=0, microsecond=0))
+                key = (self.mode, self.page, self.overlay,
+                       wall.replace(second=0, microsecond=0))
                 # At rest one frame a second is enough: new data shows within
                 # it. Input, a new minute (the flip starts on time) and a mode
                 # change draw at once.
@@ -1643,6 +2003,9 @@ class App:
                         LOG.info("start-up, seconds since boot: %s",
                                  ", ".join(f"{step} {at:.1f}" for step, at in STARTUP.items()))
                     drawn, next_frame = key, now + IDLE_FRAME_S
+                    if self.power_request:
+                        # After "Shutting down…" is on the panel.
+                        self.run_power(self.power_request)
                 still = self.animating(now)
                 if debug:
                     stats = frame_stats(stats, now, moving)
@@ -1742,6 +2105,18 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("boot-filling", intro + 3.0, ("clock", "date", "climate0"))):
         app.mode, app.entered_at, app.level = BOOT, now - since, None
         app.boot_ready_at = dict.fromkeys(ready, now - since)
+        app.render(now, day)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    # Options page and the two steps of the power dialog.
+    for name, overlay, action in (("options", "options", None),
+                                  ("power-choose", "power", None),
+                                  ("power-confirm", "confirm", "shutdown")):
+        app.mode, app.page, app.level = ACTIVE, 0, None
+        app.overlay, app.power_action = overlay, action
+        app.source.state.data = fresh(base, day)
+        app.source.state.fetched_at = now
         app.render(now, day)
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))

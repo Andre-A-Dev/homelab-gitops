@@ -21,6 +21,11 @@ display:
   # Against LCD image retention the whole frame steps to another offset
   # within this many pixels every minute. 0 disables it.
   shift_px: 3
+  # "high" draws the grey (muted) texts in the text colour on STANDBY.
+  # This, brightness.standby/active/night_peek and night.start/end are the
+  # defaults of the options page; what is changed there lives on Eos in
+  # ~/.config/desk-display/settings.yml and wins over this file.
+  standby_contrast: normal
 
 source:
   # Eos collects its own data in a background thread (sources.py):

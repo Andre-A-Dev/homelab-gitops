@@ -324,6 +324,7 @@ case "$HOST" in
       "eos/timesyncd/50-eos-retry.conf|/etc/systemd/timesyncd.conf.d/50-eos-retry.conf"   # NTP soon after WLAN at boot
       "eos/plymouth/plymouthd.conf|/etc/plymouth/plymouthd.conf"   # then sudo update-initramfs -u
       "eos/systemd/plymouth-quit.service.d/retain-splash.conf|/etc/systemd/system/plymouth-quit.service.d/retain-splash.conf"
+      "eos/polkit/50-eos-power.rules|/etc/polkit-1/rules.d/50-eos-power.rules"   # power dialog, group eos-power
     )
     # Plymouth theme, one copy per file: the initramfs takes copies, so a
     # link into the home directory would be empty there.
@@ -358,7 +359,8 @@ case "$HOST" in
       "/var/log/webhook-handler.log|written by gitea-webhook-handler.sh as the login user"
       "/var/lib/prometheus/node-exporter|created by prometheus-node-exporter"
     )
-    GROUPS_NEEDED=(video render input)  # manual client runs: backlight, DRM, touch
+    GROUPS_NEEDED=(video render input   # manual client runs: backlight, DRM, touch
+                   eos-power)           # power dialog (eos/polkit/); reboot after adding
     BOOT_CONFIG=/boot/firmware/config.txt
     BOOT_LINES=(
       # Touch Display 2 loaded explicitly instead of display_auto_detect=1,
@@ -644,8 +646,10 @@ check_groups() {
   for g in "${GROUPS_NEEDED[@]}"; do
     if id -nG | tr ' ' '\n' | grep -qx "$g"; then
       say OK "group $g"
-    else
+    elif getent group "$g" > /dev/null; then
       say MISSING "group $g" "sudo usermod -aG $g $USER, then log in again"
+    else
+      say MISSING "group $g (does not exist)" "sudo groupadd --system $g && sudo usermod -aG $g $USER, then log in again"
     fi
   done
 }
