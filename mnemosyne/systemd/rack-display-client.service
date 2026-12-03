@@ -11,6 +11,10 @@ SupplementaryGroups=video render input
 WorkingDirectory=/home/<user>/homelab-infra/mnemosyne/stacks/rack-display
 Environment=RACK_DISPLAY_CONFIG=display.yml
 Environment=SDL_VIDEODRIVER=kmsdrm
+# /var/lib/rack-display, owned by User=, passed as $STATE_DIRECTORY: when
+# the notification centre was last opened (feed_read). Not backed up: a
+# lost marker only shows the feed as new once.
+StateDirectory=rack-display
 ExecStart=/usr/bin/python3 display_client.py
 Restart=always
 RestartSec=5

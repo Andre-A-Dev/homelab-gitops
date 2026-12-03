@@ -129,3 +129,8 @@ animation:
   fade: 180ms
   ring: 250ms
   pager: 1.5s
+  # The notification centre's shade, the whole way; a drag that lets go
+  # takes the rest of it. While something is unread the pill pulses again
+  # this often (0: only once).
+  shade: 300ms
+  pill_repeat: 120s

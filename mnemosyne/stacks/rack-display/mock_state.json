@@ -20,5 +20,19 @@
     { "label": "Cellar",  "value": 18.4, "unit": "C" },
     { "label": "Chamber", "value": 21.9, "unit": "C" },
     { "label": "Flow",    "value": 38.0, "unit": "C" }
-  ]
+  ],
+  "feed": {
+    "days": 7,
+    "backups_at": 1788840300,
+    "items": [
+      { "at": 1788840120, "kind": "backup", "title": "Backups ok", "severity": "ok",
+        "detail": "local 02:16 · offsite 02:16, 06:02 · verified 04:02" },
+      { "at": 1788814080, "start": 1788813660, "kind": "alert", "title": "NodeDown resolved",
+        "severity": "warning", "detail": "eos · Host unreachable" },
+      { "at": 1788753660, "kind": "backup", "title": "Backups ok", "severity": "ok",
+        "detail": "local 02:15 · offsite 02:15, 06:01 · verified 04:02" },
+      { "at": 1788667440, "kind": "backup", "title": "Backup check failed", "severity": "warning",
+        "detail": "local 02:15 · offsite failed · verified 04:02" }
+    ]
+  }
 }

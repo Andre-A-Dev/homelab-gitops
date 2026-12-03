@@ -15,6 +15,10 @@ The page "system" is drawn here too, not in panels/: host facts, stay awake,
 restarting this client and restarting or shutting down Mnemosyne. Its buttons
 answer the panel only; mirror clicks carry no position and never reach them.
 
+The notification centre (#95) is a shade over DASHBOARD, pulled down from the
+top or opened by a tap on its pill: what fires now, then the collector's feed
+of the last days on sheets of two columns. Opening it marks the feed read.
+
 Dry run on a desktop:
     RACK_DISPLAY_BACKEND=window \\
     RACK_DISPLAY_STATE=file://$PWD/mock_state.json \\
@@ -75,6 +79,30 @@ FLICK_PX_S = 400.0
 # A finger still down keeps input polled at display.fps; should its lift
 # get lost, the panel drops back to its rest rate after this long.
 TOUCH_LOST_S = 10.0
+# The notification centre (#95) is a shade over the dashboard: a finger
+# moving down by PULL_SLOP_PX, clearly more than sideways, from the top
+# PULL_ZONE_PX (~12 mm) pulls it, on DASHBOARD or IDLE; on the open centre
+# moving up pushes it back, from anywhere. Let go, it goes the way a flick
+# sent it, else open past a third (pulled) or two thirds (pushed).
+PULL_ZONE_PX = 80
+PULL_SLOP_PX = 16
+# The pill is its handle, at the top centre while it is closed; a tap
+# within PILL_TAP of it opens the centre. Below 56 px: the system page's
+# buttons start at 70.
+PILL_Y = 12
+PILL_W, PILL_W_NEW, PILL_H = 96, 160, 6
+PILL_TAP = (320, 56)
+# An unread feed entry makes the pill grow wide once (PILL_GROW_S), then
+# fade towards the background and back PILL_PULSES times, again every
+# animation.pill_repeat until the centre is opened. Between pulses it is
+# still: a pill pulsing on would keep the panel at display.fps.
+PILL_GROW_S = 0.45
+PILL_PULSES = 3
+PILL_PULSE_S = 1.2
+# When the centre was last opened (Unix time); newer entries are new. In
+# the unit's StateDirectory; a dry run without one keeps it in memory.
+FEED_READ_PATH = (Path(os.environ["STATE_DIRECTORY"].split(":")[0]) / "feed_read"
+                  if os.environ.get("STATE_DIRECTORY") else None)
 # Allowed for the group rack-power by mnemosyne/polkit/50-rack-power.rules.
 # "client" has no command: the process ends and Restart=always starts it again.
 POWER_COMMANDS = {"restart": ["systemctl", "reboot"],
@@ -138,6 +166,15 @@ def lerp(a: tuple[int, int, int], b: tuple[int, int, int],
     return tuple(int(x + (y - x) * t) for x, y in zip(a, b))  # type: ignore[return-value]
 
 
+def age_text(seconds: float) -> str:
+    """12 min, 5 h, 3 d."""
+    if seconds < 3600:
+        return f"{max(1, round(seconds / 60))} min"
+    if seconds < 172800:
+        return f"{round(seconds / 3600)} h"
+    return f"{round(seconds / 86400)} d"
+
+
 @dataclass
 class Config:
     raw: dict = field(default_factory=dict)
@@ -182,6 +219,15 @@ class State:
     @property
     def overall(self) -> str:
         return self.data.get("overall", "unknown")
+
+    @property
+    def feed(self) -> list[dict]:
+        """The collector's feed entries, newest first."""
+        return (self.data.get("feed") or {}).get("items", [])
+
+    @property
+    def feed_days(self) -> int:
+        return int((self.data.get("feed") or {}).get("days", 7))
 
     def age(self, now: float) -> float:
         return now - self.fetched_at if self.ever_fetched else float("inf")
@@ -599,6 +645,134 @@ class Renderer:
             return
         draw(self.canvas, state.data, now)
 
+    # -- notification centre ----------------------------------------------
+    # Two columns of 576 px: three did not fit title and time (~460 px).
+    # An entry with a detail line takes 60 px, without 40; a day header 30.
+    # Sheets instead of scrolling: the list flows down the left column, then
+    # the right one, then onto the next sheet, newest first.
+
+    CENTRE_LEFT, CENTRE_COL_W, CENTRE_GAP = 40, 576, 48
+    CENTRE_TOP, CENTRE_BOTTOM = 56, 372
+    DAY_H, ROW_H, LINE_H = 30, 60, 40
+
+    def _fit(self, text: str, font: str, width: int) -> str:
+        """text, cut to width with an ellipsis."""
+        face = self.theme.fonts[font]
+        if face.size(text)[0] <= width:
+            return text
+        while text and face.size(text + "…")[0] > width:
+            text = text[:-1]
+        return text.rstrip() + "…"
+
+    @staticmethod
+    def feed_day(at: float, wall: datetime) -> str:
+        day = datetime.fromtimestamp(at)
+        days = (wall.date() - day.date()).days
+        return "Today" if days == 0 else "Yesterday" if days == 1 else f"{day:%A} {day.day}"
+
+    def centre_sheets(self, state: State, wall: datetime) -> list[list[list[tuple]]]:
+        """The centre's sheets, each a list of up to two columns, each a list
+        of (y, day header, firing, item): what fires now first, critical
+        first, then the feed. A day that runs on into the next column
+        repeats its header there."""
+        active = sorted(state.alerts,
+                        key=lambda a: 0 if a.get("severity") == "critical" else 1)
+        rows = [(f"Active · {len(active)}", True, alert) for alert in active]
+        rows += [(self.feed_day(item.get("at", 0), wall), False, item)
+                 for item in state.feed]
+        columns: list[list[tuple]] = []
+        column: list[tuple] = []
+        y, section = self.CENTRE_TOP, None
+        for title, firing, item in rows:
+            height = self.ROW_H if firing or item.get("detail") else self.LINE_H
+            gap = 6 if section is not None and title != section else 0
+            need = height + (self.DAY_H + gap if title != section else 0)
+            if column and y + need > self.CENTRE_BOTTOM:
+                columns.append(column)
+                column, y, section, gap = [], self.CENTRE_TOP, None, 0
+            if title != section:
+                y += gap
+                column.append((y, title, False, None))
+                y, section = y + self.DAY_H, title
+            column.append((y, None, firing, item))
+            y += height
+        if column:
+            columns.append(column)
+        return [columns[i:i + 2] for i in range(0, len(columns), 2)] or [[]]
+
+    def centre(self, sheets: list, index: int, days: int, wall: datetime,
+               new_after: float) -> None:
+        """One sheet of the notification centre. Top left the time and date,
+        top right how far the feed reaches and which sheet this is. A
+        bronze dot marks an entry newer than new_after, a filled dot what
+        fires now, a ring what is over."""
+        t = self.theme
+        index = min(index, len(sheets) - 1)   # the feed shrank under an open sheet
+        self.surface.fill(t.surface)
+        clock = self._text(f"{wall:%H:%M}", "small", t.text, (self.CENTRE_LEFT, 16))
+        self._text(f"{wall:%a} {wall.day} {wall:%b}", "small", t.muted,
+                   (clock.right + 12, 16))
+        reach = f"last {days} days"
+        if len(sheets) > 1:
+            reach += f"  ·  {index + 1}/{len(sheets)}"
+        self._text(reach, "small", t.muted, (self.width - self.CENTRE_LEFT, 16), "right")
+        sheet = sheets[index]
+        if not sheet:
+            self._text(f"All systems ok  ·  nothing new in {days} days", "host",
+                       t.muted, (self.width / 2, 180), "center")
+            return
+        middle = self.width // 2
+        if len(sheet) > 1:
+            pygame.draw.line(self.surface, t.hairline,
+                             (middle, self.CENTRE_TOP), (middle, self.CENTRE_BOTTOM))
+        for number, column in enumerate(sheet):
+            left = self.CENTRE_LEFT + number * (self.CENTRE_COL_W + self.CENTRE_GAP)
+            right = left + self.CENTRE_COL_W
+            for y, title, firing, item in column:
+                if item is None:
+                    label = self._text(title, "small", t.muted, (left, y))
+                    pygame.draw.line(self.surface, t.hairline,
+                                     (label.right + 12, label.centery),
+                                     (right, label.centery))
+                else:
+                    self.centre_entry(left, right, y, firing, item, wall, new_after)
+
+    def centre_entry(self, left: int, right: int, y: int, firing: bool,
+                     item: dict, wall: datetime, new_after: float) -> None:
+        t = self.theme
+        mid = y + 16
+        if firing:
+            colour = t.status_colour(item.get("severity", ""))
+            self._dot((left + 10, mid), colour, radius=6)
+            since = item.get("since")
+            when = f"since {age_text(wall.timestamp() - since)}" if since else ""
+            title = item.get("name", "?")
+            detail = " · ".join(part for part in (item.get("instance"), item.get("summary"))
+                                if part)
+        else:
+            colour = (t.ok if item.get("kind") == "backup"
+                      and item.get("severity") == "ok"
+                      else t.status_colour(item.get("severity", "")))
+            pygame.draw.circle(self.surface, colour, (left + 10, mid), 6, 2)
+            when = f"{datetime.fromtimestamp(item.get('at', 0)):%H:%M}"
+            if item.get("start"):
+                when = f"{datetime.fromtimestamp(item['start']):%H:%M}–{when}"
+            title, detail = item.get("title", "?"), item.get("detail", "")
+        stamp = self._text(when, "small", t.muted, (right, y + 5), "right")
+        if not firing and item.get("at", 0) > new_after:
+            self._dot((stamp.left - 14, mid), t.bronze, radius=4)
+        self._text(self._fit(title, "host", stamp.left - 28 - (left + 32)), "host",
+                   t.text, (left + 32, y))
+        if detail:
+            self._text(self._fit(detail, "small", right - left - 32), "small", t.muted,
+                       (left + 32, y + 31))
+
+    def pill(self, centre: tuple[float, float], width: int, colour) -> None:
+        """The notification centre's handle."""
+        rect = pygame.Rect(0, 0, width, PILL_H)
+        rect.center = (int(centre[0]), int(centre[1]))
+        pygame.draw.rect(self.surface, colour, rect, border_radius=PILL_H // 2)
+
     # -- system page ------------------------------------------------------
     # Buttons are at least 80 px tall, ~12 mm on this panel. Every drawing
     # method returns its tap areas as (rect, action), first match wins.
@@ -918,11 +1092,40 @@ class App:
         self.drag_in = self.screen.copy()
         self.drag_in_index: int | None = None
 
+        # Notification centre (#95). The shade's lower edge in pixels from
+        # the top; while it moves, the page beneath (shade_under) and the
+        # centre (shade_over) are drawn once and only moved, as when
+        # dragging pages. shade_drag: (edge, finger y) where the pull began;
+        # shade_settle: (start, from, to, duration) of the rest of the way.
+        # Open, a sideways drag pages its sheets with the page mechanics.
+        self.centre_open = False
+        self.sheet_index = 0
+        self.shade_edge = 0.0
+        self.shade_drag: tuple[float, int] | None = None
+        self.shade_settle: tuple[float, float, float, float] | None = None
+        self.shade_under = self.screen.copy()
+        self.shade_over = self.screen.copy()
+        try:
+            self.feed_read_at = (float(FEED_READ_PATH.read_text(encoding="utf-8"))
+                                 if FEED_READ_PATH else 0.0)
+        except (OSError, ValueError):
+            self.feed_read_at = 0.0              # never opened: all of it is new
+        # The marker as it was when the centre opened: its bronze dots.
+        self.centre_new_after = self.feed_read_at
+        self.feed_seen: float | None = None      # newest entry the pill knows of
+        self.pill_grow: float | None = None
+        self.pill_pulse: float | None = None
+        self.pill_wide = False
+        self.pill_due = False
+        self.pill_next = 0.0
+
         self.anim = bool(config.get("animation.enabled", True))
         self.slide_ms = parse_duration(config.get("animation.slide"), 0.22)
         self.fade_ms = parse_duration(config.get("animation.fade"), 0.18)
         self.ring_ms = parse_duration(config.get("animation.ring"), 0.25)
         self.pager_ms = parse_duration(config.get("animation.pager"), 1.5)
+        self.shade_s = parse_duration(config.get("animation.shade"), 0.3)
+        self.pill_repeat_s = parse_duration(config.get("animation.pill_repeat"), 120.0)
         self.scratch = self.screen.copy()
         self.prev_frame: pygame.Surface | None = None
         self.trans_kind: str | None = None
@@ -1054,18 +1257,23 @@ class App:
                 self.last_touch = now
                 if self.drag_from is not None:
                     self.release_drag(None, now)   # the last finger's lift got lost
+                if self.shade_drag is not None:
+                    self.release_shade(None, now)
                 self.pointer = self._pointer(event)
                 self.touch_start = (self._event_pos(event), now)
                 if self.anim:
                     self.ring = (self.touch_start[0], now)
             elif event.type in (pygame.MOUSEMOTION, pygame.FINGERMOTION):
                 if self.touch_start is not None and self._pointer(event) == self.pointer:
-                    self.drag_page(self._event_pos(event), now)
+                    self.drag(self._event_pos(event), now)
             elif event.type in (pygame.MOUSEBUTTONUP, pygame.FINGERUP):
                 if self.touch_start is None:
                     continue
                 start, _ = self.touch_start
                 self.touch_start = None
+                if self.shade_drag is not None:
+                    self.release_shade(self._event_pos(event), now)
+                    continue
                 if self.drag_from is not None:
                     # A drag ends with the page, never as a swipe or tap.
                     self.release_drag(self._event_pos(event), now)
@@ -1104,23 +1312,41 @@ class App:
 
     # -- dragging pages -----------------------------------------------------
 
+    def drag(self, pos: tuple[int, int], now: float) -> None:
+        """A finger moving. The axis it first moves along decides, until it
+        lifts: down from the top or up on the open centre moves the shade,
+        sideways drags the page or the centre's sheet."""
+        if self.shade_drag is not None:
+            self.move_shade(pos, now)
+        elif self.drag_from is not None or not self.start_shade_drag(pos, now):
+            self.drag_page(pos, now)
+
+    @property
+    def view(self) -> tuple[int, int]:
+        """(index, count) of what a sideways drag pages: the open centre's
+        sheets or the dashboard's pages."""
+        if self.centre_open:
+            return self.sheet_index, len(self.sheets())
+        return self.page_index, len(self.pages)
+
     def drag_page(self, pos: tuple[int, int], now: float) -> None:
         """A finger moving sideways on the dashboard drags the page, the
         neighbour it uncovers coming in beside it (pages wrap around). Not
         under a dialog and not while a slide still runs: that swipe ends as
-        before (swipe)."""
+        before (swipe). On the open centre the same pages its sheets."""
         (x0, y0), _ = self.touch_start
         dx, dy = pos[0] - x0, pos[1] - y0
         if self.drag_from is None:
             if (abs(dx) < PAGE_SLOP_PX or abs(dx) < 1.5 * abs(dy)
                     or self.screen_state != DASHBOARD or self.dialog is not None
-                    or self.trans_kind is not None):
+                    or self.trans_kind is not None or self.shade_moving
+                    or self.view[1] < 2):
                 return
             self.drag_from = x0
             self.drag_track = []
             self.drag_in_index = None
             self.ring = None              # the page moves, the finger shows where
-            self.render_page(self.drag_out, self.page_index, now)
+            self.render_view(self.drag_out, self.view[0], now)
         width = self.screen.get_width()
         self.drag_dx = max(-width, min(width, pos[0] - self.drag_from))
         self.drag_track = [p for p in self.drag_track if now - p[0] < 0.1]
@@ -1136,13 +1362,23 @@ class App:
             self.renderer.dashboard(state, now, self.pages[index])
         self.renderer.retarget(self.screen)
 
+    def render_view(self, surface: pygame.Surface, index: int, now: float) -> None:
+        """Page index, or sheet index while the centre is open."""
+        if self.centre_open:
+            self.renderer.retarget(surface)
+            self.draw_centre(index)
+            self.renderer.retarget(self.screen)
+        else:
+            self.render_page(surface, index, now)
+
     def drag_neighbour(self, dx: int, now: float) -> tuple[int, int]:
         """(direction, index) of the page a drag by dx uncovers, drawn into
         drag_in once per side. Swipe left means "forward", as in swipe."""
+        current, count = self.view
         direction = -1 if dx > 0 else 1
-        index = (self.page_index + direction) % len(self.pages)
+        index = (current + direction) % count
         if index != self.drag_in_index:
-            self.render_page(self.drag_in, index, now)
+            self.render_view(self.drag_in, index, now)
             self.drag_in_index = index
         return direction, index
 
@@ -1173,9 +1409,12 @@ class App:
             onward = share >= 1 / 3
         direction, index = self.drag_neighbour(dx, now)
         if onward:
-            self.page_index = index
-            self.pager_until = now + self.pager_ms
-            LOG.info("page -> %s", self.pages[index])
+            if self.centre_open:
+                self.sheet_index = index
+            else:
+                self.page_index = index
+                self.pager_until = now + self.pager_ms
+                LOG.info("page -> %s", self.pages[index])
             self.slide_from(self.drag_out, direction, share, now)
         else:
             # Back: the neighbour leaves the way it came, the page returns.
@@ -1193,6 +1432,259 @@ class App:
         self.trans_start = now
         self.trans_dir = direction
         self.trans_from = done
+
+    # -- notification centre ------------------------------------------------
+
+    def sheets(self) -> list:
+        return self.renderer.centre_sheets(self.source.state, datetime.now())
+
+    def draw_centre(self, index: int | None = None) -> None:
+        """The centre's sheet index (default: the current one) on the
+        renderer's surface."""
+        self.renderer.centre(self.sheets(), self.sheet_index if index is None else index,
+                             self.source.state.feed_days, datetime.now(),
+                             self.centre_new_after)
+
+    @property
+    def shade_moving(self) -> bool:
+        return self.shade_drag is not None or self.shade_settle is not None
+
+    @property
+    def feed_unread(self) -> bool:
+        return any(item.get("at", 0) > self.feed_read_at
+                   for item in self.source.state.feed)
+
+    @property
+    def pill_shown(self) -> bool:
+        """The pill at its place on top: always on the dashboard, on IDLE
+        only while something is unread. Not under a dialog."""
+        if self.dialog is not None or self.centre_open or self.shade_moving:
+            return False
+        return (self.screen_state == DASHBOARD
+                or (self.screen_state == IDLE and self.feed_unread))
+
+    def opens_centre(self, pos: tuple[int, int]) -> bool:
+        """A tap on the pill, or on IDLE's alert band."""
+        x, y = pos
+        if (self.pill_shown and y < PILL_TAP[1]
+                and abs(x - self.screen.get_width() / 2) <= PILL_TAP[0] / 2):
+            return True
+        return (self.screen_state == IDLE and bool(self.source.state.alerts)
+                and y >= self.screen.get_height() - 52)
+
+    def start_shade_drag(self, pos: tuple[int, int], now: float) -> bool:
+        """Starts moving the shade if the finger moved down from the top
+        (DASHBOARD or IDLE) or up on the open centre; True if it did."""
+        (x0, y0), _ = self.touch_start
+        dx, dy = pos[0] - x0, pos[1] - y0
+        if (abs(dy) < PULL_SLOP_PX or abs(dy) < 1.5 * abs(dx)
+                or self.dialog is not None or self.shade_settle is not None):
+            return False
+        opening = (dy > 0 and y0 < PULL_ZONE_PX and not self.centre_open
+                   and self.screen_state in (DASHBOARD, IDLE))
+        closing = dy < 0 and self.centre_open and self.screen_state == DASHBOARD
+        if not (opening or closing):
+            return False
+        self.begin_shade(opening, now)
+        self.shade_drag = (self.shade_edge, y0)
+        self.move_shade(pos, now)
+        return True
+
+    def begin_shade(self, opening: bool, now: float) -> None:
+        """The shade starts to move, from closed or from the open centre:
+        the page beneath and the centre are drawn once into their buffers.
+        Opening from IDLE wakes onto the first page beneath it; the centre
+        opens on its first sheet, the newest entries."""
+        if self.screen_state != DASHBOARD:
+            self.forced = None
+            self.page_index = 0
+            self.transition(DASHBOARD, now)
+        self.entered_at = now
+        self.trans_kind, self.prev_frame = None, None
+        self.ring = None
+        self.drag_track = []
+        if opening:
+            self.centre_new_after = self.feed_read_at
+            self.sheet_index = 0
+        self.renderer.retarget(self.shade_over)
+        self.draw_centre()
+        self.renderer.retarget(self.screen)
+        self.centre_open = False
+        self.render_page(self.shade_under, self.page_index, now)
+        self.shade_edge = 0.0 if opening else float(self.screen.get_height())
+
+    def move_shade(self, pos: tuple[int, int], now: float) -> None:
+        start, y_start = self.shade_drag
+        height = self.screen.get_height()
+        self.shade_edge = float(min(height, max(0, start + pos[1] - y_start)))
+        self.drag_track = [p for p in self.drag_track if now - p[0] < 0.1]
+        self.drag_track.append((now, pos[1]))
+
+    def release_shade(self, pos: tuple[int, int] | None, now: float) -> None:
+        """The finger lifts (pos None: its lift got lost): the shade goes
+        the way a flick sent it, else open past a third of the way (pulled
+        down) or still past two thirds (pushed up)."""
+        start, _ = self.shade_drag
+        self.shade_drag = None
+        if pos is not None:
+            self.drag_track.append((now, pos[1]))
+        (t0, y0), (t1, y1) = self.drag_track[0], self.drag_track[-1]
+        speed = (y1 - y0) / (t1 - t0) if t1 - t0 > 0.01 else 0.0
+        height = self.screen.get_height()
+        if abs(speed) >= FLICK_PX_S:
+            opening = speed > 0
+        else:
+            opening = self.shade_edge > height * (1 / 3 if start == 0 else 2 / 3)
+        self.settle_shade(height if opening else 0.0, now)
+
+    def settle_shade(self, target: float, now: float) -> None:
+        """The rest of the way on its own, easing out like a page slide;
+        the whole way takes animation.shade."""
+        span = (self.shade_s * abs(target - self.shade_edge) / self.screen.get_height()
+                if self.anim else 0.0)
+        self.shade_settle = (now, self.shade_edge, target, span)
+        self.update_shade(now)
+
+    def update_shade(self, now: float) -> None:
+        """Ends a settle that arrived. Fully open marks the feed read; the
+        bronze dots keep showing what was new (centre_new_after)."""
+        if self.shade_settle is None:
+            return
+        start, _, target, span = self.shade_settle
+        if now - start < span:
+            return
+        self.shade_settle = None
+        self.shade_edge = target
+        self.entered_at = now             # using the centre restarts the timeout
+        if target <= 0:
+            return
+        self.centre_open = True
+        self.feed_read_at = time.time()
+        LOG.info("notification centre opened")
+        if FEED_READ_PATH is None:
+            return
+        try:
+            tmp = FEED_READ_PATH.with_suffix(".tmp")
+            tmp.write_text(f"{self.feed_read_at:.0f}\n", encoding="utf-8")
+            tmp.replace(FEED_READ_PATH)
+        except OSError as exc:
+            LOG.warning("feed read marker not saved: %s", exc)
+
+    def shade_at(self, now: float) -> float | None:
+        """The shade's lower edge now, None while it is not moving."""
+        if self.shade_drag is not None:
+            return self.shade_edge
+        if self.shade_settle is None:
+            return None
+        start, source, target, span = self.shade_settle
+        progress = min(1.0, (now - start) / span) if span > 0 else 1.0
+        return source + (target - source) * (1 - (1 - progress) ** 3)
+
+    def open_centre(self, now: float) -> None:
+        """A tap on the pill or the band: the shade slides down as if pulled."""
+        self.begin_shade(True, now)
+        self.settle_shade(float(self.screen.get_height()), now)
+
+    def close_centre(self, now: float) -> None:
+        self.begin_shade(False, now)
+        self.settle_shade(0.0, now)
+
+    def end_centre(self) -> None:
+        """Gone at once: the panel leaves the dashboard, or the mirror
+        picks a page."""
+        self.centre_open = False
+        self.shade_drag = self.shade_settle = None
+        self.shade_edge = 0.0
+
+    def compose_shade(self, now: float) -> None:
+        """The centre over the page beneath, its lower edge where the shade
+        is; a hairline marks the edge."""
+        edge = round(self.shade_at(now))
+        self.screen.blit(self.shade_under, (0, 0))
+        if edge > 0:
+            self.screen.blit(self.shade_over, (0, edge - self.screen.get_height()))
+            pygame.draw.line(self.screen, self.theme.hairline,
+                             (0, edge - 1), (self.screen.get_width(), edge - 1))
+
+    def go_to_sheet(self, index: int, now: float, direction: int) -> None:
+        self.sheet_index = index
+        self.entered_at = now
+        self.begin_transition("slide", now, direction)
+
+    def update_pill(self, now: float) -> None:
+        """While a feed entry is unread: the first one makes the pill grow
+        wide, then pulse; a newer one makes it pulse at once, and every
+        animation.pill_repeat it pulses again. Where the pill does not show
+        it waits and catches up once it does. Entries already there at
+        start-up (a restart) start wide and only repeat; opening the
+        centre ends it. Same as update_pill on Eos."""
+        state = self.source.state
+        if not state.ever_fetched:
+            return
+        newest = max((item.get("at", 0) for item in state.feed), default=0.0)
+        unread = newest > self.feed_read_at
+        if self.feed_seen is None:
+            self.feed_seen = newest
+            self.pill_wide = unread
+            self.pill_next = now + self.pill_repeat_s
+        elif newest > self.feed_seen:
+            self.feed_seen = newest
+            # A pulse or growth running now covers it.
+            self.pill_due = self.pill_pulse is None and self.pill_grow is None
+        if not unread:
+            self.pill_pulse = self.pill_grow = None
+            self.pill_wide = self.pill_due = False
+            return
+        if self.pill_grow is not None and now - self.pill_grow >= PILL_GROW_S:
+            self.pill_grow, self.pill_wide = None, True
+            self.pill_pulse, self.pill_next = now, now + self.pill_repeat_s
+        if (self.pill_pulse is not None
+                and now - self.pill_pulse >= PILL_PULSES * PILL_PULSE_S):
+            self.pill_pulse = None
+        if not self.pill_shown or self.pill_pulse is not None or self.pill_grow is not None:
+            return
+        if not self.pill_wide:
+            self.pill_grow, self.pill_due = now, False
+        elif self.pill_due or (self.pill_repeat_s > 0 and now >= self.pill_next):
+            self.pill_pulse, self.pill_due = now, False
+            self.pill_next = now + self.pill_repeat_s
+
+    @property
+    def pill_animating(self) -> bool:
+        return self.pill_shown and (self.pill_grow is not None
+                                    or self.pill_pulse is not None)
+
+    def draw_pill(self, now: float) -> None:
+        """At the top while the centre is closed (drifting with IDLE), on
+        the shade's edge while it moves or is open. Bronze while something
+        is unread, wide and pulsing as update_pill says."""
+        t = self.theme
+        width, height = self.screen.get_size()
+        edge = self.shade_at(now)
+        if edge is not None:
+            centre = (width / 2, max(PILL_Y, edge - PILL_Y))
+        elif self.centre_open:
+            centre = (width / 2, height - PILL_Y)
+        elif self.pill_shown:
+            dx, dy = self.renderer.drift(now) if self.screen_state == IDLE else (0.0, 0.0)
+            centre = (width / 2 + dx, PILL_Y + dy * 0.5)
+        else:
+            return
+        colour, size = t.faint, PILL_W
+        if self.feed_unread:
+            colour = t.bronze
+            if self.pill_pulse is not None:
+                # Fades and comes back, easing at both ends.
+                k = 0.75 * math.sin(math.pi * (now - self.pill_pulse) / PILL_PULSE_S) ** 2
+                colour = lerp(t.bronze, t.bg, k)
+            if self.pill_grow is not None:
+                # Ease-out with a slight overshoot ("back", 10 % past the end).
+                u = min(1.0, (now - self.pill_grow) / PILL_GROW_S) - 1
+                e = 1 + 2.70158 * u ** 3 + 1.70158 * u ** 2
+                size = round(PILL_W + (PILL_W_NEW - PILL_W) * e)
+            elif self.pill_wide:
+                size = PILL_W_NEW
+        self.renderer.pill(centre, size, colour)
 
     def boot_checks(self) -> list[tuple[str, str, bool]]:
         """Only things the client can actually verify. No invented steps."""
@@ -1256,6 +1748,9 @@ class App:
         leaves it to the comparison."""
         if direction is None:
             direction = 1 if index > self.page_index else -1
+        if self.centre_open or self.shade_moving:
+            self.end_centre()
+            self.entered_at = now
         if index == self.page_index and self.screen_state == DASHBOARD:
             return
         was_dashboard = self.screen_state == DASHBOARD
@@ -1292,6 +1787,14 @@ class App:
                 # resolve() folds the current names in on the next pass
             return
         self.forced = None
+        if self.shade_moving:
+            return                        # it is on its way already
+        if self.centre_open:
+            self.close_centre(now)        # anywhere: nothing on it takes a tap
+            return
+        if pos is not None and self.opens_centre(pos):
+            self.open_centre(now)
+            return
         if self.screen_state == DASHBOARD and self.current_page == SYSTEM_PAGE:
             action = self.hit(pos)
             if action is not None:
@@ -1401,10 +1904,15 @@ class App:
         return hits
 
     def swipe(self, direction: int, now: float) -> None:
-        if self.dialog is not None:
+        if self.dialog is not None or self.shade_moving:
             return                        # no paging under a dialog
         if self.screen_state != DASHBOARD:
             self.tap(now)
+            return
+        if self.centre_open:
+            index, count = self.view
+            if count > 1:
+                self.go_to_sheet((index + direction) % count, now, direction)
             return
         self.go_to_page((self.page_index + direction) % len(self.pages), now, direction)
 
@@ -1439,6 +1947,7 @@ class App:
             self.handle_events(now)
             self.drain_mirror(now)
             self.source.poll(now)
+            self.update_shade(now)
 
             state = self.source.state
             stale = state.is_stale(now, self.stale_after)
@@ -1456,6 +1965,12 @@ class App:
             if self.drag_from is not None and self.screen_state != DASHBOARD:
                 self.drag_from, self.drag_dx = None, 0
                 self.touch_start = None
+            # The same for the notification centre, which closes at once.
+            if self.screen_state != DASHBOARD and (self.centre_open or self.shade_moving):
+                if self.shade_drag is not None:
+                    self.touch_start = None
+                self.end_centre()
+            self.update_pill(now)
             self.hits = []
 
             progress = self.trans_progress(now)
@@ -1485,8 +2000,12 @@ class App:
                 self.renderer.dim(now)
             elif self.screen_state == ALERT:
                 self.renderer.alert(state, now, stale)
+            elif self.shade_moving:
+                self.compose_shade(now)
             elif self.drag_from is not None:
                 self.compose_drag(now)
+            elif self.centre_open:
+                self.draw_centre()
             elif self.current_page == SYSTEM_PAGE:
                 self.hits = self.draw_system(state, now)
             else:
@@ -1504,8 +2023,10 @@ class App:
                 self.renderer.alert_band(state, now, stale)
 
             # Overlays sit on top of the composition so they never slide.
+            self.draw_pill(now)
             if (now < self.pager_until and self.screen_state == DASHBOARD
-                    and self.dialog is None):
+                    and self.dialog is None and not self.centre_open
+                    and not self.shade_moving):
                 self.renderer.pager(self.page_index, len(self.pages),
                                     now - (self.pager_until - self.pager_ms),
                                     self.pager_ms)
@@ -1518,7 +2039,8 @@ class App:
 
             # Snapshot before the flip, and only when a browser is waiting.
             if (self.mirror is not None and self.trans_kind is None
-                    and self.drag_from is None and self.mirror.wants_frame(now)):
+                    and self.drag_from is None and not self.shade_moving
+                    and self.mirror.wants_frame(now)):
                 label = self.screen_state
                 if self.screen_state == BOOT and self.preview_started is not None:
                     label = "boot (preview)"   # the header must not lie
@@ -1537,10 +2059,14 @@ class App:
             # dots (2.2-2.6 s periods, alerts and failures only), so 12 fps
             # as on ALERT; not lower, input is polled at the same rate.
             # A finger down on the dashboard may start a drag, which has to
-            # follow it at display.fps from its first pixel on.
+            # follow it at display.fps from its first pixel on; on IDLE it
+            # may pull the shade. The pill pulses at display.fps too, and
+            # rests in between.
             busy = (self.trans_kind is not None or self.ring is not None
-                    or now < self.pager_until
-                    or (self.touch_start is not None and self.screen_state == DASHBOARD
+                    or now < self.pager_until or self.shade_moving
+                    or self.pill_animating
+                    or (self.touch_start is not None
+                        and self.screen_state in (DASHBOARD, IDLE)
                         and now - self.touch_start[1] < TOUCH_LOST_S))
             self.clock.tick(self.fps if busy else
                             {DIM: 4, IDLE: 8, ALERT: 12, BOOT: 20, DASHBOARD: 12}.get(
