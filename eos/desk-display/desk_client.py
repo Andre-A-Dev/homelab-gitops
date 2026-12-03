@@ -33,6 +33,7 @@ import argparse
 import copy
 import json
 import logging
+import math
 import os
 import re
 import signal
@@ -835,6 +836,43 @@ class Painter:
 # application
 # --------------------------------------------------------------------------
 
+# At rest nothing moves: one frame a second keeps data and "N min" texts
+# current, while input is still polled often enough that a touch answers
+# within 50 ms. A frame cost ~37 ms on the Pi 4 before the GPU path, so
+# drawing ten a second only to wait for touches took a third of a core.
+IDLE_FRAME_S = 1.0
+IDLE_POLL_HZ = 20
+
+
+def shift_offset(minute: int, px: int) -> tuple[int, int]:
+    """Pixel shift against LCD image retention: one of eight points on a
+    circle of radius px, a different one each minute, jumping across the
+    circle (step 3 of 8) rather than creeping round it."""
+    if px <= 0:
+        return 0, 0
+    angle = 2 * math.pi * (minute * 3 % 8) / 8
+    return round(px * math.cos(angle)), round(px * math.sin(angle))
+
+
+def frame_stats(stats: list | None, now: float, moving: bool) -> list | None:
+    """DESK_DISPLAY_LOG=DEBUG: frames, rate and longest gap of each animation,
+    i.e. what the panel really gets."""
+    if moving:
+        if stats is None:
+            return [now, 1, 0.0, now]       # start, frames, longest gap, last
+        stats[1] += 1
+        stats[2] = max(stats[2], now - stats[3])
+        stats[3] = now
+        return stats
+    if stats is not None and stats[1] > 1:
+        start, frames, gap, last = stats
+        span = last - start
+        LOG.debug("animation: %d frames in %.0f ms, %.1f fps, longest gap %.0f ms",
+                  frames, span * 1000, (frames - 1) / span if span > 0 else 0.0,
+                  gap * 1000)
+    return None
+
+
 class App:
     def __init__(self, config: Config, backend: str):
         self.running = True
@@ -850,7 +888,6 @@ class App:
         pygame.init()
         size = (int(config.get("display.width", 1280)),
                 int(config.get("display.height", 720)))
-        flags = pygame.FULLSCREEN if backend == "kmsdrm" else 0
         # Workstation preview. dev: the panel's pixels 1:1. real: the panel's
         # physical size, so text and touch targets can be judged as on the
         # desk. Everything is drawn at panel resolution either way; real only
@@ -884,17 +921,31 @@ class App:
             raise ValueError(f"display.rotate must be 0, 90, 180 or 270: {self.rotate}")
         if self.rotate in (90, 270):
             window_size = (window_size[1], window_size[0])
-        self.window = pygame.display.set_mode(window_size, flags)
-        # Drawing target, always landscape at panel resolution. The window
-        # itself only when nothing has to be rotated or scaled.
-        self.surface = (self.window if window_size == size and not self.rotate
-                        else pygame.Surface(size).convert())
-        pygame.display.set_caption(caption)
+        # Drawing target, always landscape at panel resolution. 32-bit XRGB:
+        # the byte layout of the streaming texture below.
+        self.surface = pygame.Surface(size, 0, 32)
+        # The GPU turns, scales and shifts the finished frame (SDL renderer,
+        # GLES2 on Eos). Turning it on the CPU took 12 of 37 ms per frame on
+        # the Pi 4 (cProfile, 2026-11-20), copying it into the window surface
+        # a few more. vsync keeps frames evenly spaced on the 60 Hz panel.
+        self.window = self.renderer = self.texture = None
+        if backend != "headless":
+            from pygame._sdl2.video import Renderer, Texture, Window
+            # Linear filtering when the real-size preview scales the frame.
+            os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")
+            self.window = Window(caption, size=window_size,
+                                 fullscreen=backend == "kmsdrm")
+            self.renderer = Renderer(self.window, vsync=True)
+            self.texture = Texture(self.renderer, size, streaming=True)
         pygame.mouse.set_visible(backend == "window")
         self.painter = Painter(self.surface, Theme(config),
                                parse_duration(config.get("animation.flip"), 0.6))
         self.clock = pygame.time.Clock()
-        self.fps = int(config.get("display.fps", 10))
+        self.fps = int(config.get("display.animation_fps", 30))
+        # Against image retention on the LCD: the frame steps to another
+        # offset each minute (shift_offset), drawn by the GPU at no cost.
+        self.shift_px = int(config.get("display.shift_px", 3))
+        self.shift = (0, 0)
 
         refresh = parse_duration(config.get("source.refresh"), 15.0)
         mock = os.environ.get("DESK_DISPLAY_STATE")
@@ -1013,14 +1064,16 @@ class App:
     def swipe(self, direction: int, now: float) -> None:
         if self.mode == ACTIVE:
             if self.slide_s > 0:
-                # page_buffer still holds the outgoing page's last frame.
-                self.slide = (now, direction, self.page_buffer.copy())
+                # The surface still holds the outgoing page's last frame.
+                self.slide = (now, direction, self.surface.copy())
             self.page = (self.page + direction) % len(PAGES)
         else:
             self.tap(now)                 # a swipe wakes like a tap
 
-    def handle_events(self, now: float) -> None:
-        for event in pygame.event.get():
+    def handle_events(self, now: float) -> bool:
+        """Apply pending input; True if there was any, so the frame redraws."""
+        events = pygame.event.get()
+        for event in events:
             if event.type == pygame.QUIT:
                 self.stop()
             elif event.type in (pygame.MOUSEBUTTONDOWN, pygame.FINGERDOWN):
@@ -1056,12 +1109,13 @@ class App:
                 if event.key in mapping:
                     self.forced = mapping[event.key]
                     self.transition(self.forced, now)
+        return bool(events)
 
     def _event_pos(self, event) -> tuple[int, int]:
         """Event position in landscape panel pixels. FINGER events carry
         coordinates normalised to the window, mouse events window pixels;
-        both are undone for rotation and real-size scaling."""
-        win_w, win_h = self.window.get_size()
+        both are undone for rotation, real-size scaling and the shift."""
+        win_w, win_h = self.window.size
         if hasattr(event, "pos"):
             u, v = event.pos[0] / win_w, event.pos[1] / win_h
         else:
@@ -1070,19 +1124,33 @@ class App:
         x, y = {0: (u, v), 90: (1 - v, u), 180: (1 - u, 1 - v),
                 270: (v, 1 - u)}[self.rotate]
         width, height = self.surface.get_size()
-        return (min(width - 1, int(x * width)), min(height - 1, int(y * height)))
+        ox, oy = self.shift
+        return (min(width - 1, max(0, int(x * width) - ox)),
+                min(height - 1, max(0, int(y * height) - oy)))
 
     def present(self) -> None:
-        """Bring the landscape frame onto the window: rotated for the
-        portrait panel, scaled for the real-size preview."""
-        if self.window is self.surface:
+        """Upload the landscape frame; the GPU turns it for the portrait
+        panel, scales it for the real-size preview and shifts it."""
+        if self.renderer is None:
             return
-        frame = (pygame.transform.rotate(self.surface, self.rotate)
-                 if self.rotate else self.surface)
-        if frame.get_size() == self.window.get_size():
-            self.window.blit(frame, (0, 0))
-        else:
-            pygame.transform.smoothscale(frame, self.window.get_size(), self.window)
+        self.texture.update(self.surface)
+        win_w, win_h = self.window.size
+        dst_w, dst_h = (win_h, win_w) if self.rotate in (90, 270) else (win_w, win_h)
+        scale = dst_w / self.surface.get_width()
+        ox, oy = self.shift
+        # The landscape offset as it lands in the window after the turn
+        # (same mapping as _event_pos, forwards).
+        sx, sy = {0: (ox, oy), 90: (oy, -ox), 180: (-ox, -oy),
+                  270: (-oy, ox)}[self.rotate]
+        dst = pygame.Rect(round((win_w - dst_w) / 2 + sx * scale),
+                          round((win_h - dst_h) / 2 + sy * scale), dst_w, dst_h)
+        # The strip the shift uncovers takes the frame's background.
+        self.renderer.draw_color = pygame.Color(
+            (0, 0, 0) if self.mode == NIGHT else self.painter.t.bg)
+        self.renderer.clear()
+        # SDL turns clockwise, pygame.transform.rotate counter-clockwise.
+        self.texture.draw(dstrect=dst, angle=-self.rotate)
+        self.renderer.present()
 
     # -- rendering ----------------------------------------------------------
 
@@ -1099,20 +1167,28 @@ class App:
             co2_critical=self.co2_critical,
         )
         p = self.painter
+        self.shift = shift_offset(int(wall.timestamp() // 60), self.shift_px)
         self.surface.fill(p.t.bg if self.mode != NIGHT else (0, 0, 0))
+        if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
+            self.slide = None
         if self.mode == NIGHT_PEEK:
             p.peek(state, frame)
         elif self.mode != NIGHT:
             critical = state.first_critical()
             top = 104 if critical else 64
             page = PAGES[self.page] if self.mode == ACTIVE else "home"
-            # The page goes to its own buffer, so a slide can move it while
-            # footer, banner and pager stay put.
-            self.page_buffer.fill(p.t.bg)
-            p.s = self.page_buffer
-            getattr(p, page)(state, frame, top)
-            p.s = self.surface
-            self.compose_page(now)
+            if self.slide:
+                # Mid-slide the page goes to its own buffer, so it can move
+                # while footer, banner and pager stay put. Otherwise straight
+                # onto the frame: the buffer's fill and copy cost ~5 ms a frame
+                # on the Pi 4.
+                self.page_buffer.fill(p.t.bg)
+                p.s = self.page_buffer
+                getattr(p, page)(state, frame, top)
+                p.s = self.surface
+                self.compose_page(now)
+            else:
+                getattr(p, page)(state, frame, top)
             p.footer(state, frame)
             if critical:
                 p.banner(critical)
@@ -1127,15 +1203,11 @@ class App:
         self.backlight.set(level)
 
     def compose_page(self, now: float) -> None:
-        """Blit the page; mid-slide, the outgoing one leaves as it comes in."""
+        """Mid-slide: the outgoing page leaves as the new one comes in."""
         area = pygame.Rect(0, 0, self.surface.get_width(),
                            self.painter.content_bottom + 8)
-        t = (now - self.slide[0]) / self.slide_s if self.slide else 1.0
-        if self.mode != ACTIVE or t >= 1.0:
-            self.slide = None
-            self.surface.blit(self.page_buffer, area, area)
-            return
-        _, direction, outgoing = self.slide
+        start, direction, outgoing = self.slide
+        t = (now - start) / self.slide_s
         e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
         width = area.width
         self.surface.blit(outgoing, (int(-direction * width * e), 0), area)
@@ -1169,18 +1241,29 @@ class App:
         # mock's calendar dates stay current. The clock keeps ticking.
         start = os.environ.get("DESK_DISPLAY_NOW")
         offset = datetime.fromisoformat(start) - datetime.now() if start else timedelta(0)
+        drawn = None                      # (mode, page, minute) of the last frame
+        next_frame = 0.0
+        stats = None
         try:
             while self.running:
                 now = time.monotonic()
                 wall = datetime.now() + offset
-                self.handle_events(now)
+                touched = self.handle_events(now)
                 self.source.poll(now)
                 self.transition(self.resolve(now, wall), now)
-                self.render(now, wall)
-                self.present()
-                pygame.display.flip()
-                # The flip needs a higher rate for its fraction of a second.
-                self.clock.tick(30 if self.animating(now) else self.fps)
+                moving = self.animating(now)
+                key = (self.mode, self.page, wall.replace(second=0, microsecond=0))
+                # At rest one frame a second is enough: new data shows within
+                # it. Input, a new minute (the flip starts on time) and a mode
+                # change draw at once.
+                if moving or touched or key != drawn or now >= next_frame:
+                    self.render(now, wall)
+                    self.present()
+                    drawn, next_frame = key, now + IDLE_FRAME_S
+                if LOG.isEnabledFor(logging.DEBUG):
+                    stats = frame_stats(stats, now, moving)
+                # Input is polled at IDLE_POLL_HZ even at rest.
+                self.clock.tick(self.fps if self.animating(now) else IDLE_POLL_HZ)
         finally:
             pygame.quit()
 

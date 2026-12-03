@@ -57,8 +57,9 @@ A critical alert shows as a banner on `STANDBY` and `ACTIVE`, never at night.
 The clock on `STANDBY`/`ACTIVE` is a split-flap display: a changed digit
 flips. `NIGHT_PEEK` keeps a plain clock: no lit card surfaces at night.
 
-Animations (`animation.*` in `desk.yml`, 0 disables each; 30 fps only while
-one moves, 10 fps otherwise):
+Animations (`animation.*` in `desk.yml`, 0 disables each; `display.animation_fps`
+while one moves, at rest one frame a second plus one at once on touch, a new
+minute or a mode change, input polled at 20 Hz):
 
 | What   | Look                                                              | Night |
 |--------|-------------------------------------------------------------------|-------|
@@ -68,6 +69,19 @@ one moves, 10 fps otherwise):
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 CO₂ colours: below 1000 ppm ok, below 1400 warning, above critical plus
 "ventilate".
+
+Frame cost on the Pi 4 (cProfile, 2026-11-20): 37 ms with the frame turned
+on the CPU (`pygame.transform.rotate` 12 ms, full-frame copies and fills
+10 ms, upload and flip 7 ms), so at most ~27 fps and uneven swipes. The
+client now draws into a surface that the GPU turns, scales and shifts
+(`pygame._sdl2.video` renderer, vsync), and the page buffer is used only
+mid-slide. `DESK_DISPLAY_LOG=DEBUG` logs frames, rate and longest gap of
+every animation.
+
+Image retention: the panel is an LCD (it has a backlight), so no OLED
+burn-in, but a static high-contrast layout ~16 h a day can leave a faint
+ghost. The frame steps to another of eight offsets within `display.shift_px`
+(3 px) each minute, together with the clock's redraw; night is plain black.
 
 Text size rule, for reading from the desk (~50 cm) on the real panel
 (8.28 px/mm): anything that carries information is at least 28 px, a cap

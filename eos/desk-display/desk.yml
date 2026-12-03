@@ -15,9 +15,12 @@ display:
   rotate: 90
   # "kmsdrm" on Eos, "window" on a workstation (or DESK_DISPLAY_BACKEND=window).
   backend: kmsdrm
-  # Frame rate at rest; the loop runs at 30 fps only while something
-  # animates (see animation). A low rate here only costs touch latency.
-  fps: 10
+  # Frame rate while something animates (see animation); vsync on the 60 Hz
+  # panel, so 30 or 60. At rest one frame a second, input polled at 20 Hz.
+  animation_fps: 30
+  # Against LCD image retention the whole frame steps to another offset
+  # within this many pixels every minute. 0 disables it.
+  shift_px: 3
 
 source:
   # Eos collects its own data in a background thread (sources.py):
