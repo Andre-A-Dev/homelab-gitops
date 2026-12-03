@@ -110,7 +110,7 @@ Caddy on Mnemosyne also proxies the Pi-hole admin UIs (`pihole.home`, `pihole-bo
 | Hephaestus | vcontrold (Viessmann KW2 over Optolink), status display on the framebuffer, Node Exporter with the Viessmann metrics. The write API is **disabled** after errors when writing values to the boiler |
 | Daidalos | k3s (traefik + servicelb disabled) reconciled by Flux, Node and smartctl exporters |
 | AstraeusNX | Ollama (`astraeus_nx/stacks/ollama/`), hardware health checks (`shared/workstations/scripts/health_checks/`, the disk check also on Proteus), Node Exporter; on the Windows boot the Windows Exporter (port `9182`) and a diagnostics script (`astraeus_win/scripts/win_diag/`) |
-| Proteus | Node Exporter, systemd-oomd with a lowered swap limit and a larger journal (`proteus/`) |
+| Proteus | Node Exporter; zswap with a swapfile instead of zram, systemd-oomd and a larger journal (`proteus/`) |
 
 The workstation dotfiles (KDE, OpenRGB, CoolerControl) are version-controlled in this repository as well and symlinked into place by an install script. They are personal and not published to the public mirror; files for all workstations (shell and SSH config, the Room Climate panel widget) are in `shared/workstations/`.
 
