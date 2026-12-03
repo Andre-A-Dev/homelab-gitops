@@ -116,10 +116,10 @@ cat /var/lib/node_exporter/textfile_collector/fan.prom
 
 2. If the exporter runs in a Docker container on Mnemosyne, add it to the `monitoring` network in its `docker-compose.yml`. Prometheus resolves container names via the shared network — no IP address needed.
 
-3. Commit and push. The deploy handler force-recreates `prometheus` (and runs `up -d` for new exporter containers). `prometheus.yml` and the alert files are single-file bind mounts, so `/-/reload` would re-read the old file (inode swap, see [[Caddy]], "Why a recreate"). By hand:
+3. Commit and push. The deploy handler reloads `prometheus` (and runs `up -d` for new exporter containers; a changed `docker-compose.yml` of `monitoring` recreates `prometheus` instead). The `prometheus/` directory with `prometheus.yml` and the alert files is one directory mount, so `/-/reload` sees the new file despite git's inode swap (see [[Caddy]], "Why a recreate"). A rejected config keeps the old one running. By hand:
 
 ```bash
-cd ~/stacks/monitoring && docker compose up -d --force-recreate prometheus
+curl -sS --fail-with-body -X POST http://127.0.0.1:9090/-/reload
 ```
 
 4. Verify the target is scraped:
@@ -269,8 +269,8 @@ for t in data['data']['activeTargets']:
 # Check firing alerts
 curl -s http://localhost:9090/api/v1/alerts | python3 -m json.tool
 
-# Apply a changed prometheus.yml or alert file by hand (single-file mounts: a reload reads the old file)
-cd ~/stacks/monitoring && docker compose up -d --force-recreate prometheus
+# Apply a changed prometheus.yml or alert file by hand (directory mount: a reload reads the new file)
+curl -sS --fail-with-body -X POST http://127.0.0.1:9090/-/reload
 
 # Check Alertmanager firing alerts
 curl -s http://localhost:9093/api/v2/alerts | python3 -m json.tool

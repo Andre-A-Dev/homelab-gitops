@@ -17,20 +17,22 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      # Config and rule files as one directory mount: git replaces files with a
+      # new inode, which a directory mount shows at once, so `/-/reload` (what
+      # the deploy handler runs) reads the new version. Own subdirectory, not
+      # /etc/prometheus: external/ and secrets/ below would otherwise need
+      # mountpoints inside this read-only mount of the repo checkout.
+      - ./prometheus:/etc/prometheus/config:ro
       # Rules deployed from outside this repo (pump-alerts-deploy.sh). Directory
       # mount: a missing file leaves Prometheus running without those rules
       # instead of Docker creating a directory and Prometheus failing to start.
       - /mnt/codex/prometheus-rules:/etc/prometheus/external:ro
-      - ./prometheus/appliance-alerts.yml:/etc/prometheus/appliance-alerts.yml:ro
-      - ./prometheus/backup-alerts.yml:/etc/prometheus/backup-alerts.yml
       - /mnt/codex/prometheus:/prometheus
       # Scrape credentials (gitignored via **/secrets/). Directory mount, so a
       # replaced file is visible without recreating the container.
       - ./secrets:/etc/prometheus/secrets:ro
     command:
-      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--config.file=/etc/prometheus/config/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--web.enable-lifecycle"
     networks:

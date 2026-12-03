@@ -45,7 +45,7 @@ Mnemosyne and Daidalos sit in a self-printed 5U rack with its own switch. A 2U t
 
 All changes are made on a workstation and pushed to Gitea. Nothing is edited on a server.
 
-- **Mnemosyne:** the Actions job `validate` checks every push (compose config, update-class labels, alert rules, Prometheus/Alertmanager configs, Grafana JSON, `.env.example` drift, shellcheck, executable bits, suppressed error output). Only if it passes, the job `deploy` calls the host webhook. `deploy-handler.sh` fast-forwards to exactly the validated commit and applies a per-file plan from `deploy_plan.py`: `docker compose up -d` for changed compose files, `--force-recreate` for services whose bind-mounted config changed, a rebuild for changed build contexts. It then verifies the touched containers. Changes it must not apply itself (Gitea and its runner, systemd units, unmounted files) are reported as manual follow-ups.
+- **Mnemosyne:** the Actions job `validate` checks every push (compose config, update-class labels, alert rules, Prometheus/Alertmanager configs, Grafana JSON, `.env.example` drift, shellcheck, executable bits, suppressed error output). Only if it passes, the job `deploy` calls the host webhook. `deploy-handler.sh` fast-forwards to exactly the validated commit and applies a per-file plan from `deploy_plan.py`: `docker compose up -d` for changed compose files, `--force-recreate` for services whose bind-mounted config changed (a config reload for Prometheus), a rebuild for changed build contexts. It then verifies the touched containers. Changes it must not apply itself (Gitea and its runner, systemd units, unmounted files) are reported as manual follow-ups.
 - **Boreas, Zephyros, Hephaestus, Daidalos, Eos:** a Gitea webhook plus a 15-minute cron pull (`shared/scripts/gitea-webhook-handler.sh`, `gitea-pull.sh`). Zephyros applies its Caddy and monitoring stacks, Eos restarts its desk client, Hephaestus restarts `vcontrold` when its unit changed; Boreas and Daidalos only pull.
 - **Daidalos:** Flux reconciles `clusters/daidalos/`. A push there is a deploy.
 
@@ -57,7 +57,7 @@ flowchart LR
     C -- "pass" --> D["Actions job<br/>deploy"]
     D --> E["Webhook on Mnemosyne<br/>deploy-handler.sh"]
     E --> F["deploy_plan.py<br/>per-file plan"]
-    F --> G["up -d / force-recreate / build"]
+    F --> G["up -d / force-recreate / reload / build"]
     G --> H["verify containers"]
     H --> N2["ntfy: applied / manual / failed"]
     B --> P["Pi webhooks + cron<br/>git pull"]

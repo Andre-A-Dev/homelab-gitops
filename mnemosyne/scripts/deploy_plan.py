@@ -4,11 +4,16 @@
 Reads repo-relative paths (one per line) on stdin and prints one
 tab-separated line per affected stack:
 
-    <stack> <compose_changed 0|1> <recreate services> <build services> <note> <unmapped files>
+    <stack> <compose_changed 0|1> <recreate services> <build services> <note> <unmapped files> <reload URLs>
 
 "unmapped" lists changed files that no running service mounts or builds
 from. They reach no container, so the handler reports them as a manual
 follow-up instead of letting the deploy look complete.
+
+"reload" lists the endpoints the handler POSTs to instead of recreating the
+service (see RELOAD). It is the last field on purpose: a handler that still
+reads six fields gets it appended to "unmapped" - a spurious manual entry,
+never a wrong action.
 
 Empty service lists are written as "-": bash `read` with IFS=$'\\t' treats
 tab as whitespace and would silently collapse empty fields.
@@ -20,6 +25,8 @@ does not recreate a service whose compose definition is unchanged. The old
 handler only reacted to docker-compose.yml changes, so alerts.yml,
 alertmanager.yml.tmpl or a Caddyfile edit never reached the container.
 Only --force-recreate of exactly the services mounting the file picks it up.
+A directory mount shows the new file at once; for a service in RELOAD that is
+enough to reload it in place instead.
 """
 
 import json
@@ -35,6 +42,14 @@ PREFIX = "mnemosyne/stacks/"
 # Gitea instance that runner reports to. Recreating either mid-job kills the
 # job that is waiting for this handler's answer.
 MANUAL_STACKS = {"gitea", "gitea-runner"}
+
+# Services that re-read their config on an HTTP POST. A reload keeps the TSDB
+# open (no WAL replay, no scrape gap), keeps the old config running when the
+# new one is invalid, and writes stale markers for removed targets. Used only
+# when the changed file sits in a directory mount (a single-file mount would
+# reload the old inode) and the compose file is unchanged (`up -d` may just
+# have restarted the container, which then reads the new file anyway).
+RELOAD = {"prometheus": "http://127.0.0.1:9090/-/reload"}
 
 
 def ignored(rest):
@@ -52,7 +67,7 @@ def inside(path, root):
     return path == root or path.startswith(root + os.sep)
 
 
-def emit(stack, compose_changed, recreate, build, note, unmapped=()):
+def emit(stack, compose_changed, recreate, build, note, unmapped=(), reload=()):
     print("\t".join([
         stack,
         "1" if compose_changed else "0",
@@ -60,6 +75,7 @@ def emit(stack, compose_changed, recreate, build, note, unmapped=()):
         " ".join(sorted(build)) or "-",
         note,
         ",".join(sorted(unmapped)) or "-",
+        " ".join(sorted(RELOAD[name] for name in reload)) or "-",
     ]))
 
 
@@ -97,7 +113,7 @@ def plan_stack(stack, files):
     }
     mapped = set()
 
-    recreate, build = set(), set()
+    recreate, build, reload = set(), set(), set()
     for name, service in (config.get("services") or {}).items():
         # Services behind a profile (e.g. jobiris-monitor, profile "cli") are
         # not running. Naming one in `up --force-recreate` would START it.
@@ -109,7 +125,10 @@ def plan_stack(stack, files):
             source = os.path.realpath(volume["source"])
             hits = {f for f in changed if inside(f, source)}
             if startable and hits:
-                recreate.add(name)
+                if name in RELOAD and os.path.isdir(source) and not compose_changed:
+                    reload.add(name)
+                else:
+                    recreate.add(name)
                 mapped |= hits
 
         context = (service.get("build") or {}).get("context")
@@ -124,9 +143,11 @@ def plan_stack(stack, files):
                 if startable:
                     recreate.add(name)
 
+    # A recreate (another changed mount, a rebuild) reads every file anew.
+    reload -= recreate
     unmapped = [changed[f] for f in changed if f not in mapped]
-    if compose_changed or recreate or build:
-        emit(stack, compose_changed, recreate, build, "deploy", unmapped)
+    if compose_changed or recreate or build or reload:
+        emit(stack, compose_changed, recreate, build, "deploy", unmapped, reload)
     else:
         emit(stack, False, (), (), "no-service-affected", unmapped)
     return True

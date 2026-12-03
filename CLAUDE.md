@@ -220,8 +220,9 @@ Current flow:
   fast-forwards to exactly the validated SHA and applies a per-file plan
   (`deploy_plan.py`):
   - `docker-compose.yml` changed → `docker compose up -d` for that stack
-  - bind-mounted config changed (`alerts.yml`, Caddyfile, Alertmanager
-    template, ...) → `--force-recreate` of exactly the services mounting it
+  - bind-mounted config changed (Caddyfile, Alertmanager template, ...) →
+    `--force-recreate` of exactly the services mounting it; Prometheus
+    (config directory mount) gets a `/-/reload` instead
   - build context changed → `docker compose build` + recreate
   - then verifies the touched containers; a failure turns the job red (ntfy).
 - **Never applied, reported as `manual=`:** `gitea`, `gitea-runner` (recreating
@@ -342,20 +343,23 @@ List explicitly what could not be verified and why.
 ## Known gotchas
 
 - **Recreate after config changes:** git and editors replace files atomically
-  (new inode); a running container with a single-file bind mount (Prometheus,
-  Caddy) keeps the old one, so `/-/reload` or `caddy reload` reloads the old
+  (new inode); a running container with a single-file bind mount (Caddy,
+  Alertmanager) keeps the old one, so `caddy reload` reloads the old
   file. Use `up -d --force-recreate`: `restart` picks up the file but not env
   or compose changes (test: wiki `Caddy.md`, "Why a recreate"). Env/config
   changes need `docker compose up -d`, plus `--build` when
   `Dockerfile` or `app.py` changed. The Mnemosyne deploy handler does all of
   this per changed file; it matters for manual changes and for
-  Boreas/Hephaestus.
+  Boreas/Hephaestus. Prometheus mounts its config as a directory, so
+  `/-/reload` is enough there.
 - **Decommissioning a probed service:** remove the blackbox target and deploy
   first, then disable the Caddy site and the container. In one commit, a probe
-  that fails before Prometheus is recreated leaves a `0`; a recreated
-  Prometheus writes no stale markers for removed targets, so the `0` stays
-  visible for the 5-minute lookback and `ServiceDown` fires once. Doing both in
-  one commit is fine if that short false alarm is acceptable.
+  that fails before Prometheus picks up the change leaves a `0`. The deploy
+  handler reloads Prometheus, which writes stale markers for removed targets,
+  so one commit is fine as long as `docker-compose.yml` of `monitoring` is
+  unchanged: that turns the reload into a recreate, which writes no stale
+  markers, so the `0` stays visible for the 5-minute lookback and
+  `ServiceDown` fires once.
 - **Networks:** `caddy_proxy` is external and pre-created manually. Stack-owned
   networks must never be pre-created. Start order matters.
 - **arm64 gaps:** check image architecture support before proposing an image for

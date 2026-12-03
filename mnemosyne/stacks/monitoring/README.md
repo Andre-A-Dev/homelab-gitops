@@ -52,13 +52,16 @@ UUIDs are secrets — they live in `.env` and are never committed.
 ## Alert rule files
 
 - `prometheus/alerts.yml`, `prometheus/backup-alerts.yml`,
-  `prometheus/appliance-alerts.yml` — committed, each bind-mounted as a single
-  file. A change needs a recreate of `prometheus`, which the deploy handler
-  does; `/-/reload` would read the old inode.
+  `prometheus/appliance-alerts.yml` — committed. The whole `prometheus/`
+  directory is mounted read-only as `/etc/prometheus/config/`, so a changed
+  file is visible at once and `/-/reload` reads it; the deploy handler
+  reloads instead of recreating `prometheus` (`RELOAD` in `deploy_plan.py`).
+  A change to `docker-compose.yml` in the same push still recreates it.
 - `pump-alerts.yml` — **managed externally, not in this repo**. Deployed by
   `mnemosyne/scripts/pump-alerts-deploy.sh` from a separate private Gitea repo
   (`pump_alerts`) to `/mnt/codex/prometheus-rules/`, mounted as
-  `/etc/prometheus/external/` and loaded via `rule_files: external/*.yml`.
+  `/etc/prometheus/external/` and loaded via
+  `rule_files: /etc/prometheus/external/*.yml`.
   Kept outside the checkout so the deploy does not dirty the server's working
   tree. If the directory is empty (fresh host, restore), Prometheus runs
   without pump rules until the next deploy; run `pump-alerts-deploy.sh` once
