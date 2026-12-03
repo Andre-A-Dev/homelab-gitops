@@ -100,58 +100,19 @@ See `.gitea/workflows/validate.yml`, `mnemosyne/scripts/deploy-handler.sh` and `
 
 Caddy on Mnemosyne also proxies the Pi-hole admin UIs (`pihole.home`, `pihole-zephyros.home`) and the remote FritzBox (`fritz-zephyros.home`).
 
-### Boreas
+### Other hosts
 
-| Service | Port | Notes |
-|---|---|---|
-| Pi-hole v6 | `80` (web UI) | DNS filtering, native install |
-| Unbound | `5335` | Upstream for Pi-hole, native install |
-| Node Exporter | `9100` | Docker |
-| Pi-hole Exporter | `9666` | systemd service |
-| Caddy | `443` | Docker, standby |
-
-### Zephyros
-
-| Service | Port | Notes |
-|---|---|---|
-| Pi-hole v6 | `80` (web UI) | DNS filtering at remote location |
-| Unbound | `5335` | Local resolution |
-| Caddy | `443` | Reverse proxy → Mnemosyne via Tailscale |
-| Node Exporter | `9100` | Scraped by Prometheus on Mnemosyne via Tailscale |
-| Pi-hole Exporter | `9666` | systemd service, scraped via Tailscale |
-| Fritz Exporters | `9787`, `9042` | FritzBox metrics at remote location |
-
-### Hephaestus
-
-| Service | Access | Notes |
-|---|---|---|
-| vcontrold | `127.0.0.1:3002` | Viessmann KW2 daemon, localhost only |
-| Viessmann Control API | port `8081` | Write API behind a Grafana control panel. **Disabled** after errors when writing values to the boiler; Caddy route `viessmann.home` commented out |
-| Status display | framebuffer | Heating, network and service pages |
-| Node Exporter | `9100` | Textfile collector for Viessmann metrics |
-
-### Daidalos
-
-| Service | Port | Notes |
-|---|---|---|
-| k3s | `6443` | Single node, traefik + servicelb disabled |
-| Flux | — | Reconciles `clusters/daidalos/` from Gitea |
-| Node Exporter | `9100` | Debian package |
-| smartctl Exporter | `9633` | Debian package |
-
-### AstraeusNX
-
-| Directory | Contents |
+| Host | Runs |
 |---|---|
-| `astraeus_nx/stacks/ollama/` | Local LLM runtime |
-| `shared/workstations/scripts/health_checks/` | Hardware health checks (disk, RAM, GPU, AIO); the disk check also runs on Proteus |
-| `astraeus_win/scripts/win_diag/` | Windows diagnostics script for the Windows boot |
-
-AstraeusNX runs Node Exporter on CachyOS and the Windows Exporter (port `9182`) when booted into Windows, both scraped by Prometheus on Mnemosyne.
+| Boreas | Pi-hole v6 + Unbound (native install), Caddy (standby), Node and Pi-hole exporters |
+| Zephyros | Pi-hole v6 + Unbound, Caddy (reverse proxy → Mnemosyne via Tailscale), Node, Pi-hole and Fritz exporters |
+| Hephaestus | vcontrold (Viessmann KW2 over Optolink), status display on the framebuffer, Node Exporter with the Viessmann metrics. The write API is **disabled** after errors when writing values to the boiler |
+| Daidalos | k3s (traefik + servicelb disabled) reconciled by Flux, Node and smartctl exporters |
+| AstraeusNX | Ollama (`astraeus_nx/stacks/ollama/`), hardware health checks (`shared/workstations/scripts/health_checks/`, the disk check also on Proteus), Node Exporter; on the Windows boot the Windows Exporter (port `9182`) and a diagnostics script (`astraeus_win/scripts/win_diag/`) |
 
 The workstation dotfiles (KDE, OpenRGB, CoolerControl) are version-controlled in this repository as well and symlinked into place by an install script. They are personal and not published to the public mirror; files for all workstations (shell and SSH config, the Room Climate panel widget) are in `shared/workstations/`.
 
-Full service, DNS and storage reference: [`SERVICES.md`](SERVICES.md).
+Ports, DNS records, storage paths and symlinks per host: [`SERVICES.md`](SERVICES.md).
 
 ---
 
