@@ -1046,9 +1046,8 @@ def _load_rating_profile() -> str:
         return RATING_PROFILE_PATH.read_text(encoding="utf-8").strip()
     except OSError:
         return (
-            "You are evaluating job postings for a Build & Release Engineer "
-            "with ~10 years of embedded/automotive software experience "
-            "(Schaeffler, Jenkins CI/CD). Target role: Platform Engineering / DevOps. "
+            "You are evaluating job postings for a software engineer. "
+            "No candidate profile is configured, so rate general job quality. "
             "Rate on a scale 1–10. "
             "Return ONLY valid JSON with two keys: "
             "\"score\" (integer 1-10) and \"summary\" (2-3 sentences covering fit, "
