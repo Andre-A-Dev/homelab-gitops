@@ -11,11 +11,11 @@ from that site.
 |---|---|---|
 | Pi-hole v6 | native install | 53 / 8081 (admin) |
 | Unbound | native install | 5335 |
-| pihole6-exporter | systemd | 9666 |
+| `pihole6-exporter` | systemd | 9666 |
 | Caddy | Docker | 80, 443 |
 | `node-exporter` | Docker | 9100 |
-| fritz-exporter | Docker | 9787 |
-| fritz-exporter-lua | Docker | 9042 |
+| `fritz-exporter` | Docker | 9787 |
+| `fritz-exporter-lua` | Docker | 9042 |
 
 ## What is tracked here
 
@@ -88,7 +88,7 @@ To update: copy the live file from the host, set `webserver.api.pwhash` and
 `app_pwhash` to `""`, and commit it as a reference snapshot. The hashes stay
 out of the repo; the real file comes back from `scripts/backup-zephyros.sh`.
 
-### `systemd/` — pihole6-exporter drop-in
+### `systemd/` — `pihole6-exporter` drop-in
 
 Same exporter setup as on Boreas (`boreas/README.md`, section
 `pihole6-exporter/`): the third-party checkout

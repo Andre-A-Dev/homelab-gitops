@@ -1,4 +1,4 @@
-# meross_exporter
+# Meross Exporter
 
 Prometheus exporter for Meross smart plugs. Polls the Meross cloud API and
 exposes per-device electricity metrics. Part of the monitoring stack —

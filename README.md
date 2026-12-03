@@ -124,20 +124,20 @@ Prometheus on Mnemosyne scrapes all hosts and services, Grafana runs at `https:/
 | Target | Exporter | Runs on |
 |---|---|---|
 | Host metrics (all servers + workstations) | Node Exporter | each host |
-| Disk health | smartctl_exporter | Mnemosyne, Daidalos |
+| Disk health | smartctl Exporter | Mnemosyne, Daidalos |
 | Containers | cAdvisor | Mnemosyne |
 | Container logs + journal | Alloy → Loki | Mnemosyne |
-| Pi-hole v6 | pihole6-exporter | Boreas, Zephyros |
+| Pi-hole v6 | Pi-hole Exporter | Boreas, Zephyros |
 | HTTP uptime + TLS | Blackbox Exporter | Mnemosyne |
-| FritzBox (home) | fritz-exporter, fritzbox-lua exporter | Mnemosyne |
-| FritzBox (remote) | fritz-exporter, fritzbox-lua exporter | Zephyros |
-| Netatmo weather | netatmo-exporter | Mnemosyne |
-| Tado heating | tado-exporter | Mnemosyne |
-| Shelly plugs | shelly-exporter | Mnemosyne |
-| Nextcloud | nextcloud-exporter | Mnemosyne |
+| FritzBox (home) | Fritz Exporter, Fritz Lua Exporter | Mnemosyne |
+| FritzBox (remote) | Fritz Exporter, Fritz Lua Exporter | Zephyros |
+| Netatmo weather | Netatmo Exporter | Mnemosyne |
+| Tado heating | Tado Exporter | Mnemosyne |
+| Shelly plugs | Shelly Exporter | Mnemosyne |
+| Nextcloud | Nextcloud Exporter | Mnemosyne |
 | Gitea | built-in `/metrics` | Mnemosyne |
 | Wakapi coding stats | built-in `/api/metrics` | Mnemosyne |
-| Prusa MK4S (Pygmalion) | prusa-exporter | Mnemosyne |
+| Prusa MK4S (Pygmalion) | Prusa Exporter | Mnemosyne |
 | Galatea (printer control) | built-in `/metrics` | Mnemosyne |
 | Windows PCs (AstraeusNX's Windows boot, a second PC) | Windows Exporter | each PC |
 | Viessmann heating | textfile collector | Hephaestus |

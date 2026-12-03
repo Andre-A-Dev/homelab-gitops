@@ -214,7 +214,7 @@ cd ~/stacks/<affected-stack> && docker compose up -d
 
 ### Pi configs (Boreas, Zephyros)
 
-Not in the restore menu — the target is another host. `pi-configs.tar.gz` holds the newest backup each Pi pushed to `/mnt/codex/backups/<host>/<date>/` (Pi-hole config incl. `gravity.db`, Unbound, msmtp, apticron, pihole6-exporter unit, drop-in and env; Zephyros also its Caddy CA). Without the query log `pihole-FTL.db`.
+Not in the restore menu — the target is another host. `pi-configs.tar.gz` holds the newest backup each Pi pushed to `/mnt/codex/backups/<host>/<date>/` (Pi-hole config incl. `gravity.db`, Unbound, msmtp, apticron, `pihole6-exporter` unit, drop-in and env; Zephyros also its Caddy CA). Without the query log `pihole-FTL.db`.
 
 ```bash
 mkdir -p /tmp/pi && tar -xzf /mnt/backup/<YYYY-MM-DD>/pi-configs.tar.gz -C /tmp/pi
@@ -719,7 +719,7 @@ Once a year, for every stick: open it with the passphrase read from the paper, s
 
 ## Enable Shelly authentication
 
-All Shellys share one password (Gen2+: digest auth, fixed user `admin`). Readers: shelly-exporter (monitoring stack) and Galatea. Both accept the password before the devices require it, so the order below never cuts them off. Order matters: clients first, devices second, the printer plug last and only while the printer is idle.
+All Shellys share one password (Gen2+: digest auth, fixed user `admin`). Readers: `shelly-exporter` (monitoring stack) and Galatea. Both accept the password before the devices require it, so the order below never cuts them off. Order matters: clients first, devices second, the printer plug last and only while the printer is idle.
 
 1. Generate a password without `$` (Compose would interpolate it): `openssl rand -hex 16`. Store it in Vaultwarden.
 2. On Mnemosyne, set `SHELLY_PASSWORD=<value>` in `~/stacks/monitoring/.env` and `~/stacks/galatea/.env`, then apply both (if the change is not part of a deploy that recreates them anyway):

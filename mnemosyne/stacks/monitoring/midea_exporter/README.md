@@ -113,7 +113,7 @@ All metrics carry the labels `account` and `device`.
 - **Single connection slot.** The device occasionally drops its one connection;
   the exporter does one in-place retry before reconnecting. Occasional
   `refresh failed -- retrying once` warnings are normal.
-- **Port 9116**, because 9115 is taken by the blackbox exporter in this stack.
+- **Port 9116**, because 9115 is taken by the Blackbox Exporter in this stack.
 - **Reset credentials**: delete `device_creds.json` and restart to force a fresh
   discovery (requires internet again for that run).
 - `indoor` / `outdoor` only populate when the unit is powered on.

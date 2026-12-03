@@ -14,7 +14,7 @@ Prometheus scrapes metrics from all hosts and exporters, Grafana visualizes them
 | Loki | Log storage | internal only (`loki:3100`) |
 | Alloy | Ships container logs and the systemd journal to Loki | `alloy.home` |
 
-All containers of the stack share the `monitoring` network. Prometheus, Alertmanager, Grafana, Alloy and the Nextcloud exporter also join `caddy_proxy`.
+All containers of the stack share the `monitoring` network. Prometheus, Alertmanager, Grafana, Alloy and the Nextcloud Exporter also join `caddy_proxy`.
 
 ---
 
@@ -32,10 +32,10 @@ Source: `mnemosyne/stacks/monitoring/prometheus/prometheus.yml`. Default interva
 | `nextcloud` | `nextcloud-exporter:9205` | 15 s | |
 | `netatmo` | `netatmo-exporter:9210` | 1 min | Netatmo API is rate-limited |
 | `tado` | `tado-exporter:9100` | 1 min | |
-| `pihole` | Boreas (LAN), Zephyros (Tailscale), port `9666` | 30 s | pihole6-exporter, systemd on both hosts |
+| `pihole` | Boreas (LAN), Zephyros (Tailscale), port `9666` | 30 s | Pi-hole Exporter, systemd on both hosts |
 | `blackbox-external` | `https://cloud.<domain>` | 15 s | TLS via Let's Encrypt |
 | `blackbox-internal` | vault, git, grafana, prometheus, calibre, kosync, syncthing, immich `.home` | 15 s | TLS via the Caddy internal CA |
-| `windows` | AstraeusNX (Windows boot), a second Windows PC (`DESKTOP-6T07J1G`), port `9182` | 15 s | windows_exporter |
+| `windows` | AstraeusNX (Windows boot), a second Windows PC (`DESKTOP-6T07J1G`), port `9182` | 15 s | Windows Exporter |
 | `fritzbox` | `fritz-exporter:9787` (home), Zephyros `:9787` (remote) | 60 s | TR-064 |
 | `fritzbox-lua` | `fritz-exporter-lua:9042` (home), Zephyros `:9042` (remote) | 60 s | DECT and system metrics via the Lua API |
 | `gitea` | `gitea:3000` | 15 s | Built-in `/metrics` |
@@ -179,9 +179,9 @@ Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashb
 | `alerts.yml` | `system` | Disk space (root, `/mnt/codex`, `/mnt/vault`), memory, CPU, `NodeDown`, `ExporterDown`, missing data mounts | 9 |
 | `alerts.yml` | `system-update` | Update overdue or failed, failed units, reboot pending, `UpdateWindowToday` reminder | 5 |
 | `alerts.yml` | `uptime` | Blackbox probes: `ServiceDown`, slow responses | 2 |
-| `alerts.yml` | `pihole` | Pi-hole exporter without data, high block rate | 2 |
-| `alerts.yml` | `netatmo` | Netatmo exporter without data | 1 |
-| `alerts.yml` | `disk-health` | SMART and NVMe health, disk temperatures, smartctl exporter and coverage | 18 |
+| `alerts.yml` | `pihole` | Pi-hole Exporter without data, high block rate | 2 |
+| `alerts.yml` | `netatmo` | Netatmo Exporter without data | 1 |
+| `alerts.yml` | `disk-health` | SMART and NVMe health, disk temperatures, smartctl Exporter and coverage | 18 |
 | `alerts.yml` | `rack-display` | Rack display client down or stale | 2 |
 | `backup-alerts.yml` | `backup` | Local backup, verification, restic offsite and maintenance, their units, backup disk space | 22 |
 | `backup-alerts.yml` | `textfile` | Stale `.prom` files, textfile collector errors | 2 |

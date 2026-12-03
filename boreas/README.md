@@ -9,7 +9,7 @@ and monitoring satellite. The name is tracked in Prometheus as `boreas`.
 |---|---|---|
 | Pi-hole v6 | native install | 80 / 443 (admin) |
 | Unbound | native install | 5335 (upstream for Pi-hole) |
-| pihole6-exporter | systemd | 9666 |
+| `pihole6-exporter` | systemd | 9666 |
 | `node-exporter` | Docker | 9100 |
 
 Pi-hole and Unbound are installed natively — nothing in this directory manages
@@ -30,7 +30,7 @@ cd monitoring && docker compose up -d
 
 A systemd-managed exporter that talks to Pi-hole v6's REST API and exposes
 metrics on port `9666`. Pi-hole v6 replaced the old PHP `/admin/api.php`
-endpoint with an authenticated REST API, so the older pihole-exporter images
+endpoint with an authenticated REST API, so the older `pihole-exporter` images
 don't work.
 
 Create `/etc/pihole6-exporter.env` from the example:

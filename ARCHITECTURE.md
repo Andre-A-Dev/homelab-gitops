@@ -24,16 +24,16 @@ Both networks use the `192.168.1.0/24` address range — a deliberate non-issue.
 ```mermaid
 graph TD
     subgraph home["Home network — 192.168.1.0/24"]
-        Mnemosyne["Mnemosyne · Pi 5<br/>192.168.1.10<br/>Primary server, Gitea"]
-        Boreas["Boreas · Pi 3B<br/>192.168.1.11<br/>DNS"]
-        Hephaestus["Hephaestus · Pi 3B<br/>192.168.1.13<br/>Heating integration"]
-        Daidalos["Daidalos · OptiPlex<br/>k3s learning cluster"]
+        Mnemosyne["Mnemosyne<br/>Pi 5<br/>192.168.1.10<br/>Primary server, Gitea"]
+        Boreas["Boreas<br/>Pi 3B<br/>192.168.1.11<br/>DNS"]
+        Hephaestus["Hephaestus<br/>Pi 3B<br/>192.168.1.13<br/>Heating"]
+        Daidalos["Daidalos<br/>OptiPlex<br/>k3s learning cluster"]
         AstraeusNX["AstraeusNX<br/>Primary workstation"]
         FritzHome["FritzBox<br/>192.168.1.x"]
     end
 
     subgraph remote["Remote network — 192.168.1.0/24"]
-        Zephyros["Zephyros · Pi 3B+<br/>192.168.1.11<br/>DNS + Caddy proxy"]
+        Zephyros["Zephyros<br/>Pi 3B+<br/>192.168.1.11<br/>DNS + Caddy"]
         FritzRemote["FritzBox<br/>192.168.1.x"]
     end
 
@@ -141,7 +141,7 @@ Every server pulls `homelab-infra` over SSH with a deploy key without write acce
 
 Credentials are stored in `.env` files, one per stack. These files are listed in `.gitignore` and are never committed. Each stack ships with a `.env.example` containing variable names and placeholder values.
 
-For systemd services (Pi-hole exporter on Boreas and Zephyros), the equivalent is an `EnvironmentFile` with `chmod 600`. The service unit itself — which is committed — contains no credentials.
+For systemd services (Pi-hole Exporter on Boreas and Zephyros), the equivalent is an `EnvironmentFile` with `chmod 600`. The service unit itself — which is committed — contains no credentials.
 
 This pattern mirrors the approach used in professional environments: committed code describes structure, runtime secrets are kept outside version control.
 

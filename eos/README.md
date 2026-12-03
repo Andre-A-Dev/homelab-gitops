@@ -31,11 +31,11 @@ background thread of the client, so a slow network never stalls the clock:
 | hosts, `overall` | Prometheus `up`, host list in `desk.yml`                | 15 s  |
 | alerts, `watchdog` | Alertmanager API (silences and mute intervals respected; no info; the watchdog only as present or not) | 15 s  |
 | feed             | alerts as above (info included) plus Prometheus: backups, system updates, deploys | 15 s / 5 min |
-| climate          | Prometheus, Netatmo exporter                            | 15 s  |
-| climate_history  | Prometheus range query, Netatmo exporter, last 24 h     | 5 min |
+| climate          | Prometheus, Netatmo Exporter                            | 15 s  |
+| climate_history  | Prometheus range query, Netatmo Exporter, last 24 h     | 5 min |
 | system_history   | Prometheus range queries, Eos's Node Exporter, last 24 h | 5 min |
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
-| rooms            | Prometheus, Tado exporter (scraped every minute)        | 15 s  |
+| rooms            | Prometheus, Tado Exporter (scraped every minute)        | 15 s  |
 | calendar         | Nextcloud, CalDAV `REPORT`, two calendars               | 15 min |
 
 Prometheus and Alertmanager are read through Caddy (`prometheus.home`,

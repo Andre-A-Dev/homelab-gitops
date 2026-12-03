@@ -36,7 +36,7 @@ Prometheus scrapes every container by name.
 
 `hue-exporter` sits behind the `inactive` profile and has no scrape job.
 
-Prometheus, Alertmanager, Grafana, Alloy and the Nextcloud exporter are on both
+Prometheus, Alertmanager, Grafana, Alloy and the Nextcloud Exporter are on both
 the `monitoring` and `caddy_proxy` networks so Caddy can reverse-proxy them at
 `*.home`.
 
@@ -110,5 +110,5 @@ docker compose up -d
 ```
 
 Grafana will not serve until Prometheus is healthy. When its profile is
-active, the meross-exporter health check has a 60 s start period to allow
+active, the `meross-exporter` health check has a 60 s start period to allow
 device discovery to complete.

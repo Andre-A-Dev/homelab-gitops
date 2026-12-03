@@ -4,7 +4,7 @@ Plasma 6 panel widget for the Netatmo values in Prometheus: temperature and
 CO2 of one selectable module in the panel, all modules with 24 h trends in the
 popup.
 
-It only reads the `netatmo_sensor_*` series of the netatmo-exporter on
+It only reads the `netatmo_sensor_*` series of `netatmo-exporter` on
 Mnemosyne. It has no Netatmo token of its own: Netatmo rotates refresh tokens,
 so a second client on the same app would invalidate the exporter's token.
 

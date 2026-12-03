@@ -49,7 +49,7 @@ restart or `enable --now` the unit.
 | `fan-metrics.{service,timer}` | `fan-metrics.sh`, every 30 s |
 | `container-update-metrics.{service,timer}` | `container-update-metrics.sh`, 5 min after boot, then every 24 h |
 | `drift-check.{service,timer}` | `drift_check.py`, daily 06:30, report only |
-| `smartctl-exporter.service` | Native smartctl exporter (disk health) |
+| `smartctl-exporter.service` | Native smartctl Exporter (disk health) |
 | `rack-display-client.service` | Rack panel client, see `stacks/rack-display/` |
 | `webhook.service.d/override.conf` | Deploy webhook: hooks template, secrets from a root-only `EnvironmentFile`, bound to `docker0` |
 | `50-persistent-storage.conf` | journald drop-in (`/etc/systemd/journald.conf.d/`): persistent journal, max. 2 GB |

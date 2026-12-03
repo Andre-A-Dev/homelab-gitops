@@ -107,7 +107,7 @@ print. Read-only `GET`s for verification are fine.
 
       feat(caddy): Add a health check route
 
-      Blackbox exporter needs an unauthenticated endpoint to probe.
+      Blackbox Exporter needs an unauthenticated endpoint to probe.
 
 - No Co-Authored-By
 

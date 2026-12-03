@@ -145,7 +145,7 @@ ever contacts real hardware.
   Galatea then reports power as unknown and changes nothing. Consider
   disabling auto-update on the printer plug and updating deliberately.
 - **Shelly auth:** `SHELLY_PASSWORD` must match the password on the plug and
-  the gateway (shared with the shelly-exporter). A wrong or missing value looks
+  the gateway (shared with `shelly-exporter`). A wrong or missing value looks
   like an unreachable plug: Galatea changes nothing and answers 502.
 - **Filament consumption** is booked by hand for now (weigh, update). Automatic
   booking from PrusaLink follows once the firmware's usage field is verified.

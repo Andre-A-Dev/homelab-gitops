@@ -1,4 +1,4 @@
-# prusa-exporter
+# Prusa Exporter
 
 A small, read-only Prometheus exporter for a **Prusa MK4S** (and other PrusaLink
 printers) via the local **PrusaLink** API. It scrapes `GET /api/v1/status` on

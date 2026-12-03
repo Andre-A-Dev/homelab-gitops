@@ -1,4 +1,4 @@
-# Shelly Prometheus Exporter
+# Shelly Exporter
 
 Polls Shelly devices via local HTTP — no cloud, no MQTT.
 
