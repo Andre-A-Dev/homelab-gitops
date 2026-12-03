@@ -8,7 +8,7 @@
 #   1. restic prune  — reclaim space from forgotten snapshots. RAM/I/O heavy;
 #                      on a Pi this can take a while and should run at most
 #                      weekly, never nightly.
-#   2. restic check  — structural integrity, PLUS a rotating 10% data read that
+#   2. restic check  — structural integrity, PLUS a rotating 2% data read that
 #                      actually pulls packs back from Hetzner to catch silent
 #                      bitrot. Structural check alone can't detect on-disk
 #                      corruption at the provider; only re-reading data can.
@@ -84,7 +84,7 @@ else
   EXIT_CODE=2
 fi
 
-# ── Check (structure + rotating 10% data read) ──────────────────────────────
+# ── Check (structure + rotating 2% data read) ───────────────────────────────
 # --read-data-subset=2% pulls a rotating fiftieth of the pack files back from
 # the Storage Box and verifies them against their hashes. Over ~1 year the whole
 # repo is verified, spreading the bandwidth cost instead of downloading

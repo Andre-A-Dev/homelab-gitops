@@ -42,7 +42,8 @@ def ignored(rest):
     return (
         rest.endswith(".md")
         or os.path.basename(rest) == ".env.example"
-        # Directory mount, read by Grafana's provisioning loop - no inode issue.
+        # Exports only: Grafana mounts just grafana/provisioning, so a changed
+        # dashboard JSON changes nothing at runtime.
         or "/grafana/dashboards/" in "/" + rest
     )
 
