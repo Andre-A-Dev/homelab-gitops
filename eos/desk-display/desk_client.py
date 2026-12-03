@@ -381,7 +381,14 @@ class Backlight:
     On Eos this writes sysfs. Without a device (window, headless) it is
     emulated by shading the frame, so a workstation's own backlight is never
     touched.
+
+    Below DIM_BELOW the panel's steps are too coarse (Eos has 31, 5 % is
+    level 2): a lit level keeps at least level 1, and the frame is dimmed
+    for the rest (frame_share, App.present). The black ground still glows
+    at level 1; only what is drawn gets darker.
     """
+
+    DIM_BELOW = 0.05
 
     def __init__(self, device: Path | None):
         self.device = device
@@ -408,6 +415,19 @@ class Backlight:
         except (OSError, ValueError):
             return 0.0
 
+    def raw(self, level: float) -> int:
+        """The sysfs value for level: never 0 for a lit level below DIM_BELOW."""
+        if 0 < level < self.DIM_BELOW:
+            return max(1, round(level * self.max))
+        return round(level * self.max)
+
+    def frame_share(self, level: float) -> float:
+        """Share of its light the frame keeps so that panel and frame together
+        give level: below 1 only where raw had to round up, below DIM_BELOW."""
+        if self.device is None or self.max <= 0 or not 0 < level < self.DIM_BELOW:
+            return 1.0
+        return min(1.0, level * self.max / self.raw(level))
+
     def set(self, level: float) -> None:
         if level == self.level:
             return
@@ -415,7 +435,7 @@ class Backlight:
         if self.device is None:
             return
         try:
-            (self.device / "brightness").write_text(str(round(level * self.max)))
+            (self.device / "brightness").write_text(str(self.raw(level)))
         except OSError as exc:
             # Most likely permissions: brightness is root-owned by default.
             LOG.warning("cannot set backlight to %.2f: %s", level, exc)
@@ -2456,7 +2476,11 @@ FOCUS_LAST_PATH = FEED_PATH.with_name("focus_last")
 # A running focus timer, "start end" in Unix seconds: a client restart (a
 # deploy) picks it up again. Gone once it is stopped or done.
 FOCUS_RUNNING_PATH = FEED_PATH.with_name("focus_running")
-SETTING_LEVELS = ("standby", "active", "night_peek", "focus")   # brightness, 0.05..1
+SETTING_LEVELS = ("standby", "active", "night_peek", "focus")   # brightness, floor..1
+# Standby and night peek go below 5 %, in 1 % steps (Backlight.DIM_BELOW);
+# every other level stops at 5 %.
+LEVEL_FLOORS = {"standby": 0.01, "night_peek": 0.01}
+LEVEL_FLOOR = 0.05
 SETTING_TIMES = ("night_start", "night_end")                # "HH:MM"
 CONTRASTS = ("normal", "high")
 THEMES = ("dark", "light")                    # ACTIVE; light: STANDBY's accent
@@ -2476,7 +2500,7 @@ def load_settings(path: Path, defaults: dict) -> dict:
     for key, value in (stored.items() if isinstance(stored, dict) else ()):
         try:
             if key in SETTING_LEVELS:
-                value = min(1.0, max(0.05, float(value)))
+                value = min(1.0, max(LEVEL_FLOORS.get(key, LEVEL_FLOOR), float(value)))
             elif key in SETTING_TIMES:
                 parse_clock(value)
             elif key in SETTING_CHOICES and value not in SETTING_CHOICES[key]:
@@ -2516,9 +2540,15 @@ def save_settings(path: Path, settings: dict, defaults: dict) -> None:
 
 
 def step_setting(key: str, value: Any, direction: int) -> Any:
-    """One step of a stepper: 5 % brightness, 15 min night times."""
+    """One step of a stepper: 5 % brightness (1 % below 5 %), 15 min night
+    times. Coming down, the 1 % steps start at 5 %, never above it."""
     if key in SETTING_LEVELS:
-        return round(min(1.0, max(0.05, value + 0.05 * direction)), 2)
+        value = round(value, 2)
+        if direction < 0:
+            value = max(0.05, value - 0.05) if value > 0.05 else value - 0.01
+        else:
+            value = min(0.05, value + 0.01) if value < 0.05 else value + 0.05
+        return round(min(1.0, max(LEVEL_FLOORS.get(key, LEVEL_FLOOR), value)), 2)
     clock = parse_clock(value)
     minutes = (clock.hour * 60 + clock.minute + 15 * direction) % (24 * 60)
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
@@ -2894,6 +2924,7 @@ class App:
         self.layered = False              # the last frame was drawn layered
         self.layer_texture = self.glow_texture = None
         self.layer_visible = 1.0          # emulated backlight, see present
+        self.frame_share = 1.0            # Backlight.frame_share, see present
         self.painter = Painter(self.surface, Theme(config),
                                parse_duration(config.get("animation.flip"), 0.6))
         startup_mark("fonts")
@@ -3858,6 +3889,10 @@ class App:
         only with page (a glow-only frame, see run, reuses the last)."""
         if self.renderer is None:
             return
+        # Below the panel's darkest lit level the GPU dims the frame for the
+        # rest (Backlight.frame_share). Pixel values are gamma-encoded: a
+        # value scaled by k lets through about k ** 2.2 of the light.
+        k = self.frame_share ** (1 / 2.2)
         if self.layered:
             self.glow_texture.update(self.painter.glow_canvas())
             if page:
@@ -3865,13 +3900,14 @@ class App:
             # The window's emulated backlight: shade() would turn the
             # layer's transparent pixels opaque, so both textures are
             # dimmed instead.
-            v = round(255 * self.layer_visible)
+            v = round(255 * self.layer_visible * k)
             layers = (self.glow_texture, self.layer_texture)
-            for texture in layers:
-                texture.color = (v, v, v)
         else:
             self.texture.update(self.surface)
+            v = round(255 * k)
             layers = (self.texture,)
+        for texture in layers:
+            texture.color = (v, v, v)
         win_w, win_h = self.window.size
         dst_w, dst_h = (win_h, win_w) if self.rotate in (90, 270) else (win_w, win_h)
         scale = dst_w / self.surface.get_width()
@@ -3883,8 +3919,8 @@ class App:
         dst = pygame.Rect(round((win_w - dst_w) / 2 + sx * scale),
                           round((win_h - dst_h) / 2 + sy * scale), dst_w, dst_h)
         # The strip the shift uncovers takes the frame's background.
-        self.renderer.draw_color = pygame.Color(
-            (0, 0, 0) if self.mode in (NIGHT, DARK) else self.painter.t.bg)
+        bg = (0, 0, 0) if self.mode in (NIGHT, DARK) else self.painter.t.bg
+        self.renderer.draw_color = pygame.Color(*(round(c * k) for c in bg[:3]))
         self.renderer.clear()
         # SDL turns clockwise, pygame.transform.rotate counter-clockwise.
         for texture in layers:
@@ -3955,6 +3991,7 @@ class App:
             p.t.muted = muted
         level = self.ramp_level(now)
         self.layer_visible = Painter.visible(level) if self.backlight.emulated else 1.0
+        self.frame_share = self.backlight.frame_share(level)
         if self.backlight.emulated and not self.layered:
             p.shade(level)
         self.backlight.set(level)

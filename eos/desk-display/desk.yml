@@ -157,7 +157,9 @@ night:
   end: "07:00"
 
 brightness:
-  # Share of full backlight. NIGHT is always 0.
+  # Share of full backlight. NIGHT is always 0. Standby and night peek go
+  # down to 0.01, the others to 0.05; below 0.05 the panel stays at its
+  # darkest lit level and the frame is dimmed for the rest.
   standby: 0.15
   active: 1.0
   night_peek: 0.05

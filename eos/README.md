@@ -539,7 +539,10 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   them in) and `SDL_RENDER_DRIVER=opengles2`: with the default renderer only
   the cursor plane showed, the frame stayed black. The client sets it.
 - Backlight: `/sys/class/backlight/panel_backlight@1`, levels 0–31, group
-  `video` may write it, no udev rule needed. Level 0 is dark.
+  `video` may write it, no udev rule needed. Level 0 is dark. 5 % is level
+  2; below 5 % a lit level stays at level 1 and the GPU dims the frame for
+  the rest (colour modulation, gamma 2.2). The black ground still glows at
+  level 1, only what is drawn gets darker.
 - Touch: Goodix capacitive on I²C (`event0`); taps arrive once.
 - Fonts: `fc-match` comes with `fontconfig`, not with `fonts-ibm-plex`.
 - WLAN: the Pi's brcmfmac firmware hung after a WPA3 (SAE) external-auth
@@ -712,9 +715,9 @@ console: `eos-panel off` over SSH darkens it.
 
 Still open:
 
-- Night peek: check on the device at night whether amber at 5 % backlight
-  (level 2 of 31) is dark enough, or the backlight should go to level 1
-  (the options stepper stops at 5 %), and whether
+- Night peek: check on the device at night which level below 5 % (level 1
+  plus the frame dimmed) is dark enough and still reads, then set it as the
+  default in `desk.yml`, and whether
   `fc-match 'IBM Plex Sans:style=Light'` resolves to the Light file.
 - Idle input poll (`IDLE_POLL_HZ`, 20): a touch at rest waits up to 50 ms
   before glow or slide start. 60 Hz would cut that to ~17 ms for some idle
@@ -742,7 +745,8 @@ for a sunlit room where the dark one no longer reads, `STANDBY`, night,
 boot and the power screen stay dark, standby, the focus screen and boot
 then with a berry accent), brightness of standby, active,
 night peek and the focus screen (5 % steps, the panel shows a new level
-for 2 s), night start
+for 2 s; standby and night peek go on in 1 % steps from 5 % down to 1 %,
+the others stop at 5 %), night start
 and end (15 min steps) and the standby contrast (`high`: no grey text on
 `STANDBY`). Every change
 applies and saves at once to `~/.config/desk-display/settings.yml`, only
