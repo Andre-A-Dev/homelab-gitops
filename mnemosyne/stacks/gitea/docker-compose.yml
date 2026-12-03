@@ -10,7 +10,7 @@ services:
     labels:
       homelab.update-class: "A"
       # Diun: new tags from the pinned one upward; move the lower bound with the tag.
-      diun.watch_repo: "true"
+      diun.watch_mode: "all"
       diun.include_tags: '^(2[89]|[3-9][0-9])$$'
     environment:
       - USER_UID=1000

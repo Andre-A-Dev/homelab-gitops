@@ -169,14 +169,19 @@ def label_problems(service):
     if value == "C" and str(labels.get("diun.enable")).lower() != "false":
         problems.append('class C needs diun.enable: "false" (local build, not in any registry)')
 
-    # watch_repo without a filter queries every tag of the repository (Docker
-    # Hub rate limits) and reports rebuilds of old versions. The filter must at
-    # least match the pinned tag, which catches typos and a bound left behind.
-    if str(labels.get("diun.watch_repo")).lower() == "true":
+    # Diun 4 deprecated watch_repo in favour of watch_mode (true: all, false: tag).
+    if "diun.watch_repo" in labels:
+        problems.append('diun.watch_repo is deprecated - use diun.watch_mode: "all"')
+
+    # watch_mode "all" without a filter queries every tag of the repository
+    # (Docker Hub rate limits) and reports rebuilds of old versions. The filter
+    # must at least match the pinned tag, which catches typos and a bound left
+    # behind.
+    if str(labels.get("diun.watch_mode")).lower() == "all":
         include = labels.get("diun.include_tags")
         image = str(service.get("image", ""))
         if not include:
-            problems.append("diun.watch_repo needs diun.include_tags")
+            problems.append('diun.watch_mode "all" needs diun.include_tags')
         elif "${" not in image:
             tag = image.rsplit(":", 1)[1] if ":" in image.rsplit("/", 1)[-1] else "latest"
             patterns = include.replace("$$", "$").split(";")  # $$ is Compose's escape

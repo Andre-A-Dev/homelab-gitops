@@ -301,13 +301,13 @@ def report(reg):
         if source:
             print(f"  source:    {source}")
 
-    print("\n== New tags beyond the pin (diun.watch_repo) ==")
+    print("\n== New tags beyond the pin (diun.watch_mode: all) ==")
     found = False
     seen = set()
     for info in index.values():
         labels = info["labels"]
         key = (info["stack"], info["service"])
-        if key in seen or str(labels.get("diun.watch_repo")).lower() != "true":
+        if key in seen or str(labels.get("diun.watch_mode")).lower() != "all":
             continue
         seen.add(key)
         api, repo, pin = parse_ref(info["image"])

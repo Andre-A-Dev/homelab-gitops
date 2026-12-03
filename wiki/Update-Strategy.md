@@ -178,16 +178,16 @@ Diun alone reports digest changes of the tag **in use**: patches show up, a new 
     labels:
       homelab.update-class: "A"
       # Diun: new tags from the pinned one upward; move the lower bound with the tag.
-      diun.watch_repo: "true"
+      diun.watch_mode: "all"
       diun.include_tags: '^(3[5-9]|[4-9][0-9])-apache$$'
 ```
 
-- **Current tag and newer only.** With `watch_repo`, Diun also reports rebuilds of every matching tag, and Nextcloud, Grafana and others rebuild older versions regularly. The lower bound keeps those out. When you bump the tag, move the lower bound in the same commit.
+- **Current tag and newer only.** With `watch_mode: "all"`, Diun also reports rebuilds of every matching tag, and Nextcloud, Grafana and others rebuild older versions regularly. The lower bound keeps those out. When you bump the tag, move the lower bound in the same commit.
 - **`$$`, not `$`:** Compose interpolates labels; `docker compose config` prints `$$` again, the container label gets a single `$`.
 - **Databases are not watched.** Which MariaDB or MySQL version comes next is decided by what Nextcloud and Ghost support, so the signal is in the application's release notes. Immich's Postgres image follows the upstream compose file.
 - **Not watched either:** Vaultwarden (`latest` already reports every release), notify_push and immich-machine-learning (same version as their main service), Open WebUI (no Diun on AstraeusNX).
 - **Class C** carries `diun.enable: "false"`: a local build is in no registry, and Diun logged a warning for each of them on every run.
-- CI enforces `diun.enable: "false"` on class C, and for `diun.watch_repo` an `include_tags` filter that matches the pinned tag.
+- CI enforces `diun.enable: "false"` on class C, and for `diun.watch_mode: "all"` an `include_tags` filter that matches the pinned tag. The older `diun.watch_repo` fails the check: it is deprecated, and the running Diun 4 logs a warning for it.
 - Diun runs on Mnemosyne only. Containers on Boreas, Zephyros and Hephaestus are not watched.
 
 ---

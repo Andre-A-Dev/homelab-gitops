@@ -294,7 +294,7 @@ C = exactly the services with `build:`. A new service needs its label in the
 same commit. Details: `wiki/Update-Strategy.md`.
 
 Diun labels, also CI-enforced: class C carries `diun.enable: "false"`. Class A
-applications on Mnemosyne (not databases) carry `diun.watch_repo: "true"` and
+applications on Mnemosyne (not databases) carry `diun.watch_mode: "all"` and
 `diun.include_tags` matching the pinned tag and newer only (`$$` for `$`).
 When bumping such a tag, move the regex lower bound in the same commit.
 

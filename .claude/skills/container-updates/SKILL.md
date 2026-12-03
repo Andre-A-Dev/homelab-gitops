@@ -33,7 +33,7 @@ It prints four sections; take them as facts, don't re-derive them by hand:
   don't guess a version. "already up to date" means the user updated after
   the metric ran (the metric runs once a day).
 - **New tags beyond the pin:** what Diun reports by mail and ntfy for
-  `diun.watch_repo` services, recomputed from the registry with the
+  `diun.watch_mode: "all"` services, recomputed from the registry with the
   service's `diun.include_tags`.
 - **Class C:** running local builds; their base images are never checked.
 - **Registry errors:** images the metric could not check.

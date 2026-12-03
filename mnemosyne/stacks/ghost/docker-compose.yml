@@ -7,7 +7,7 @@ services:
     labels:
       homelab.update-class: "A"
       # Diun: new tags from the pinned one upward; move the lower bound with the tag.
-      diun.watch_repo: "true"
+      diun.watch_mode: "all"
       diun.include_tags: '^([6-9]|[1-9][0-9])$$'
     environment:
       - url=https://blog.yourdomain.dedyn.io           # Finale öffentliche URL eintragen
