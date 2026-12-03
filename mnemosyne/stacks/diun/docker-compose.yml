@@ -1,6 +1,6 @@
 services:
   diun:
-    image: crazymax/diun:latest
+    image: crazymax/diun:4
     container_name: diun
     labels:
       homelab.update-class: "B"
@@ -10,7 +10,7 @@ services:
     environment:
       - TZ=Europe/Berlin
       - DIUN_WATCH_WORKERS=20
-      - DIUN_WATCH_SCHEDULE=0 8 * * 1        # Montags 08:00 Uhr
+      - DIUN_WATCH_SCHEDULE=0 8 * * 1        # Mondays 08:00
       - DIUN_PROVIDERS_DOCKER=true
       - DIUN_PROVIDERS_DOCKER_WATCHBYDEFAULT=true
       - DIUN_NOTIF_NTFY_ENDPOINT=https://ntfy.sh
