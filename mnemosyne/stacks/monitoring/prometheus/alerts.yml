@@ -29,7 +29,7 @@ groups:
       description: "Alertmanager failed to deliver {{ $labels.integration }} notifications in the last 15 minutes. Check docker logs alertmanager for the receiver."
 
 # -- System Alerts -----------------------------------------------------------
-# Servers: mnemosyne, boreas, hephaestus, zephyros, eos — always-on, fully alerted.
+# Servers: mnemosyne, boreas, hephaestus, zephyros, daidalos, eos — always-on, fully alerted.
 # Workstations: AstraeusNX, Proteus, Astraeus — labelled
 # ephemeral="true" in prometheus.yml and excluded from availability, CPU and
 # memory alerting. Disk space alerts still apply: a filling disk is a real
