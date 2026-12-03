@@ -112,8 +112,19 @@ theme:
   flip_bottom: "#1F2228"
 
 animation:
-  # Duration of one flip of the clock. 0 switches digits without animation.
+  # Every value: duration, 0 switches that animation off. The loop runs at
+  # 30 fps only while one of them moves. Glow and slide never run at night.
+  # One flip of the clock.
   flip: 600ms
+  # Touch feedback: a soft accent glow where the finger lands, blooming and
+  # fading (the rack panel shows a crisp ring instead).
+  touch: 400ms
+  # Swipe: the new page slides in, footer and pager stay put.
+  slide: 240ms
+  # Backlight ramps instead of jumping, like dawn and dusk: up when waking
+  # (also to the 5 % of a night peek), down when dimming. Full-range times.
+  wake: 250ms
+  dim: 1.5s
 
 typography:
   sans: IBM Plex Sans

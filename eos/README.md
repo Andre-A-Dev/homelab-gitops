@@ -52,8 +52,17 @@ Screens:
 
 A critical alert shows as a banner on `STANDBY` and `ACTIVE`, never at night.
 The clock on `STANDBY`/`ACTIVE` is a split-flap display: a changed digit
-flips (`animation.flip`, 0 disables it), the loop runs at 30 fps only while
-it does. `NIGHT_PEEK` keeps a plain clock: no lit card surfaces at night.
+flips. `NIGHT_PEEK` keeps a plain clock: no lit card surfaces at night.
+
+Animations (`animation.*` in `desk.yml`, 0 disables each; 30 fps only while
+one moves, 10 fps otherwise):
+
+| What   | Look                                                              | Night |
+|--------|-------------------------------------------------------------------|-------|
+| `flip` | changed clock digit flips, 600 ms                                 | –     |
+| `touch`| soft teal glow blooms where the finger lands and fades, 400 ms (the rack panel uses a crisp ring) | no |
+| `slide`| swipe: the page slides in, footer and pager stay put, 240 ms     | –     |
+| `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 CO₂ colours: below 1000 ppm ok, below 1400 warning, above critical plus
 "ventilate".
 

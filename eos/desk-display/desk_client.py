@@ -498,6 +498,7 @@ class Painter:
         self.s = surface
         self.t = theme
         self.flip = FlipClock(theme, flip_duration)
+        self._glow: pygame.Surface | None = None
         self.width, self.height = surface.get_size()
         # Cards end here; the footer below starts with a hairline.
         self.content_bottom = self.height - 108
@@ -758,6 +759,30 @@ class Painter:
         self.text("date", line, self.t.muted,
                   (self.width // 2, rect.bottom + 20), "midtop")
 
+    GLOW_RADIUS = 72
+
+    def _glow_sprite(self) -> pygame.Surface:
+        """A soft accent-coloured spot, brightest in the middle. Drawn once."""
+        if self._glow is None:
+            r = self.GLOW_RADIUS
+            sprite = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
+            for i in range(r, 0, -2):
+                # Quadratic falloff: no visible edge, unlike the rack's ring.
+                alpha = int(210 * (1 - i / r) ** 2)
+                pygame.draw.circle(sprite, (*self.t.accent, alpha), (r, r), i)
+            self._glow = sprite
+        return self._glow
+
+    def glow(self, center: tuple[int, int], t: float) -> None:
+        """Touch feedback at progress t (0..1): blooms quickly, fades slowly."""
+        if not 0.0 <= t < 1.0:
+            return
+        grow = 1 - (1 - min(1.0, t / 0.35)) ** 3          # ease-out, first 35 %
+        size = max(2, int(2 * self.GLOW_RADIUS * (0.35 + 0.65 * grow)))
+        sprite = pygame.transform.smoothscale(self._glow_sprite(), (size, size))
+        sprite.set_alpha(int(255 * (1 - t) ** 1.1))
+        self.s.blit(sprite, sprite.get_rect(center=center))
+
     def shade(self, level: float) -> None:
         """Emulate a dimmed backlight. A dimmed panel still reads clearly,
         so the shading has a floor instead of fading linearly to black."""
@@ -841,6 +866,19 @@ class App:
         self.touch_start: tuple[tuple[int, int], float] | None = None
         self.last_touch = 0.0
 
+        # Animations. 0 switches each off. None of them runs at night, except
+        # the brightness ramp, which only softens the step to 5 %.
+        self.touch_s = parse_duration(config.get("animation.touch"), 0.4)
+        self.slide_s = parse_duration(config.get("animation.slide"), 0.24)
+        self.wake_s = parse_duration(config.get("animation.wake"), 0.25)
+        self.dim_s = parse_duration(config.get("animation.dim"), 1.5)
+        self.glow_at: tuple[tuple[int, int], float] | None = None
+        # (start, direction, outgoing page) while a page slides in.
+        self.slide: tuple[float, int, pygame.Surface] | None = None
+        self.page_buffer = self.surface.copy()
+        self.level: float | None = None      # current brightness, ramps to target
+        self.level_at = 0.0
+
         now = time.monotonic()
         self.mode = STANDBY
         self.entered_at = now
@@ -895,6 +933,9 @@ class App:
 
     def swipe(self, direction: int, now: float) -> None:
         if self.mode == ACTIVE:
+            if self.slide_s > 0:
+                # page_buffer still holds the outgoing page's last frame.
+                self.slide = (now, direction, self.page_buffer.copy())
             self.page = (self.page + direction) % len(PAGES)
         else:
             self.tap(now)                 # a swipe wakes like a tap
@@ -908,6 +949,10 @@ class App:
                     continue
                 self.last_touch = now
                 self.touch_start = (self._event_pos(event), now)
+                # Feedback where the finger lands, at once; never at night,
+                # where it would be the light the room should not get.
+                if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE):
+                    self.glow_at = self.touch_start
             elif event.type in (pygame.MOUSEBUTTONUP, pygame.FINGERUP):
                 if self.touch_start is None:
                     continue
@@ -961,16 +1006,63 @@ class App:
             critical = state.first_critical()
             top = 104 if critical else 64
             page = PAGES[self.page] if self.mode == ACTIVE else "home"
+            # The page goes to its own buffer, so a slide can move it while
+            # footer, banner and pager stay put.
+            self.page_buffer.fill(p.t.bg)
+            p.s = self.page_buffer
             getattr(p, page)(state, frame, top)
+            p.s = self.surface
+            self.compose_page(now)
             p.footer(state, frame)
             if critical:
                 p.banner(critical)
             if self.mode == ACTIVE:
                 p.pager(self.page)
-        level = self.levels[self.mode]
+            if self.glow_at and self.touch_s > 0:
+                (x, y), start = self.glow_at
+                p.glow((x, y), (now - start) / self.touch_s)
+        level = self.ramp_level(now)
         if self.backlight.emulated:
             p.shade(level)
         self.backlight.set(level)
+
+    def compose_page(self, now: float) -> None:
+        """Blit the page; mid-slide, the outgoing one leaves as it comes in."""
+        area = pygame.Rect(0, 0, self.surface.get_width(),
+                           self.painter.content_bottom + 8)
+        t = (now - self.slide[0]) / self.slide_s if self.slide else 1.0
+        if self.mode != ACTIVE or t >= 1.0:
+            self.slide = None
+            self.surface.blit(self.page_buffer, area, area)
+            return
+        _, direction, outgoing = self.slide
+        e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
+        width = area.width
+        self.surface.blit(outgoing, (int(-direction * width * e), 0), area)
+        self.surface.blit(self.page_buffer, (int(direction * width * (1 - e)), 0), area)
+
+    def ramp_level(self, now: float) -> float:
+        """Brightness moves towards the mode's level instead of jumping:
+        up over animation.wake, down over animation.dim (full range)."""
+        target = self.levels[self.mode]
+        if self.level is None:
+            self.level = target
+        else:
+            dt = max(0.0, now - self.level_at)
+            span = self.wake_s if target > self.level else self.dim_s
+            step = dt / span if span > 0 else 1.0
+            if target > self.level:
+                self.level = min(target, self.level + step)
+            else:
+                self.level = max(target, self.level - step)
+        self.level_at = now
+        return self.level
+
+    def animating(self, now: float) -> bool:
+        return (self.painter.flip.animating(now)
+                or self.slide is not None
+                or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
+                or self.level != self.levels[self.mode])
 
     def run(self) -> None:
         # Development only: start the wall clock at a fixed moment so the
@@ -987,7 +1079,7 @@ class App:
                 self.render(now, wall)
                 pygame.display.flip()
                 # The flip needs a higher rate for its fraction of a second.
-                self.clock.tick(30 if self.painter.flip.animating(now) else self.fps)
+                self.clock.tick(30 if self.animating(now) else self.fps)
         finally:
             pygame.quit()
 
@@ -1050,6 +1142,7 @@ def snapshot(app: App, out_dir: Path) -> int:
         app.source.state.data = data
         app.source.state.fetched_at = now - age
         flip.shown, flip.prev = None, ""
+        app.level, app.slide, app.glow_at = None, None, None
         if flipping:
             previous, share = flipping
             flip.shown, flip.prev = f"{wall:%H%M}", previous
