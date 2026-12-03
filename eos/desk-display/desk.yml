@@ -10,10 +10,10 @@ display:
   fps: 10
 
 source:
-  # The "desk" view of the rack-display collector, through Caddy. Neither
-  # exists yet: until then run against the mock with
-  # DESK_DISPLAY_STATE=file://$PWD/mock_state.json.
-  state_url: ""
+  # The desk document of the rack-display collector, through Caddy (LAN only,
+  # internal CA: the host must trust Caddy's root certificate). Override with
+  # DESK_DISPLAY_STATE=file://$PWD/mock_state.json to run against the mock.
+  state_url: https://rack.home/desk.json
   poll_interval: 15s
   # No successful poll within this window -> the footer says so.
   stale_after: 2m

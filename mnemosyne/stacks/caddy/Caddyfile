@@ -266,6 +266,10 @@ carousel.home {
 rack.home {
     tls internal
     import lan_only
+    # Desk display on Eos (planned): its state document, straight from the
+    # collector. A path here instead of a new name needs no DNS records.
+    # Caddy sorts the path-matched reverse_proxy before the catch-all.
+    reverse_proxy /desk.json rack-display-collector:9119
     reverse_proxy 172.24.0.1:9120 {
       lb_try_duration 8s
     }

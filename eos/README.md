@@ -3,8 +3,9 @@
 Planned node: desk display in the office, which is also the bedroom. Clock
 and room climate at rest, the homelab on touch, dark at night.
 
-Status: **phase 1a**, client only. No hardware, no deploy, no collector
-endpoint yet. Kept out of the public mirror (`scripts/config/.publicignore`).
+Status: **phase 1a** done, hardware ordered. The collector serves
+`https://rack.home/desk.json` (LAN only); no calendar yet. Kept out of the
+public mirror (`scripts/config/.publicignore`).
 All documentation for Eos lives in this directory; repo-wide docs
 (`CLAUDE.md`, `SERVICES.md`, ...) are updated once the node exists.
 
@@ -74,9 +75,16 @@ Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans/Mono.
 
 ### State document
 
-`mock_state.json` defines the format the collector's desk view has to
-deliver. `hosts`, `alerts` and `overall` match the rack-display collector's
-`state.json`; `climate` is new.
+`mock_state.json` defines the format; the rack-display collector serves it
+as `GET /desk.json`, routed by Caddy as `https://rack.home/desk.json` (a path
+under the existing name, so no DNS records). `state.json` for the rack panel
+is unchanged. `hosts` carries only `name` and `state`; `alerts` and
+`overall` are the same as in `state.json`; `climate` is new; `calendar`
+follows in phase 1c.
+
+Before the calendar goes in: the route is `lan_only`, so anyone on the LAN
+can read the document. Calendar titles are personal; add auth (as for
+Galatea) in the same change.
 
 | Field                            | Source (Prometheus, verified 2026-11-16)                   |
 |----------------------------------|------------------------------------------------------------|
@@ -120,7 +128,8 @@ day cell leaves room for dots, not titles.
 - Backlight sysfs device name and write permission (udev rule), and whether
   level 0 is truly dark.
 - Does one tap arrive twice, as on the rack panel? (`input.debounce`)
-- Collector desk view and Caddy route; `source.state_url` is empty until then.
+- Trust Caddy's internal root CA on Eos, otherwise the client cannot fetch
+  `https://rack.home/desk.json`.
 - Node setup: `claude-ro`, Node Exporter, scrape target, heartbeat alert,
   pull deploy, systemd unit for the client.
 
