@@ -367,8 +367,8 @@ def check_dashboards():
 
         uid = data.get("uid")
         if not uid:
-            # Without a uid Grafana generates one on every provisioning run, so
-            # dashboard links and alert annotations break after each recreate.
+            # Without a uid Grafana generates a new one when the export is
+            # imported, so dashboard links and alert annotations break.
             #
             # Warning, not failure: this is untidy, not broken. Four dashboards
             # have shipped without a uid for months and Grafana renders them
@@ -377,7 +377,7 @@ def check_dashboards():
             # steps later — a commit with a 100644 shell script went through
             # unchecked because an unrelated cosmetic issue failed first.
             # Promote back to fail() once the existing dashboards are clean.
-            warn(path, "no 'uid' - provisioning assigns a new one on every restart")
+            warn(path, "no 'uid' - an import assigns a new one, links to it break")
         elif uid in uids:
             # Two files with the same uid: the second silently overwrites the
             # first. Nothing logs an error, the dashboard is just gone.
