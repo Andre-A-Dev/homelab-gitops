@@ -47,7 +47,7 @@
       "Bash(gt issue unpin *)",
       "Bash(gt issue lock *)",
       "Bash(gt issue unlock *)",
-      "Bash(gt issue move *)",
+      "Bash(gt issue move *)"
     ],
     "deny": [
       "Read(~/.ssh/**)",
