@@ -103,7 +103,10 @@ scrape_configs:
 
 # -- Netatmo -----------------------------------------------------------------
 - job_name: "netatmo"
-  scrape_interval: 5m
+  # The exporter refreshes its cache asynchronously when a scrape finds it
+  # older than NETATMO_REFRESH_INTERVAL, so a slow scrape adds its own delay
+  # twice. Scrapes only read that cache; they cost no Netatmo API calls.
+  scrape_interval: 1m
   static_configs:
   - targets: [ "netatmo-exporter:9210" ]
 

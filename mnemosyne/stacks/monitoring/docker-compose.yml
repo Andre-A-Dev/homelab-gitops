@@ -202,7 +202,11 @@ services:
     environment:
       - NETATMO_CLIENT_ID=${NETATMO_CLIENT_ID}
       - NETATMO_CLIENT_SECRET=${NETATMO_CLIENT_SECRET}
-      - NETATMO_REFRESH_INTERVAL=8m
+      # Below the upstream 8m for fresher CO2 on the desk display: ~20 API
+      # calls/h against a limit of 500/h per user (2026-11). Netatmo cuts the
+      # limits for polling on 2027-03-01, numbers not yet published: re-check
+      # then and go back to 8m if they get tight.
+      - NETATMO_REFRESH_INTERVAL=3m
     volumes:
       - /mnt/codex/netatmo-exporter:/var/lib/netatmo-exporter
     networks:
