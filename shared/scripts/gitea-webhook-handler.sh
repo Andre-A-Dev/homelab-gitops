@@ -102,8 +102,8 @@ case "$HOST" in
     # (eos/systemd/, linked into ~/.config/systemd/user/), so restarting it
     # needs no sudo. webhook.service and cron set no XDG_RUNTIME_DIR, which
     # systemctl --user needs to find the user manager.
-    # eos/modprobe/ and eos/journald/ are copies (host-setup.sh): always a
-    # manual step.
+    # eos/modprobe/, eos/journald/ and eos/udev/ are copies (host-setup.sh):
+    # always a manual step.
     if echo "$CHANGED" | grep -qE '^eos/(desk-display|systemd)/'; then
         export XDG_RUNTIME_DIR="/run/user/$(id -u)"
         if echo "$CHANGED" | grep -q '^eos/systemd/'; then

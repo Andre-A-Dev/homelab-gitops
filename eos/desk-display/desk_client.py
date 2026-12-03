@@ -1300,6 +1300,10 @@ class App:
                 # Input is polled at IDLE_POLL_HZ even at rest.
                 self.clock.tick(self.fps if still else IDLE_POLL_HZ)
         finally:
+            # Leave the panel dark: systemd-backlight saves this level at
+            # shutdown and restores it at boot (eos/udev/), so Eos stays dark
+            # until the client runs again, also after a power cut.
+            self.backlight.set(0.0)
             pygame.quit()
 
 

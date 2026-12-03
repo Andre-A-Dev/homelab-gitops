@@ -256,6 +256,9 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   repo: `eos/journald/50-persistent.conf`.
 - Host setup: `shared/scripts/host-setup.sh` has an `eos` branch (packages,
   links, both copies above, units, cron); run it on Eos as the login user.
+- Calendars: Debian's `python3-icalendar` 6.0.1 is enough (developed
+  against 7.3.0). First runs as a service: Nextcloud answered every CalDAV
+  `REPORT` from Eos with 207, no fetch or parse warnings in the journal.
 - One spontaneous reset during the first test: PM_RSTS `0x1000`, a real
   power-on reset (supply gone), `get_throttled` `0x0` afterwards. Not seen
   again; if it recurs, check the display's GPIO power lead (pins 2/6).
@@ -295,23 +298,26 @@ panel.
 
 Still open:
 
-- Standby contrast: is the grey (`muted`) text still readable at 15 %
-  backlight (Next card times, date, footer)? If not, raise
-  `brightness.standby` or use `text` instead of `muted` there.
 - Night screen needs a redesign (user, 2026-11-20).
-- `icalendar` on Eos: Debian ships 6.0.1 (`python3-icalendar`), developed
-  against 7.3.0. The calls used exist in 6.x; confirm with the first CalDAV
-  run on the device, a venv with the pinned version only if that fails.
+- Idle input poll (`IDLE_POLL_HZ`, 20): a touch at rest waits up to 50 ms
+  before glow or slide start. 60 Hz would cut that to ~17 ms for some idle
+  CPU; nothing feels sluggish so far (2026-11-20), check again if it does.
 - Node setup: systemd unit for the client. Done: Tailscale, repo via
   read-only deploy key, `claude-ro`, Healthchecks heartbeat in the crontab,
   Node Exporter on :9100, pull deploy (Gitea webhook + `gitea-pull.sh`
   cron; test delivery 2026-11-20), Prometheus scrape target `eos` (job
   `node-exporter`, not `ephemeral`: `NodeDown` fires after 5 minutes),
   Talos host dot (`rack-display/hosts.yml`).
-- Backlight during boot: until the client runs, the panel sits at the
-  kernel's default brightness, full at 3 a.m. after a power cut. Find a way
-  to boot dark (overlay parameter or a udev rule writing `brightness` 0 on
-  `add`) and check it at night.
+- Backlight during boot: `systemd-backlight` restores the level saved at
+  the last clean shutdown (clamped to at least 1 of 31), so boot brightness
+  was whatever the client last had. Now the client leaves the panel at 0
+  when it stops, and `eos/udev/90-desk-backlight.rules` turns the clamp off
+  (`ID_BACKLIGHT_CLAMP=0`), so Eos boots dark, also after a power cut. To
+  confirm after the next reboot: no "too low; increasing" line from
+  `systemd-backlight` in `journalctl -b`, and the saved file in
+  `/var/lib/systemd/backlight/` holds 0. If the client does not start, the
+  console stays dark too: `echo 20 > /sys/class/backlight/panel_backlight@1/brightness`
+  over SSH (group `video`).
 - Time zone: `timedatectl` must say `Europe/Berlin`; Raspberry Pi OS does
   not set it on its own (on Eos it does, set in the Imager; 2026-11-20). Night mode and every calendar time (`to_local`)
   follow the system zone.
