@@ -12,6 +12,7 @@ All files are linked into place by [`../install.sh`](../README.md#installsh).
 | [`claude/CLAUDE.md`](claude/CLAUDE.md) | Claude Code user instructions for all projects, linked to `~/.claude/CLAUDE.md` |
 | [`claude/settings.json`](claude/settings.json) | Claude Code user settings, linked to `~/.claude/settings.json` |
 | [`autostart/`](autostart/) | XDG autostart entries for Syncthing Tray and ntfyDesktop, linked into `~/.config/autostart/` |
+| [`kando/`](kando/) | Kando pie menu (Flatpak): `config.json` and `menus.json` plus the Flatpak override that lets the sandbox reach them (private, not in the public mirror) |
 
 ## SSH config
 
