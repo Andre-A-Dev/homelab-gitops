@@ -79,7 +79,10 @@ services:
     healthcheck:
       # Must match LISTEN_ADDRESS. It probed 9787 (fritz-exporter's port), so
       # the container was permanently "unhealthy" while scrapes succeeded.
-      test: ["CMD", "wget", "-qO-", "-T", "5", "http://localhost:9042/metrics"]
+      # /live, not /metrics: every /metrics request runs a full query against
+      # the FritzBox. Slow answers marked the container unhealthy, and a check
+      # overlapping a Prometheus scrape crashed it ("concurrent map writes").
+      test: ["CMD", "wget", "-qO-", "-T", "5", "http://localhost:9042/live"]
       interval: 60s
       timeout: 10s
       retries: 3
