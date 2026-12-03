@@ -369,8 +369,9 @@ and `failed` (the last one failed for any calendar). Only from the
 collector; the mock has none.
 
 A tap on the "Next" card in `ACTIVE` opens the week; the close icon top
-right closes it, as on the options page and every other detail overlay,
-where a tap elsewhere does nothing. Swiping is off while it is open, and
+right closes it, as on the options page and the other detail overlays
+(not the notification centre, a shade that any tap slides out), where a
+tap elsewhere does nothing. Swiping is off while it is open, and
 `STANDBY` closes it too. It shows the
 next seven days from today (rolling, not Mon–Sun) as an agenda in two
 columns: a header per day, one line per event (marker, time or "all day",
@@ -453,7 +454,7 @@ finger landing in the top 100 px and moving down pulls it, on `STANDBY`
 too (which wakes into `ACTIVE`); let go, it follows a flick, else it opens
 once past a third of the way. On the open centre a push up closes it the
 same way. A tap on the pill at the top or on the critical banner, which
-covers it, slides it in, its close icon slides it out. The footer only shows
+covers it, slides it in, any tap slides it out. The footer only shows
 the status, it opens nothing. The pill is the shade's handle: grey in
 `ACTIVE`, on `STANDBY` only while something is new (then in the accent
 colour, as in `ACTIVE`), at the shade's lower edge while it moves or is

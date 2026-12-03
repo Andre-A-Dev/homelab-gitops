@@ -90,7 +90,8 @@ HEATING_MODES = (1, 2, 3)
 # Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
 # page, on a climate card, on the pill or banner, on the options
 # page's system figures) and closed by the close icon top right, as on the
-# options page (Painter.close_icon).
+# options page (Painter.close_icon); the notification centre, a shade like
+# on a phone, by any tap or a push up instead.
 DETAILS = ("week", "rooms", "trends", "notifications", "system")
 # The week's sync button says "Syncing…" at least this long: a fetch takes
 # well under a second, and a flash of text reads as nothing happening.
@@ -1138,7 +1139,7 @@ class Painter:
             return
         t, y = self.t, self.header_y(top)
         syncing = f.calendar_sync == "syncing"
-        image = self.icon("update", 40, t.accent if syncing else t.muted)
+        image = self.icon("sync", 40, t.accent if syncing else t.muted)
         rect = self.s.blit(image, image.get_rect(center=(self.width - 64 - 20 - self.HIT, y)))
         self.hit(rect, ("sync",))
         updated = ""
@@ -2064,7 +2065,7 @@ class Painter:
 
     def icon(self, kind: str, size: int, colour) -> pygame.Surface:
         """Gear, power, moon, close, wind, the footer's wlan_off and the
-        feed's check, deploy, update, washer and ring, drawn at 4x and
+        feed's check, deploy, update, washer and ring, the week's sync, drawn at 4x and
         scaled down for smooth curves (pygame draws thick arcs without
         anti-aliasing). Cached."""
         key = (kind, size, tuple(colour))
@@ -2133,6 +2134,18 @@ class Painter:
                 tip = path[0]
                 stroke([(tip[0] - 0.55 * r, tip[1] - 0.05 * r), tip,
                         (tip[0] - 0.1 * r, tip[1] + 0.5 * r)])
+            elif kind == "sync":                    # the week's sync button
+                # As update, but a filled head past the arc's end, pointing
+                # on clockwise: the stroked one's round caps blunt its point
+                # at button size, where it merges with the arc.
+                a = math.radians(90)
+                path = circle(c, c, 0.85 * r, a, math.radians(340))
+                stroke(path)
+                (x, y), (dx, dy) = path[0], (math.sin(a), math.cos(a))
+                pygame.draw.polygon(big, colour, [
+                    (x + dx * 0.75 * r, y + dy * 0.75 * r),
+                    (x - dy * 0.4 * r, y + dx * 0.4 * r),
+                    (x + dy * 0.4 * r, y - dx * 0.4 * r)])
             elif kind == "washer":
                 stroke([(c - 0.85 * r, c - r), (c + 0.85 * r, c - r), (c + 0.85 * r, c + r),
                         (c - 0.85 * r, c + r), (c - 0.85 * r, c - r)])
@@ -3421,15 +3434,16 @@ class App:
     def press(self, pos: tuple[int, int], now: float) -> None:
         """A tap in ACTIVE: whatever the last frame drew there (Painter.hits),
         else nothing but the reset timeout. A tap beside the power or focus
-        dialog cancels it; the detail overlays close by their close icon
-        only. None while the shade slides: it would start a fade on top."""
+        dialog cancels it, any tap slides the notification centre out; the
+        other detail overlays close by their close icon only. None while the
+        shade slides: it would start a fade on top."""
         if self.shade_settle is not None:
             return
         for rect, action in reversed(self.painter.hits):
             if rect.collidepoint(pos):
                 self.act(action, now)
                 return
-        if self.overlay in ("power", "confirm", "failed", "focus"):
+        if self.overlay in ("notifications", "power", "confirm", "failed", "focus"):
             self.open_overlay(None, now)
 
     def open_overlay(self, overlay: str | None, now: float, fade: bool = True) -> None:
@@ -3438,8 +3452,8 @@ class App:
                 and self.shade_drag is None and self.shade_settle is None
                 and (self.overlay, overlay) in ((None, "notifications"),
                                                 ("notifications", None))):
-            # A tap on the pill, the footer or the banner, or on the open
-            # centre's close icon: the shade slides as if pulled.
+            # A tap on the pill, the footer or the banner, or beside the
+            # open centre: the shade slides as if pulled.
             opening = overlay is not None
             self.start_shade(opening)
             self.settle_shade(self.painter.shade_bottom if opening else 0.0, now)
@@ -4112,7 +4126,7 @@ class App:
                 self.compose_page(state, frame, top, *motion)
             else:
                 getattr(p, page)(state, frame, top)
-            if self.mode == ACTIVE and self.overlay in DETAILS:
+            if self.mode == ACTIVE and self.overlay in DETAILS and self.overlay != "notifications":
                 # The system trends were opened from the options page: back there.
                 p.close_icon(top, ("open", "options") if self.overlay == "system"
                              else ("close",))
@@ -4259,7 +4273,6 @@ class App:
             p.s = self.shade_buffer
             self.shade_buffer.fill(p.t.bg)
             p.notifications(state, replace(frame, feed_new_after=self.shade_new_after), top)
-            p.close_icon(top)             # slides with the shade, as drawn when open
             p.s = target
             del p.hits[hits:]
         e = round(edge)
