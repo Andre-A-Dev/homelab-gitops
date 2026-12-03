@@ -49,7 +49,7 @@ import yaml
 import panels
 import panels.base
 from mirror import Mirror
-from panels.base import Canvas, load_fonts
+from panels.base import Canvas, font_file, load_fonts
 
 LOG = logging.getLogger("rack-display")
 
@@ -266,8 +266,9 @@ class Theme:
 
     @staticmethod
     def _font(family: str, size: int, bold: bool = False) -> pygame.font.Font:
-        """Resolve a family, falling back to whatever the host actually has."""
-        path = pygame.font.match_font(family.replace(" ", "").lower(), bold=bold)
+        """Resolve a family, falling back to whatever the host actually has.
+        Through fontconfig, see panels.base.font_file."""
+        path = font_file(family, bold)
         if path:
             return pygame.font.Font(path, size)
         LOG.warning("font %r not installed, using default face", family)

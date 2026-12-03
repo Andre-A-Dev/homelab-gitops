@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import logging
 import math
+import subprocess
+from functools import cache
 
 import pygame
 
@@ -69,19 +71,44 @@ def ease(current: float, target: float, dt: float, tau: float = 0.25) -> float:
 FONT_FALLBACK = False
 
 
+@cache
+def font_file(family: str, bold: bool = False) -> str | None:
+    """The file of family in Regular or Bold, through fontconfig; None when
+    fontconfig would substitute another family or cannot run.
+
+    Not pygame.font.match_font: it keeps the last file whose style names
+    neither Bold nor Italic, and with the full Plex family installed Thin,
+    ExtraLight and Light all qualify ("Light,Regular"). On Mnemosyne that drew
+    the whole panel in Plex Light (simulated against its fc-list, 2026-11-26).
+    Same approach as Theme._font in eos/desk-display/desk_client.py.
+    """
+    style = "Bold" if bold else "Regular"
+    try:
+        found = subprocess.run(
+            ["fc-match", "--format=%{family[0]}|%{file}", f"{family}:style={style}"],
+            capture_output=True, text=True, timeout=5, check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        LOG.warning("fc-match failed for %s (%s)", family, exc)
+        return None
+    matched, _, path = found.partition("|")
+    # fc-match always answers; a different family means a substitute.
+    return path if matched == family and path else None
+
+
 def load_fonts() -> dict:
     def pick(families, size, bold=False):
         global FONT_FALLBACK
         for family in families:
-            path = pygame.font.match_font(family, bold=bold)
+            path = font_file(family, bold)
             if path:
                 return pygame.font.Font(path, size)
         LOG.warning("none of %s installed, using default face", families)
         FONT_FALLBACK = True
         return pygame.font.Font(None, size)
 
-    sans = ["ibmplexsans", "inter", "dejavusans"]
-    mono = ["ibmplexmono", "dejavusansmono"]
+    sans = ["IBM Plex Sans", "Inter", "DejaVu Sans"]
+    mono = ["IBM Plex Mono", "DejaVu Sans Mono"]
     return {
         "wordmark": pick(sans, 96, bold=True),
         "huge": pick(sans, 54, bold=True),
