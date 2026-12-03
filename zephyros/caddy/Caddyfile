@@ -19,7 +19,6 @@
             # Mnemosyne uses its own internal CA; tunnel is encrypted by Tailscale
             tls_insecure_skip_verify
             tls_server_name {args[0]}
-            versions 1.1
         }
     }
 }

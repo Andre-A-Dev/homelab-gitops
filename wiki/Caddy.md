@@ -240,7 +240,6 @@ Every proxied site imports one snippet with its own name:
         transport http {
             tls_insecure_skip_verify
             tls_server_name {args[0]}
-            versions 1.1
         }
     }
 }

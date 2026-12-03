@@ -44,7 +44,7 @@ Every other site imports the `mnemosyne` snippet with its own name. It sets
 `Host` and `tls_server_name`: the upstream is an IP, so without
 `tls_server_name` Caddy sends no SNI and Mnemosyne's Caddy cannot pick a
 certificate (502). It skips verification of Mnemosyne's internal CA (the hop
-runs inside the Tailscale tunnel) and forces HTTP/1.1 (`versions 1.1`). Sites
+runs inside the Tailscale tunnel). Sites
 without a login of their own (`prometheus.home`, `alertmanager.home`,
 `alloy.home`) import `mnemosyne_readonly`, which lets only `GET` and `HEAD`
 through.
