@@ -50,7 +50,8 @@ stacks starts (see [`caddy_proxy` network](#caddy_proxy-network)). See
 (MariaDB), `redis`, and `notify_push` (high-performance file change push).
 `notify_push` requires the `notify_push` app to be installed inside Nextcloud.
 Startup order is enforced via `condition: service_healthy` — do not remove the
-healthchecks.
+healthchecks. Background jobs run from `<user>`'s crontab on the host every
+5 minutes: `docker exec -u www-data nextcloud php /var/www/html/cron.php`.
 
 **gitea** — uses SQLite (not a separate DB container). SSH git is exposed on
 port `2222` (not 22). HTTP port `3000` is bound to `127.0.0.1` only — the
