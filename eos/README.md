@@ -623,12 +623,13 @@ panel). Active area 86.94 x 154.56 mm, available until at least January 2030.
 
 | Sensor   | Part                                                    | Wiring                                                    |
 |----------|---------------------------------------------------------|-----------------------------------------------------------|
-| Light    | Adafruit TSL2591 (I²C, fixed address, STEMMA QT)        | 3.3 V pin 1, GND pin 6, SDA pin 3, SCL pin 5               |
+| Light    | Adafruit TSL2591 (I²C, fixed address, STEMMA QT)        | 3.3 V pin 1, GND pin 9, SDA pin 3, SCL pin 5               |
 | Presence | DollaTek LD2410C (mmWave, 5 V, 79 mA, 3.3 V TTL; 5-pin 2.54 mm: VCC, GND, TX, RX, OUT) | OUT only, on a GPIO (e.g. GPIO 17 / pin 11); no UART |
 
 - TSL2591 cable: elechawk Qwiic kit if it includes the female-jumper
   variant, otherwise solder on a pin header. Shield it from the backlight
   inside the case, or it measures its own panel (feedback loop).
+- TSL2591 ground on pin 9: pins 2 and 6 carry the panel's power lead.
 - LD2410C: limit the detection zones to the desk with the HLKRadarTools
   app, bed excluded. Check on the device whether it detects closer than
   0.75 m.
