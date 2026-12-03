@@ -251,9 +251,10 @@ Still open:
   run on the device, a venv with the pinned version only if that fails.
 - Nextcloud reachable from Eos at `cloud.yourdomain.dedyn.io`. Works from
   AstraeusNX in the LAN (CalDAV test 2026-11-16); Eos sits in the same LAN.
-- Node setup: Node Exporter, scrape target, heartbeat alert, pull deploy
-  (webhook + cron), systemd unit for the client. Done: Tailscale, repo via
-  read-only deploy key, `claude-ro`, Healthchecks heartbeat in the crontab.
+- Node setup: scrape target, heartbeat alert, systemd unit for the client.
+  Done: Tailscale, repo via read-only deploy key, `claude-ro`, Healthchecks
+  heartbeat in the crontab, Node Exporter on :9100, pull deploy (Gitea
+  webhook + `gitea-pull.sh` cron; test delivery 2026-11-20).
 - Backlight during boot: until the client runs, the panel sits at the
   kernel's default brightness, full at 3 a.m. after a power cut. Find a way
   to boot dark (overlay parameter or a udev rule writing `brightness` 0 on
