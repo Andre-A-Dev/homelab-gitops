@@ -1,0 +1,20 @@
+# WLAN watchdog on Eos: restarts NetworkManager after 5 minutes offline and
+# reboots after 15, see eos/scripts/wlan-watchdog.sh. A system unit, since
+# both actions need root. Copied to /etc/systemd/system/ (host-setup.sh),
+# then `sudo systemctl daemon-reload && sudo systemctl enable --now
+# eos-wlan-watchdog`.
+#
+# Only After=, no Requires= or PartOf=: the watchdog restarts NetworkManager
+# and must not be stopped along with it.
+[Unit]
+Description=Eos WLAN watchdog
+After=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/eos-wlan-watchdog
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -525,6 +525,42 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   power-on reset (supply gone), `get_throttled` `0x0` afterwards. Not seen
   again; if it recurs, check the display's GPIO power lead (pins 2/6).
 
+### WLAN watchdog
+
+`eos/scripts/wlan-watchdog.sh` under the system unit
+`eos/systemd/eos-wlan-watchdog.service` pings the default gateway every
+minute. Offline for 5 minutes, it restarts NetworkManager; offline for 15, it
+reboots Eos. Two outages, each needing a reboot by hand:
+
+- 2026-11-20: the brcmfmac firmware hung (see the WLAN bullet above); only a
+  reboot clears it.
+- 2026-11-27: the FritzBox steered Eos from 5 to 2.4 GHz (BSS transition
+  request); the 2.4 GHz AP's RSN IE in the 4-way handshake did not match its
+  beacon, so wpa_supplicant dropped the link (reason 17). NetworkManager took
+  that for a wrong PSK, found no secret agent and blocked the profile until
+  restarted (`no-secrets`). A NetworkManager restart clears that block.
+
+The reboot needs this boot to have been online once: where no known WLAN is
+in range, Eos would otherwise reboot every 15 minutes. A watchdog reboot at
+night lights the panel for the boot splash, as a power cut does.
+
+Both actions need root, hence a system unit and copies instead of links
+(`host-setup.sh`): root must not run a file the login user can change. A
+change to either file is a manual step on Eos:
+
+```bash
+cd ~/homelab-infra
+sudo install -m 755 eos/scripts/wlan-watchdog.sh /usr/local/sbin/eos-wlan-watchdog
+sudo install -m 644 eos/systemd/eos-wlan-watchdog.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable eos-wlan-watchdog
+sudo systemctl restart eos-wlan-watchdog
+```
+
+Logs: `journalctl -u eos-wlan-watchdog` (only changes between online and
+offline, and the actions). Test without acting:
+`sudo CHECK_INTERVAL=5 RESTART_AFTER=10 REBOOT_AFTER=20
+/usr/local/sbin/eos-wlan-watchdog --dry-run`.
+
 ### Service
 
 The client runs from the checkout as the systemd **user** unit

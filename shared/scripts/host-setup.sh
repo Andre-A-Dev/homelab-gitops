@@ -325,6 +325,8 @@ case "$HOST" in
       "eos/plymouth/plymouthd.conf|/etc/plymouth/plymouthd.conf"   # then sudo update-initramfs -u
       "eos/systemd/plymouth-quit.service.d/retain-splash.conf|/etc/systemd/system/plymouth-quit.service.d/retain-splash.conf"
       "eos/polkit/50-eos-power.rules|/etc/polkit-1/rules.d/50-eos-power.rules"   # power dialog, group eos-power
+      "eos/scripts/wlan-watchdog.sh|/usr/local/sbin/eos-wlan-watchdog"   # copy: runs as root
+      "eos/systemd/eos-wlan-watchdog.service|/etc/systemd/system/eos-wlan-watchdog.service"   # then sudo systemctl daemon-reload
     )
     # Plymouth theme, one copy per file: the initramfs takes copies, so a
     # link into the home directory would be empty there.
@@ -338,6 +340,7 @@ case "$HOST" in
       "tailscaled.service|enabled"
       "webhook.service|enabled"
       "prometheus-node-exporter.service|enabled"
+      "eos-wlan-watchdog.service|enabled"   # eos/README.md, "WLAN watchdog"
       "getty@tty1.service|masked"      # no login text on the panel; Ctrl+Alt+F2 still gets one
     )
     USER_UNITS=(
