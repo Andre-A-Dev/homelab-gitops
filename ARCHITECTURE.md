@@ -26,7 +26,7 @@ graph TD
     subgraph home["Home network — 192.168.1.0/24"]
         Mnemosyne["Mnemosyne<br/>Pi 5<br/>192.168.1.10<br/>Primary server, Gitea"]
         Boreas["Boreas<br/>Pi 3B<br/>192.168.1.11<br/>DNS"]
-        Hephaestus["Hephaestus<br/>Pi 3B<br/>192.168.1.13<br/>Heating"]
+        Hephaestus["Hephaestus<br/>Pi 3B+<br/>192.168.1.13<br/>Heating"]
         Daidalos["Daidalos<br/>OptiPlex<br/>k3s learning cluster"]
         AstraeusNX["AstraeusNX<br/>Primary workstation"]
         FritzHome["FritzBox<br/>192.168.1.x"]
@@ -265,7 +265,7 @@ A script that reports its own health can only report failures it survives long e
 
 ## Viessmann heating integration: Optolink over Vitoconnect
 
-The VITOLA 200 oil boiler (2003, Vitotronic 200 KW2) is integrated via a USB Optolink adapter on a dedicated third Pi — Hephaestus (Pi 3B).
+The VITOLA 200 oil boiler (2003, Vitotronic 200 KW2) is integrated via a USB Optolink adapter on a dedicated third Pi — Hephaestus (Pi 3B+).
 
 **Why not Vitoconnect OPTO2?**
 
@@ -275,7 +275,7 @@ The Optolink approach is fully local. No cloud, no subscription, no external dep
 
 **Why a dedicated host?**
 
-The USB Optolink adapter must be physically plugged into the boiler's infrared port in the basement. Running a cable to Mnemosyne upstairs was not feasible. A Pi 3B is sufficient for the workload: vcontrold daemon, a Prometheus textfile exporter cron job, and a Flask control API. Hephaestus is deliberately minimal — no Docker stack complexity beyond Node Exporter.
+The USB Optolink adapter must be physically plugged into the boiler's infrared port in the basement. Running a cable to Mnemosyne upstairs was not feasible. A Pi 3B+ is sufficient for the workload: vcontrold daemon, a Prometheus textfile exporter cron job, and a Flask control API. Hephaestus is deliberately minimal — no Docker stack complexity beyond Node Exporter.
 
 **Read-only by default**
 

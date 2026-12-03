@@ -1,6 +1,6 @@
 # Hephaestus
 
-Raspberry Pi 3B attached to the **Viessmann Vitotronic 200 KW2** controller of
+Raspberry Pi 3B+ attached to the **Viessmann Vitotronic 200 KW2** controller of
 the oil boiler (VITOLA 200) via a USB Optolink adapter. Its sole purpose is
 heating monitoring; remote control through the API is disabled. It is not a
 general-purpose Docker host.
@@ -145,6 +145,19 @@ sudo dockerd --validate --config-file /etc/docker/daemon.json
 sudo systemctl restart docker
 # Log options only apply to new containers:
 cd monitoring && docker compose up -d --force-recreate
+```
+
+### WLAN power save
+
+Off, as on Eos: brcmfmac turns it on, and the sleeping radio made every
+sparse packet (scrapes, SSH, pings) wait for it to wake up.
+`shared/networkmanager/50-wifi-powersave-off.conf` goes to
+`/etc/NetworkManager/conf.d/` (`host-setup.sh --apply`) and applies from the
+next connection; until then:
+
+```bash
+sudo iw dev wlan0 set power_save off
+iw dev wlan0 get power_save    # Power save: off
 ```
 
 ## Key constraints

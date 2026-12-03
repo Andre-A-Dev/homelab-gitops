@@ -29,7 +29,7 @@ The public GitHub repository is a sanitized mirror of a private Gitea repository
 | **Mnemosyne** | Raspberry Pi 5 (8 GB, arm64) | Primary server, almost all stacks | `192.168.1.10` | `100.x.x.x` |
 | **Boreas** | Raspberry Pi 3B (armhf) | DNS + ad blocking (home network) | `192.168.1.11` | `100.x.x.x` |
 | **Zephyros** | Raspberry Pi 3B+ (arm64) | DNS + ad blocking, reverse proxy (remote network) | `192.168.1.11`* | `100.y.y.y` |
-| **Hephaestus** | Raspberry Pi 3B (armhf) | Viessmann heating integration | `192.168.1.13` | `100.x.x.x` |
+| **Hephaestus** | Raspberry Pi 3B+ (armhf) | Viessmann heating integration | `192.168.1.13` | `100.x.x.x` |
 | **Daidalos** | Dell OptiPlex 7070 Micro (i5-9500T, 16 GB, x86_64) | Single-node k3s learning cluster, Flux | `192.168.1.x` | `100.x.x.x` |
 | **Eos** | Raspberry Pi 4 (2 GB, arm64), Touch Display 2 (7") | Desk display | `192.168.1.x` | `100.x.x.x` |
 | **AstraeusNX** | Desktop PC (Ryzen 9 9950X3D, RTX 5080, 64 GB) | Primary workstation, CachyOS (Windows 11 dual-boot for a few exceptions) | `192.168.1.x` | `100.x.x.x` |
