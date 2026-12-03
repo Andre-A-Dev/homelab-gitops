@@ -581,7 +581,12 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
 - WLAN power save is off: brcmfmac turns it on, and the sleeping radio made
   every sparse packet wait for it to wake up.
   `/etc/NetworkManager/conf.d/50-wifi-powersave-off.conf`, shared with
-  Hephaestus: `shared/networkmanager/`. Check: `iw dev wlan0 get power_save`.
+  Hephaestus: `shared/networkmanager/`. It takes effect only with a
+  NetworkManager activation (boot, `nmcli connection up`). After some boots
+  Eos joins the FritzBox first and wpa_supplicant then roams to the repeater
+  on its own; from that roam on the latency is back, although
+  `iw dev wlan0 get power_save` still says off. The gateway RTT from
+  `network-health` shows it; `sudo nmcli connection up <profile>` clears it.
 -  Journal: Pi OS ships `Storage=volatile`;
   `/etc/systemd/journald.conf.d/50-persistent.conf`
   (`Storage=persistent`, `SystemMaxUse=100M`) keeps the previous boot. In the

@@ -152,13 +152,12 @@ cd monitoring && docker compose up -d --force-recreate
 Off, as on Eos: brcmfmac turns it on, and the sleeping radio made every
 sparse packet (scrapes, SSH, pings) wait for it to wake up.
 `shared/networkmanager/50-wifi-powersave-off.conf` goes to
-`/etc/NetworkManager/conf.d/` (`host-setup.sh --apply`) and applies from the
-next connection; until then:
-
-```bash
-sudo iw dev wlan0 set power_save off
-iw dev wlan0 get power_save    # Power save: off
-```
+`/etc/NetworkManager/conf.d/` (`host-setup.sh --apply`) and takes effect with
+the next NetworkManager activation of the connection (reboot or
+`sudo nmcli connection up <profile>`). A runtime
+`iw dev wlan0 set power_save off` reaches the driver but leaves the latency
+high, and `iw dev wlan0 get power_save` says off either way: the gateway RTT
+from `network-health` is the check (more in `eos/README.md`).
 
 ## Key constraints
 
