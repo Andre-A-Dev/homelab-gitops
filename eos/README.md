@@ -41,14 +41,24 @@ CO₂ colours: below 1000 ppm ok, below 1400 warning, above critical plus
 ### Run on a workstation
 
 The system Python on AstraeusNX has no pygame; use the repo's `.venv`
-(gitignored, has `pygame` and `pyyaml`):
+(gitignored, has `pygame` and `pyyaml`). Run from the repo root: a `../..`
+in the interpreter path makes Python 3.14 warn about `sys.prefix`, and
+`desk.yml` is found next to the script anyway.
+
+Live data from `https://rack.home/desk.json` (needs Caddy's root CA in the
+system trust store; AstraeusNX has it):
 
 ```bash
-cd eos/desk-display
+DESK_DISPLAY_BACKEND=window .venv/bin/python3 eos/desk-display/desk_client.py
+```
+
+Against the mock:
+
+```bash
 DESK_DISPLAY_BACKEND=window \
-DESK_DISPLAY_STATE=file://$PWD/mock_state.json \
+DESK_DISPLAY_STATE=file://$PWD/eos/desk-display/mock_state.json \
 DESK_DISPLAY_NOW=2026-11-16T21:47 \
-../../.venv/bin/python3 desk_client.py
+.venv/bin/python3 eos/desk-display/desk_client.py
 ```
 
 `DESK_DISPLAY_NOW` starts the clock at the mock's moment so its calendar
@@ -64,8 +74,8 @@ Render every screen to images (PNG, or BMP when pygame lacks SDL_image as on
 Arch):
 
 ```bash
-DESK_DISPLAY_STATE=file://$PWD/mock_state.json \
-../../.venv/bin/python3 desk_client.py --snapshot /tmp/desk
+DESK_DISPLAY_STATE=file://$PWD/eos/desk-display/mock_state.json \
+.venv/bin/python3 eos/desk-display/desk_client.py --snapshot /tmp/desk
 ```
 
 Colours: all in `theme` in `desk.yml` (accent is teal); restart or
