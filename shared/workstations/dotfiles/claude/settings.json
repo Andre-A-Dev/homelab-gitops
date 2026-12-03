@@ -37,7 +37,17 @@
       "Bash(gt milestone close *)",
       "Bash(gt project create *)",
       "Bash(gt project edit *)",
-      "Bash(gt api *)"
+      "Bash(gt api *)",
+      "Bash(gt project workflow *)",
+      "Bash(gt project close *)",
+      "Bash(gt project reopen *)",
+      "Bash(gt milestone reopen *)",
+      "Bash(gt milestone issue *)",
+      "Bash(gt issue pin *)",
+      "Bash(gt issue unpin *)",
+      "Bash(gt issue lock *)",
+      "Bash(gt issue unlock *)",
+      "Bash(gt issue move *)",
     ],
     "deny": [
       "Read(~/.ssh/**)",

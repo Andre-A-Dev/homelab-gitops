@@ -520,7 +520,7 @@ Verify in a new session: `/sandbox` shows the sandbox enabled, then let Claude r
 
 Claude reads and, after asking, writes the issues and the project board of this repo through the Gitea CLI `gt` (Arch package `gitea-cli`). It is in `excludedCommands`, so it runs outside the sandbox and the token scope is the hard limit.
 
-1. In Gitea (`https://git.home` → Settings → Applications) create one token per workstation, named `claude-<host>-issues`: repository access *All*, permissions `issue` Read and Write, `repository` Read, `user` Read (needed for the login), everything else No access. A Gitea token covers every repository of its user; none of these scopes can push.
+1. In Gitea (`https://git.home` → Settings → Applications) create one token per workstation, named `claude-<host>-issues`: repository access *All*, permissions `issue` Read and Write, `repository` Read, `user` Read (needed for the login), `organization` Read (`--project` also searches the owner's projects), everything else No access. A Gitea token covers every repository of its user; none of these scopes can push.
 2. Store it in the keyring (KWallet via Secret Service) and map the SSH remote to the instance, so `gt` finds the repo from the checkout:
 
 ```fish
