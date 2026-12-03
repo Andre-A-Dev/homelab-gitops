@@ -72,11 +72,7 @@ start until Prometheus passes its health check.
 Only datasources are provisioned (`grafana/provisioning/datasources/`: Loki
 and Alertmanager). Dashboards live in Grafana's database;
 `grafana/dashboards/*.json` are exports. To export the live dashboards back to
-the repo:
-
-```bash
-~/homelab-infra/mnemosyne/scripts/export-grafana-dashboards.sh
-```
+the repo: [RUNBOOK.md](../../../RUNBOOK.md#export-grafana-dashboards).
 
 Data volume: `/mnt/codex/grafana` (persists across container restarts and
 recreates).

@@ -163,13 +163,7 @@ Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashb
 
 ### Exporting dashboards
 
-Run after making changes in the Grafana UI:
-
-```bash
-~/homelab-infra/mnemosyne/scripts/export-grafana-dashboards.sh
-```
-
-The script fetches all dashboards via the Grafana API (reads `GF_SECURITY_ADMIN_PASSWORD` from the monitoring `.env`) and writes them as JSON into the dashboards directory of the checkout it runs from.
+`export-grafana-dashboards.sh` fetches all dashboards via the Grafana API (reads `GF_SECURITY_ADMIN_PASSWORD` from the monitoring `.env`) and writes them as JSON to `~/grafana-export/` on Mnemosyne, outside the deploy checkout. They reach the repo through a workstation: [RUNBOOK.md](../RUNBOOK.md#export-grafana-dashboards).
 
 > Dashboards are not provisioned: Grafana provisions only the Loki and Alertmanager datasources (`grafana/provisioning/datasources/`). The live Grafana is authoritative; the JSON files are exports.
 

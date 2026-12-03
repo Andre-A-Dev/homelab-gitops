@@ -289,13 +289,20 @@ restic -o "$SFTP" dump latest /mnt/backup/<YYYY-MM-DD>/vaultwarden-db.sqlite3 > 
 
 ## Export Grafana dashboards
 
-Run after making changes to dashboards in the Grafana UI:
+Run after making changes to dashboards in the Grafana UI. On Mnemosyne:
 
 ```bash
 ~/homelab-infra/mnemosyne/scripts/export-grafana-dashboards.sh
 ```
 
-The script writes the JSON files into the dashboards directory of the checkout it runs from.
+The script writes the JSON files to `~/grafana-export/` (emptied on every run), not into the checkout: the checkout on Mnemosyne is the deploy checkout. Fetch them on the workstation, from the repo root (fish):
+
+```fish
+scp 'mnemosyne:grafana-export/*.json' mnemosyne/stacks/monitoring/grafana/dashboards/
+git status mnemosyne/stacks/monitoring/grafana/dashboards/
+```
+
+File names come from the dashboard titles. A dashboard whose title differs from its file name in the repo arrives as a new file next to the old one: match them by `uid` before deleting anything.
 
 ---
 

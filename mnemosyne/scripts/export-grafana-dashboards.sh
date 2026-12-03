@@ -6,9 +6,14 @@ source /home/<user>/stacks/monitoring/.env
 GRAFANA_URL="https://grafana.home"
 GRAFANA_USER="admin"
 GRAFANA_PASS="${GF_SECURITY_ADMIN_PASSWORD}"
-OUTPUT_DIR="$(dirname "$0")/../stacks/monitoring/grafana/dashboards"
+# Outside the repo checkout: the checkout on Mnemosyne is the deploy
+# checkout and is never edited. Fetch the files from a workstation with scp
+# (RUNBOOK "Export Grafana dashboards").
+OUTPUT_DIR="$HOME/grafana-export"
 
 mkdir -p "$OUTPUT_DIR"
+# One fresh set per run: a dashboard deleted in Grafana must not linger here.
+rm -f "$OUTPUT_DIR"/*.json
 
 # Fetch all dashboard UIDs
 DASHBOARDS=$(curl -sk "${GRAFANA_URL}/api/search?type=dash-db" \

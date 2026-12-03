@@ -189,10 +189,10 @@ series per deploy; a noop writes nothing. A failed write logs
 
 ### `export-grafana-dashboards.sh`
 
-Exports all Grafana dashboards as JSON to
-`../stacks/monitoring/grafana/dashboards/`. Reads `GF_SECURITY_ADMIN_PASSWORD`
-from `../stacks/monitoring/.env`. Run manually before committing dashboard
-changes to the repo.
+Exports all Grafana dashboards as JSON to `~/grafana-export/`, outside the
+deploy checkout. Reads `GF_SECURITY_ADMIN_PASSWORD` from the monitoring
+stack's `.env`. Run manually before committing dashboard changes; the files
+reach the repo through a workstation (RUNBOOK "Export Grafana dashboards").
 
 ### `pump-alerts-deploy.sh`
 
