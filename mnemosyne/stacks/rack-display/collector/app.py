@@ -57,15 +57,22 @@ def _get(url: str, timeout: float = 6.0) -> Any:
 def query(promql: str) -> list[dict]:
     """Instant query. Returns [] on failure — a blank panel section beats a
     dead collector."""
+    result = query_or_none(promql)
+    return [] if result is None else result
+
+
+def query_or_none(promql: str) -> list[dict] | None:
+    """Instant query, None on failure: for callers that must tell "no
+    series" from "no answer"."""
     url = f"{PROMETHEUS}/api/v1/query?query=" + urllib.parse.quote(promql)
     try:
         payload = _get(url)
     except Exception as exc:
         LOG.warning("query failed (%s): %s", promql[:70], exc)
-        return []
+        return None
     if payload.get("status") != "success":
         LOG.warning("query rejected: %s", payload.get("error"))
-        return []
+        return None
     return payload["data"]["result"]
 
 
@@ -165,9 +172,18 @@ TEMP_LINUX = "max by (instance) (node_hwmon_temp_celsius)"
 
 def fetch_hosts(config: dict) -> list[dict]:
     """expect is derived from the ephemeral label on the scrape target, so it
-    cannot disagree with prometheus.yml."""
+    cannot disagree with prometheus.yml.
+
+    A failed `up` query says nothing about the hosts: every host is then
+    "unknown" (grey). Read as an empty answer, it made every host "down" and
+    overall "critical" for a cycle."""
+    series_up = query_or_none("up")
+    if series_up is None:
+        return [{"name": entry["name"], "os": None, "cpu": None, "mem": None,
+                 "temp": None, "state": "unknown"}
+                for entry in config.get("hosts", [])]
     up, ephemeral = {}, set()
-    for series in query("up"):
+    for series in series_up:
         metric = series["metric"]
         instance, job = metric.get("instance"), metric.get("job")
         if instance is None:
@@ -759,7 +775,8 @@ class Builder:
         if any(a["severity"] == "critical" for a in alerts) or \
            any(h["state"] == "down" for h in hosts):
             overall = "critical"
-        elif alerts:
+        elif alerts or any(h["state"] == "unknown" for h in hosts):
+            # Unknown hosts (Prometheus did not answer) are no proof of "ok".
             overall = "warning"
 
         state = {
