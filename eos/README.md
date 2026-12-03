@@ -385,13 +385,19 @@ status line. systemd reports every unit it starts to Plymouth;
 "Connecting to WLAN", "Starting Tailscale", "Starting display"), so a hang
 shows where it hangs. Esc with a keyboard switches to the full boot log.
 
-At the end of the boot `plymouth quit --retain-splash` (drop-in in
-`eos/systemd/plymouth-quit.service.d/`) leaves the last frame, without
-progress and status, on the panel. The client waits for plymouthd to exit
-(`wait_for_plymouth`, it holds the panel until then), finds the backlight
-already lit and carries on with glows and wordmark instead of rising from
-dark. The glows jump a little at the hand-over: Plymouth counts its own
-time.
+Hand-over (drop-in in `eos/systemd/plymouth-quit.service.d/`): the client
+loads everything that does not need the panel first (imports, fonts, data
+fetch), leaves `desk-display.ready` in its runtime directory
+(`signal_ready`) and waits for plymouthd to exit (`wait_for_plymouth`).
+`plymouth-quit` waits for that marker, at most 15 s, then quits with
+`--retain-splash`: the last frame, without progress and status, stays until
+the client draws. The client finds the backlight already lit and carries on
+with glows and wordmark instead of rising from dark. Measured on 2026-11-25
+before the hand-over: Plymouth quit at 12.5 s, the client started at 13.2 s
+(imports 1.5 s, `pygame.init()` and display 2.2 s, fonts 0.4 s) and drew at
+17.5 s, 5 s of still splash. The glows jump a little at the hand-over:
+Plymouth counts its own time. The log line `start-up, seconds since boot`
+gives each step.
 
 Images: `render_assets.py` renders them from the client's theme and fonts
 (`.venv/bin/python3 eos/plymouth/render_assets.py`, then commit). The

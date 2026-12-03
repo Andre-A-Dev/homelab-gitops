@@ -972,6 +972,20 @@ PLYMOUTH_PID = Path("/run/plymouth/pid")
 PANEL_OFF = Path.home() / ".config" / "desk-display.off"
 
 
+def signal_ready() -> None:
+    """Leave desk-display.ready in the runtime directory: everything that
+    does not need the panel is loaded. plymouth-quit waits for it
+    (ExecStartPre in eos/systemd/plymouth-quit.service.d/), so the splash
+    keeps moving until the client only has to open the panel."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime:
+        return
+    try:
+        (Path(runtime) / "desk-display.ready").touch()
+    except OSError as exc:
+        LOG.warning("cannot leave the ready marker for Plymouth: %s", exc)
+
+
 def wait_for_plymouth(limit: float = 30.0) -> None:
     """At boot Plymouth's splash holds the panel until plymouth-quit runs
     at the end of the boot; opening it before then fails. Waits for
@@ -1079,7 +1093,10 @@ class App:
         elif backend == "headless":
             os.environ["SDL_VIDEODRIVER"] = "dummy"
 
-        pygame.init()
+        # Only fonts now; the display opens last (open_display), once
+        # Plymouth has handed the panel over. pygame.init() also started audio,
+        # part of the 2.2 s before the first frame on Eos (2026-11-25).
+        pygame.font.init()
         size = (int(config.get("display.width", 1280)),
                 int(config.get("display.height", 720)))
         # Workstation preview. dev: the panel's pixels 1:1. real: the panel's
@@ -1118,23 +1135,7 @@ class App:
         # Drawing target, always landscape at panel resolution. 32-bit XRGB:
         # the byte layout of the streaming texture below.
         self.surface = pygame.Surface(size, 0, 32)
-        # The GPU turns, scales and shifts the finished frame (SDL renderer,
-        # GLES2 on Eos). Turning it on the CPU took 12 of 37 ms per frame on
-        # the Pi 4 (cProfile, 2026-11-20), copying it into the window surface
-        # a few more. vsync keeps frames evenly spaced on the 60 Hz panel.
-        self.window = self.renderer = self.texture = None
-        if backend != "headless":
-            from pygame._sdl2.video import Renderer, Texture, Window
-            # Linear filtering when the real-size preview scales the frame.
-            os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")
-            if backend == "kmsdrm":
-                wait_for_plymouth()
-            self.window = Window(caption, size=window_size,
-                                 fullscreen=backend == "kmsdrm")
-            self.renderer = Renderer(self.window, vsync=True)
-            self.texture = Texture(self.renderer, size, streaming=True)
-        startup_mark("display")
-        pygame.mouse.set_visible(backend == "window")
+        self.window = self.renderer = self.texture = None   # open_display
         self.painter = Painter(self.surface, Theme(config),
                                parse_duration(config.get("animation.flip"), 0.6))
         startup_mark("fonts")
@@ -1241,6 +1242,32 @@ class App:
         signal.signal(signal.SIGTERM, lambda *_: self.stop())
         signal.signal(signal.SIGINT, lambda *_: self.stop())
         startup_mark("ready")
+        self.open_display(backend, caption, window_size, size)
+        startup_mark("display")
+
+    def open_display(self, backend: str, caption: str,
+                     window_size: tuple[int, int], size: tuple[int, int]) -> None:
+        """Open the panel or window last: on Eos Plymouth's splash holds the
+        panel and keeps moving until the client says everything else is
+        loaded, so the panel shows a still frame only for this step.
+
+        The GPU turns, scales and shifts the finished frame (SDL renderer,
+        GLES2 on Eos). Turning it on the CPU took 12 of 37 ms per frame on
+        the Pi 4 (cProfile, 2026-11-20), copying it into the window surface
+        a few more. vsync keeps frames evenly spaced on the 60 Hz panel."""
+        if backend == "kmsdrm":
+            signal_ready()
+            wait_for_plymouth()
+        pygame.display.init()
+        if backend != "headless":
+            from pygame._sdl2.video import Renderer, Texture, Window
+            # Linear filtering when the real-size preview scales the frame.
+            os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")
+            self.window = Window(caption, size=window_size,
+                                 fullscreen=backend == "kmsdrm")
+            self.renderer = Renderer(self.window, vsync=True)
+            self.texture = Texture(self.renderer, size, streaming=True)
+        pygame.mouse.set_visible(backend == "window")
 
     def stop(self) -> None:
         self.running = False
