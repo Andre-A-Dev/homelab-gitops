@@ -81,9 +81,13 @@ previous frame's render and present time, the garbage collector's time in
 between and the age of the data (a fresh fetch points at the collector
 thread holding the GIL). Measured on Eos afterwards: an even 30 fps (gap
 34 ms) at `animation_fps: 30`; at 60 mostly 56–61 fps with the odd late
-frame (gap ~20 ms), hence 60. A rare ~50 ms stall occurs at either rate;
-not the idle loop's 50 ms poll (ruled out on a workstation), cause under
-measurement. Idle CPU fell from 34 % to ~6 % of a core.
+frame (gap ~20 ms), hence 60. The ~50 ms "stalls" in those logs were no
+stalls: the animation had ended, the loop waited at the 20 Hz idle poll and
+the next touch was counted into the same animation (render + present
+11–19 ms, gc 0, any data age); the stats now end an animation there. Real
+late frames: ~3 a minute of swiping at 30–35 ms, render ~15 ms plus present
+~17 ms, each just before a 15 s data fetch. Idle CPU fell from 34 % to ~6 %
+of a core.
 
 Image retention: the panel is an LCD (it has a backlight), so no OLED
 burn-in, but a static high-contrast layout ~16 h a day can leave a faint

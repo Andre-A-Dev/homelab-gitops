@@ -1290,10 +1290,15 @@ class App:
                     self.present()
                     work = (rendered - started, time.perf_counter() - rendered)
                     drawn, next_frame = key, now + IDLE_FRAME_S
+                still = self.animating(now)
                 if debug:
                     stats = frame_stats(stats, now, moving)
+                    if not still:
+                        # Nothing moves until the next input: the wait below is
+                        # not a late frame, so the next touch starts a new count.
+                        stats = frame_stats(stats, now, False)
                 # Input is polled at IDLE_POLL_HZ even at rest.
-                self.clock.tick(self.fps if self.animating(now) else IDLE_POLL_HZ)
+                self.clock.tick(self.fps if still else IDLE_POLL_HZ)
         finally:
             pygame.quit()
 
