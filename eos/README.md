@@ -348,17 +348,25 @@ Nextcloud returns only that window, recurrences already resolved into single
 instances (date-times in UTC). `icalendar` parses each instance; cancelled
 events are dropped, an unreadable one is skipped and counted in the log, so
 it cannot pin its calendar to the last copy. Credentials: `DESK_CALENDAR_USER` plus an app password
-of its own (`DESK_CALENDAR_PASSWORD`, revocable for Eos alone), URLs from
-`DESK_CALENDAR_PRIVATE_URL` / `DESK_CALENDAR_WORK_URL`. None of it is
-logged, only the calendar name and HTTP status. An unset URL leaves that
-calendar out.
+of its own (`DESK_CALENDAR_PASSWORD`, revocable for Eos alone), one URL per
+calendar as `DESK_CALENDAR_<NAME>_URL` (today `PRIVATE` and `WORK`). None of
+it is logged, only the calendar name and HTTP status. An unset or empty URL
+leaves that calendar out.
+
+Adding or removing a calendar needs no code change: add or delete its
+`DESK_CALENDAR_<NAME>_URL` line in `~/.config/desk-display.env`, then
+`systemctl --user restart desk-display`. `<name>` in lower case names the
+calendar in the footer (`_` becomes a space) and picks its marker colour,
+`cal_<name>` in `theme` and `theme_light` of `desk.yml`. Without that key
+the marker is drawn in `muted` and the client logs a warning; a colour is a
+repo change, the calendar itself is not.
 
 | Field      | Value                                                          |
 |------------|----------------------------------------------------------------|
 | `start`    | ISO 8601 with offset; date only (`2026-11-18`) for all-day      |
 | `end`      | same; exclusive, so an all-day event ends the next day          |
 | `title`    | text                                                           |
-| `calendar` | `private` or `work`, picks the marker colour                    |
+| `calendar` | calendar name (`private`, `work`, ...), picks the marker colour |
 | `all_day`  | `true` / `false`                                               |
 
 No `calendar` key shows "No calendar data"; an empty list "Nothing planned".
@@ -534,9 +542,10 @@ Setup, once, on Eos as the login user (`host-setup.sh` checks every step):
    `sudo install -m 644 caddy-root.crt /usr/local/share/ca-certificates/caddy-mnemosyne.crt && sudo update-ca-certificates`.
    Only the Mnemosyne root: Eos stays in the home LAN.
 2. Calendars: `install -D -m 600 /dev/null ~/.config/desk-display.env`, then
-   one `KEY=value` line each for `DESK_CALENDAR_PRIVATE_URL`,
-   `DESK_CALENDAR_WORK_URL`, `DESK_CALENDAR_USER`, `DESK_CALENDAR_PASSWORD`
-   (no `export`, no quotes needed). The unit refuses to start without the
+   one `KEY=value` line each for `DESK_CALENDAR_USER`,
+   `DESK_CALENDAR_PASSWORD` and one `DESK_CALENDAR_<NAME>_URL` per calendar
+   (`DESK_CALENDAR_PRIVATE_URL`, `DESK_CALENDAR_WORK_URL`; no `export`, no
+   quotes needed). The unit refuses to start without the
    file; an empty file runs without calendars.
 3. `shared/scripts/host-setup.sh --apply` links the unit to
    `~/.config/systemd/user/`.

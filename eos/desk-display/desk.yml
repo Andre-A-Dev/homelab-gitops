@@ -46,8 +46,9 @@ source:
   # Eos collects its own data in a background thread (sources.py):
   # Prometheus and Alertmanager through Caddy (LAN only, read-only GETs;
   # internal CA, so the host must trust Caddy's root certificate) and the
-  # Nextcloud calendars over CalDAV: DESK_CALENDAR_PRIVATE_URL /
-  # DESK_CALENDAR_WORK_URL (collection URLs) with DESK_CALENDAR_USER /
+  # Nextcloud calendars over CalDAV: one DESK_CALENDAR_<NAME>_URL per
+  # calendar (collection URL; <name>, lower case, names it and picks its
+  # colour cal_<name> in theme) with DESK_CALENDAR_USER /
   # DESK_CALENDAR_PASSWORD (an app password; environment only, never here).
   # DESK_DISPLAY_STATE=file://$PWD/mock_state.json uses the mock instead.
   prometheus_url: https://prometheus.home
@@ -212,7 +213,9 @@ theme:
   ok: "#4E9A6A"
   warning: "#E0A32E"
   critical: "#E04F4F"
-  # Calendar markers in the "Next" card.
+  # Calendar markers in the "Next" card and the week: cal_<name> per
+  # calendar (DESK_CALENDAR_<NAME>_URL), also in theme_light. A calendar
+  # without one is drawn in muted, and the client logs a warning.
   cal_private: "#3FA7A0"
   cal_work: "#8C9BD0"
   # Valve bar of the Tado rooms (heating page, tap).

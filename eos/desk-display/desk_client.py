@@ -507,6 +507,10 @@ class Theme:
                 setattr(self, key, value)
             self.name = name
 
+    def calendar(self, name: str | None) -> tuple[int, int, int]:
+        """Marker colour of a calendar: its cal_<name> key, muted without one."""
+        return self.palettes[self.name].get(f"cal_{name}", self.muted)
+
     @staticmethod
     def _font(family: str, size: int, bold: bool = False,
               light: bool = False) -> pygame.font.Font:
@@ -849,8 +853,7 @@ class Painter:
         title_x = box.x + 22 + width + 24
         for i, ((start, end, event), when) in enumerate(zip(events, whens)):
             y = box.y + i * 52
-            colour = (self.t.cal_work if event.get("calendar") == "work"
-                      else self.t.cal_private)
+            colour = self.t.calendar(event.get("calendar"))
             pygame.draw.rect(self.s, colour, (box.x, y + 4, 6, 32), border_radius=3)
             self.text("label", when, self.t.muted, (box.x + 22, y + 20), "midleft")
             self.text("event", event.get("title", "?"), self.t.text,
@@ -985,8 +988,7 @@ class Painter:
 
     def agenda_event(self, col: pygame.Rect, y: int, item: tuple, f: Frame) -> None:
         start, end, event = item
-        colour = (self.t.cal_work if event.get("calendar") == "work"
-                  else self.t.cal_private)
+        colour = self.t.calendar(event.get("calendar"))
         pygame.draw.rect(self.s, colour, (col.x, y + 6, 4, 26), border_radius=2)
         # Today's events that are over stay visible, but step back.
         done = end <= f.wall
@@ -1460,10 +1462,11 @@ class Painter:
             notes.append(f"No data for {age_text(f.state_age)}"
                          + (f" · {f.wlan}" if f.wlan else ""))
         for name, age in state.calendar_ages(f.wall):
+            title = name.replace("_", " ").title()
             if age is None:
-                notes.append(f"{name.title()} calendar: no data")
+                notes.append(f"{title} calendar: no data")
             elif age > f.calendar_stale_after:
-                notes.append(f"{name.title()} calendar {age_text(age)} old")
+                notes.append(f"{title} calendar {age_text(age)} old")
         if notes:
             right = self.width - 64 - (self.FOOTER_ICONS_W if icons else 0)
             self.text("label", " · ".join(notes), self.t.warning,
@@ -2455,12 +2458,18 @@ class App:
             self.source: StateSource | LiveSource = StateSource(mock, refresh)
         else:
             # CalDAV calendars on Nextcloud and Eos's app password: environment
-            # only (a systemd EnvironmentFile on Eos), never desk.yml. An unset
-            # URL leaves that calendar out.
-            calendars = {name: url for name, url in (
-                ("private", os.environ.get("DESK_CALENDAR_PRIVATE_URL", "")),
-                ("work", os.environ.get("DESK_CALENDAR_WORK_URL", "")),
-            ) if url}
+            # only (a systemd EnvironmentFile on Eos), never desk.yml. Every
+            # DESK_CALENDAR_<NAME>_URL is one calendar named <name>; an empty
+            # URL leaves it out.
+            calendars = {}
+            for key, url in sorted(os.environ.items()):
+                match = re.fullmatch(r"DESK_CALENDAR_(\w+)_URL", key)
+                if match and url:
+                    calendars[match.group(1).lower()] = url
+            for name in calendars:
+                if f"cal_{name}" not in self.painter.t.palettes["dark"]:
+                    LOG.warning("calendar %s: no colour cal_%s in desk.yml, using muted",
+                                name, name)
             calendar_auth = basic_auth(os.environ.get("DESK_CALENDAR_USER", ""),
                                        os.environ.get("DESK_CALENDAR_PASSWORD", ""))
             self.source = LiveSource(Collector(
