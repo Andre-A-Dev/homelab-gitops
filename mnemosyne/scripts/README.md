@@ -15,6 +15,8 @@ sudo ln -sf ~/homelab-infra/mnemosyne/scripts/restore-services.sh         /usr/l
 sudo ln -sf ~/homelab-infra/mnemosyne/scripts/verify-backup.sh            /usr/local/bin/
 sudo ln -sf ~/homelab-infra/mnemosyne/scripts/restic-offsite.sh           /usr/local/bin/
 sudo ln -sf ~/homelab-infra/mnemosyne/scripts/restic-maintenance.sh       /usr/local/bin/
+sudo ln -sf ~/homelab-infra/mnemosyne/scripts/restic-unit-metrics.sh      /usr/local/bin/
+sudo ln -sf ~/homelab-infra/mnemosyne/scripts/restart-stacks.sh           /usr/local/bin/
 sudo ln -sf ~/homelab-infra/mnemosyne/scripts/fan-metrics.sh              /usr/local/bin/
 sudo ln -sf ~/homelab-infra/mnemosyne/scripts/container-update-metrics.sh /usr/local/bin/
 sudo ln -sf ~/homelab-infra/mnemosyne/scripts/tailscale-metrics.sh        /usr/local/bin/

@@ -201,5 +201,7 @@ Every proxied `.home` site resolves to Zephyros (`192.168.1.11`) → Zephyros Ca
 | `/usr/local/bin/tailscale-metrics.sh` | `~/homelab-infra/mnemosyne/scripts/tailscale-metrics.sh` |
 | `/usr/local/bin/fan-metrics.sh` | `~/homelab-infra/mnemosyne/scripts/fan-metrics.sh` |
 | `/usr/local/bin/container-update-metrics.sh` | `~/homelab-infra/mnemosyne/scripts/container-update-metrics.sh` |
+| `/usr/local/bin/export-grafana-dashboards.sh` | `~/homelab-infra/mnemosyne/scripts/export-grafana-dashboards.sh` |
+| `/usr/local/bin/pump-alerts-deploy.sh` | `~/homelab-infra/mnemosyne/scripts/pump-alerts-deploy.sh` |
 | `/usr/local/bin/system-update` | `~/homelab-infra/shared/scripts/system-update.sh` |
 | `/usr/local/bin/check-container-updates`, `check-container-updates.sh` | `~/homelab-infra/shared/scripts/check-container-updates.sh` |
