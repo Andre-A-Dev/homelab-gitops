@@ -1,7 +1,7 @@
 ---
 name: issue
-description: Work the homelab backlog on the Gitea board. Without an argument, review the board (due dates, drift, stale cards) and propose what comes next; with an issue, check its real state and implement it; "next" walks the In progress and Next columns with the user and resumes or starts one issue; "add" files a new issue, "done" closes one after a verified deploy, "import" turns the findings of a review note into issues.
-argument-hint: "[#<n> | next | add <text> | done #<n> | import <note>]"
+description: Work the homelab backlog on the Gitea board. Without an argument, review the board (due dates, drift, stale cards) and propose what comes next; with an issue, check its real state and implement it; other text finds the issue first; "next" walks the In progress and Next columns with the user and resumes or starts one issue; "add" files a new issue, "done" closes one after a verified deploy, "import" turns the findings of a review note into issues.
+argument-hint: "[#<n> | <text> | next | add <text> | done #<n> | import <note>]"
 disable-model-invocation: true
 allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(gt issue list *) Bash(gt issue view *) Bash(gt issue timeline *) Bash(gt issue comment list *) Bash(gt label list *) Bash(gt milestone list *) Bash(gt milestone view *) Bash(gt project list *) Bash(gt project view *) Bash(gt search issue *) Bash(ssh mnemosyne-ro *) Bash(ssh boreas-ro *) Bash(ssh hephaestus-ro *) Bash(ssh zephyros-ro *) Bash(ssh daidalos-ro *) Bash(ssh eos-ro *) Bash(flux get *) Bash(kubectl get *)
 ---
@@ -105,6 +105,19 @@ before starting: In progress comes first.
    docs in the same change set, verification, diff first if more than one
    stack. The commit proposal ends with `Closes #<n>`, or `Refs #<n>` when
    only part is done (then propose a comment saying what is left).
+
+## Mode: `<text>` — find it
+
+For an argument that is neither `#<n>` nor a mode word (`next`, `add`,
+`done`, `import`).
+
+1. `gt search issue <words> --state all --limit 10 --json
+   number,title,state,updated_at` with the repo written out as in
+   `CLAUDE.local.md`. All words must match: no hit, retry once with the
+   one or two most specific words.
+2. Show the hits, open before closed. None: propose `/issue add <text>`
+   and stop. One open hit: name it and ask to continue.
+3. The user picks one: continue with mode `#<n>` from step 1.
 
 ## Mode: `add <text>`
 
