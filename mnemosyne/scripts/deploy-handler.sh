@@ -114,9 +114,10 @@ PLAN_OUT=$(python3 "$PLAN" <<< "$CHANGED") || {
 # Return codes: 0 deployed, 1 failed, 3 inactive but containers still exist,
 # 4 inactive and clean (nothing to run).
 deploy_stack() {
-    local stack="$1" compose="$2" recreate="$3" build="$4"
+    local stack="$1" compose="$2" recreate="$3" build="$4" reload="$5"
     [ "$recreate" = "-" ] && recreate=""
     [ "$build" = "-" ] && build=""
+    [ "$reload" = "-" ] && reload=""
 
     (
         cd "$STACKS_DIR/$stack" || exit 1
@@ -155,6 +156,14 @@ deploy_stack() {
             # shellcheck disable=SC2086 # service list is word-split on purpose
             docker compose up -d --force-recreate $recreate 2>&1 || exit 1
         fi
+        # Config reloads instead of a recreate (RELOAD in deploy_plan.py).
+        # --fail-with-body: a rejected config answers 500 with the reason,
+        # which belongs in the response; the old config keeps running.
+        local url
+        for url in $reload; do
+            log info event=reload stack="$stack" url="$url"
+            curl -sS --fail-with-body -X POST "$url" 2>&1 || exit 1
+        done
     )
 }
 
@@ -172,7 +181,7 @@ verify_stack() {
     log info event=verified stack="$stack"
 }
 
-while IFS=$'\t' read -r stack compose recreate build note unmapped; do
+while IFS=$'\t' read -r stack compose recreate build note unmapped reload; do
     [ -n "$stack" ] || continue
     # Changed files that no running service mounts or builds from never reach
     # a container (a script used by a systemd timer, a config whose mount was
@@ -199,7 +208,7 @@ while IFS=$'\t' read -r stack compose recreate build note unmapped; do
         deploy)
             # `|| rc=$?` keeps errexit and the ERR trap out of this branch.
             rc=0
-            deploy_stack "$stack" "$compose" "$recreate" "$build" || rc=$?
+            deploy_stack "$stack" "$compose" "$recreate" "$build" "$reload" || rc=$?
             case "$rc" in
                 0) DEPLOYED+=("$stack") ;;
                 3) MANUAL+=("$stack:inactive-leftovers") ;;
