@@ -15,6 +15,9 @@ service (see RELOAD). It is the last field on purpose: a handler that still
 reads six fields gets it appended to "unmapped" - a spurious manual entry,
 never a wrong action.
 
+With --host-units it prints instead the systemd units (HOST_UNITS) whose
+files changed, one per line, for the handler to restart.
+
 Empty service lists are written as "-": bash `read` with IFS=$'\\t' treats
 tab as whitespace and would silently collapse empty fields.
 
@@ -51,11 +54,32 @@ MANUAL_STACKS = {"gitea", "gitea-runner"}
 # have restarted the container, which then reads the new file anyway).
 RELOAD = {"prometheus": "http://127.0.0.1:9090/-/reload"}
 
+# Systemd units on this host that run from a stack directory of the checkout
+# instead of from a container: stack -> (unit, its files, relative to the
+# stack, a trailing / for a directory). A changed file restarts the unit
+# (`--host-units`, after the checkout) instead of being reported as
+# unmapped. Only units polkit lets the handler's user restart
+# (mnemosyne/polkit/50-rack-power.rules).
+HOST_UNITS = {
+    "rack-display": ("rack-display-client.service",
+                     ("display_client.py", "mirror.py", "display.yml", "panels/")),
+}
 
-def ignored(rest):
+# Files only a dry run on a workstation reads: nothing to apply on the host.
+DRY_RUN_ONLY = {"rack-display": ("display.dev.yml", "mock_state.json")}
+
+
+def host_file(stack, rest):
+    """True if rest is one of the files a host unit of stack runs from."""
+    _, files = HOST_UNITS.get(stack, (None, ()))
+    return any(rest.startswith(f) if f.endswith("/") else rest == f for f in files)
+
+
+def ignored(stack, rest):
     """Files that change nothing at runtime."""
     return (
-        rest.endswith(".md")
+        rest in DRY_RUN_ONLY.get(stack, ())
+        or rest.endswith(".md")
         or os.path.basename(rest) == ".env.example"
         # Exports only: Grafana mounts just grafana/provisioning, so a changed
         # dashboard JSON changes nothing at runtime.
@@ -163,7 +187,9 @@ def plan_stack(stack, files):
 
     # A recreate (another changed mount, a rebuild) reads every file anew.
     reload -= recreate
-    unmapped = [changed[f] for f in changed if f not in mapped]
+    # A host unit's files reach it through the restart (--host-units).
+    unmapped = [changed[f] for f in changed
+                if f not in mapped and not host_file(stack, changed[f])]
 
     # Checked only for the services `up -d` is about to (re)create: all
     # startable ones when the compose file changed, else the recreate set.
@@ -201,8 +227,17 @@ def main():
         if len(parts) < 2 or not parts[1]:
             continue  # file directly under stacks/, e.g. README.md
         stack, rest = parts
-        if not ignored(rest):
+        if not ignored(stack, rest):
             by_stack[stack].append(rest)
+
+    if sys.argv[1:] == ["--host-units"]:
+        # A mode of its own rather than another plan field: the handler
+        # still running when a push changes this file reads the new plan
+        # with its old field count (see the module docstring).
+        units = {HOST_UNITS[stack][0] for stack, files in by_stack.items()
+                 if any(host_file(stack, rest) for rest in files)}
+        print("\n".join(sorted(units)))
+        return 0
 
     ok = True
     for stack in sorted(by_stack):

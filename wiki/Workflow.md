@@ -31,7 +31,7 @@ The `deploy` job in `validate.yml` signs the commit SHA with an HMAC and calls t
 1. Takes a lock, so two quick pushes cannot interleave.
 2. Fast-forwards the checkout to exactly the validated SHA — never past it, so an unvalidated newer commit cannot ride along. A SHA that is not on `main` or a diverged checkout aborts the deploy.
 3. Builds a per-file plan with `mnemosyne/scripts/deploy_plan.py` and applies it.
-4. Waits 20 seconds and verifies every touched container: nothing `restarting`, `exited` with a non-zero code, or `unhealthy`.
+4. Waits 20 seconds and verifies every touched container: nothing `restarting`, `exited` with a non-zero code, or `unhealthy`. A restarted host unit must still be `active` with the same main PID.
 5. Prints one result line. A failure answers HTTP 500, which turns the job red and sends an ntfy notification.
 6. Writes the same outcome as `deploy_last_info` to the Node Exporter textfile directory, for the desk display's notification feed (`mnemosyne/scripts/README.md`). A noop writes nothing; a failed write never fails the deploy.
 
@@ -46,6 +46,8 @@ The `deploy` job in `validate.yml` signs the commit SHA with an HMAC and calls t
 | A file no running service mounts or builds from | Nothing; reported as `manual=<stack>:unmapped` |
 | Any of the above, while a bind source of a service about to be (re)created is missing on the host | Nothing for that stack; reported as `failed`. Docker would create the missing source as an empty root-owned directory: a host-local config file becomes a directory, a data path on an unmounted disk lands on the root filesystem. |
 | `gitea`, `gitea-runner` | Nothing; reported as `manual`. Recreating either kills the running deploy job. |
+| A file a host unit runs from (`HOST_UNITS` in `deploy_plan.py`: the rack panel client's `display_client.py`, `mirror.py`, `display.yml`, `panels/`) | `systemctl restart` of that unit after the checkout, allowed by `mnemosyne/polkit/50-rack-power.rules`; reported as `applied=<unit>`. Not when its unit file changed in the same push: reported as `manual=<unit>`, since a restart without `daemon-reload` runs the old definition. |
+| Files only a dry run reads (`DRY_RUN_ONLY`: the rack panel's `display.dev.yml`, `mock_state.json`) | Ignored |
 | `mnemosyne/systemd/` | Nothing; reported as `manual=systemd` |
 | A stack directory without `docker-compose.yml` (removed stack) | Nothing; reported as `manual` |
 | All services of a stack behind a profile | Nothing; leftover containers are reported, never removed |
@@ -265,6 +267,8 @@ docker logs gitea-act-runner --tail 50
 | `event=missing_bind_source` | A bind source of the stack does not exist on the host; the line before it names `service:path` | Create the file or directory (owner and mode as the service expects), then `docker compose up -d` in `~/stacks/<stack>` (`--force-recreate <service>` for a changed mount). Re-running the job is a noop: the checkout is already at the SHA. |
 | `event=verify_failed` | A touched container is restarting, exited or unhealthy | `docker compose logs` in that stack |
 | `manual=<stack>:unmapped` | Changed file reaches no container | Expected for files used outside containers; otherwise check the mount |
+| `event=restart_failed` with "Interactive authentication required" | polkit rule for the host unit missing on Mnemosyne | Install `mnemosyne/polkit/50-rack-power.rules` (`mnemosyne/README.md`), then `sudo systemctl restart <unit>` |
+| `event=verify_failed unit=...` | The restarted host unit crashed within 20 seconds (new main PID or not `active`) | `journalctl -u <unit>` |
 | `unregistered runner` restart loop | `.runner` missing or corrupt | Delete `.runner`, generate a new token |
 | `SSL certificate not trusted` on `git clone` | CA not mounted or wrong permissions | `chmod 644 /mnt/codex/gitea/runner/ca.crt` |
 | `apk: TLS not trusted` | Alpine has no CA bundle yet | `apk add --no-check-certificate ca-certificates && update-ca-certificates` |

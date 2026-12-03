@@ -15,3 +15,16 @@ polkit.addRule(function (action, subject) {
         return polkit.Result.YES;
     }
 });
+
+// The deploy handler (webhook, as the login user) restarts the panel client
+// after a deploy that changed its files (HOST_UNITS in deploy_plan.py).
+// Restart of this one unit only: no start/stop of others, no daemon-reload,
+// which would load a unit file from the user-writable checkout.
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units"
+            && action.lookup("unit") == "rack-display-client.service"
+            && action.lookup("verb") == "restart"
+            && subject.isInGroup("rack-power")) {
+        return polkit.Result.YES;
+    }
+});

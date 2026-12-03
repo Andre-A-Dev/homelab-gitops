@@ -92,6 +92,12 @@ user is already in `sudo` and `docker`, so the group grants nothing new;
 `claude-ro` stays out of it. Without the rule the panel shows logind's
 "Interactive authentication required" instead of acting.
 
+A second rule lets the same group restart `rack-display-client.service`,
+and nothing else: the deploy handler (webhook, as the login user) restarts
+the client after a deploy that changed its files. Not `daemon-reload`: the
+unit is a symlink into the checkout, which the login user can write. Without
+the rule the deploy fails with `event=restart_failed`.
+
 Deploy with:
 ```bash
 sudo cp mnemosyne/polkit/50-rack-power.rules /etc/polkit-1/rules.d/

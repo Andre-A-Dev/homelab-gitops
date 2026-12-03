@@ -20,6 +20,8 @@
 # an unvalidated newer commit cannot ride along with an older green run.
 #
 # Not handled (reported as manual): gitea, gitea-runner, systemd units.
+# Host units running from the checkout (HOST_UNITS in deploy_plan.py, the
+# rack panel client) are restarted - unless their unit file changed too.
 # =============================================================================
 
 set -euo pipefail
@@ -40,6 +42,7 @@ METRICS="/var/lib/node_exporter/textfile_collector/deploy.prom"
 DEPLOYED=()
 MANUAL=()
 FAILED=()
+RESTARTED=()   # host units as unit=MainPID, verified with the containers
 
 log() { printf 'time="%s" level=%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$1" "${*:2}"; }
 die() { log error "$@"; log error result=failed; write_metric failed; exit 1; }
@@ -232,10 +235,66 @@ while IFS=$'\t' read -r stack compose recreate build note unmapped reload; do
     esac
 done <<< "$PLAN_OUT"
 
-if [ ${#DEPLOYED[@]} -gt 0 ]; then
+# Host units (HOST_UNITS in deploy_plan.py): restarted here, after the
+# checkout - restarted before it, the rack client kept running the old code
+# (2026-11-26). Allowed for exactly these units and the verb restart by
+# mnemosyne/polkit/50-rack-power.rules; --no-ask-password turns a missing
+# rule into an error instead of a prompt nobody answers.
+restart_unit() {
+    local unit="$1" pid
+    log info event=unit_restart unit="$unit"
+    systemctl --no-ask-password restart "$unit" 2>&1 || return 1
+    pid=$(systemctl show -p MainPID --value "$unit") || return 1
+    if [ "$pid" = 0 ]; then
+        log error event=unit_not_running unit="$unit"
+        return 1
+    fi
+    RESTARTED+=("$unit=$pid")
+}
+
+# Still the process started above: a client that crashed meanwhile has a new
+# MainPID (Restart=always) or none.
+verify_unit() {
+    local unit="$1" pid="$2" state now
+    state=$(systemctl show -p ActiveState --value "$unit") || return 1
+    now=$(systemctl show -p MainPID --value "$unit") || return 1
+    if [ "$state" != active ] || [ "$now" != "$pid" ]; then
+        log error event=verify_failed unit="$unit" state="$state" \
+            pid_started="$pid" pid_now="$now" msg="journalctl -u $unit"
+        return 1
+    fi
+    log info event=verified unit="$unit"
+}
+
+UNITS=$(python3 "$PLAN" --host-units <<< "$CHANGED") || {
+    log error event=plan_failed what=host_units
+    FAILED+=("host-units")
+    UNITS=""
+}
+for unit in $UNITS; do
+    # daemon-reload stays manual: the units are symlinks into a checkout the
+    # login user can write. Restarted without it, the unit would run its old
+    # definition.
+    if grep -qE "^mnemosyne/systemd/(.*/)?${unit}(\.d/.*)?\$" <<< "$CHANGED"; then
+        log warn event=manual_required unit="$unit" \
+            msg="unit file changed too: daemon-reload, then restart by hand"
+        MANUAL+=("$unit")
+        continue
+    fi
+    restart_unit "$unit" || { log error event=restart_failed unit="$unit"; FAILED+=("$unit"); }
+done
+
+if [ ${#DEPLOYED[@]} -gt 0 ] || [ ${#RESTARTED[@]} -gt 0 ]; then
     sleep "$VERIFY_WAIT"
     for stack in "${DEPLOYED[@]}"; do
         verify_stack "$stack" || FAILED+=("$stack")
+    done
+    for entry in "${RESTARTED[@]}"; do
+        if verify_unit "${entry%%=*}" "${entry#*=}"; then
+            DEPLOYED+=("${entry%%=*}")
+        else
+            FAILED+=("${entry%%=*}")
+        fi
     done
 fi
 

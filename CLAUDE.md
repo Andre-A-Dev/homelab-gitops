@@ -224,11 +224,14 @@ Current flow:
     `--force-recreate` of exactly the services mounting it; Prometheus
     (config directory mount) gets a `/-/reload` instead
   - build context changed → `docker compose build` + recreate
-  - then verifies the touched containers; a failure turns the job red (ntfy).
+  - rack panel client files changed (`HOST_UNITS`) → `systemctl restart
+    rack-display-client` (polkit rule), unless its unit file changed too
+  - then verifies the touched containers and units; a failure turns the job
+    red (ntfy).
 - **Never applied, reported as `manual=`:** `gitea`, `gitea-runner` (recreating
   them kills the running job), changed systemd units, and changed files that no
   running service mounts (`<stack>:unmapped`). Ignored: `*.md`, `.env.example`,
-  Grafana dashboards.
+  Grafana dashboards, the rack panel's dry-run files.
 - **Boreas, Hephaestus, Zephyros, Daidalos, Eos:** Gitea repo webhook plus a
   15-minute cron `git pull`. Zephyros applies its `caddy/` (validated first)
   and `monitoring/` stacks, Eos restarts its desk client on changes under
