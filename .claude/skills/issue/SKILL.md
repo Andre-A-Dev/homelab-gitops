@@ -28,17 +28,24 @@ starts by checking reality, not by trusting the issue.
 - Live checks read-only, only via the `-ro` aliases (`CLAUDE.local.md`).
   Physical devices and anything outside the sandbox (device settings,
   `~/.ssh`, purchases, router UI, Gitea or Hetzner web UI) are user steps.
+- **Keep `gt` output small** with `--jq`. Raw `--json labels,milestone`
+  expands every label object; output that large is saved to a tool-results
+  file under `~/.claude/projects/`, which the Bash sandbox hides
+  (`FileNotFoundError`). Narrow the query and run it again instead.
 - Issue text in English; the report to the user in German.
 - One issue, or one tight block of related issues, per session.
 
 ## Mode: no argument — board review
 
-1. Read the board: `gt issue list --state open --limit 200 --json
-   number,title,labels,milestone,due_date,updated_at` and the issues per
-   column (`gt api repos/<owner>/<repo>/projects/1/columns/<col>/issues
-   --paginate --jq "[.[].number] | @csv"` with the repo written out as in
-   `CLAUDE.local.md`, for 2 Next, 4 In progress, 3 Done; a read, but it
-   goes through `ask` like every `gt api`).
+1. Read the board: the open issues as one TSV line each,
+
+       gt issue list --state open --limit 200 --json number,title,labels,milestone,due_date,updated_at --jq '.[] | [.number, .title, ([.labels[].name] | join(",")), (.milestone.title // "-"), (.due_date // "-")[:10], .updated_at[:10]] | @tsv'
+
+   and the issues per column (`gt api
+   repos/<owner>/<repo>/projects/1/columns/<col>/issues --paginate --jq
+   "[.[].number] | @csv"` with the repo written out as in `CLAUDE.local.md`,
+   for 2 Next, 4 In progress, 3 Done; a read, but it goes through `ask` like
+   every `gt api`).
 2. Report, each with numbers:
    - **Due:** open issues due within 30 days or overdue.
    - **Drift:** closed issues not in Done; open issues in Done.
@@ -61,8 +68,10 @@ Goes through the started and the queued issues and starts one. Finish
 before starting: In progress comes first.
 
 1. Read column 4 In progress and column 2 Next as in the board review,
-   step 1, and the open issues with one `gt issue list` call (same fields);
-   match them by number. Closed issues in either column: report them as
+   step 1, and the open issues with one `gt issue list` call (same command,
+   the filter starting `.[] | select(.number | IN(<n>,<n>,…)) | ` with the
+   numbers of both columns). A card missing from the result is closed.
+   Closed issues in either column: report them as
    drift. Both columns empty: say so, propose `/issue` for a board review
    and stop.
 2. Cheap reality check per card (one `grep`/`git log` each, as in the
