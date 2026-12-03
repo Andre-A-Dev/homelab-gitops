@@ -246,7 +246,9 @@ animation:
   # One flip of the clock.
   flip: 600ms
   # Touch feedback: a soft accent glow where the finger lands, blooming and
-  # fading (the rack panel shows a crisp ring instead).
+  # fading (the rack panel shows a crisp ring instead). A moving finger
+  # leaves a trail that fades and thins over the same time, like a comet's
+  # tail; the landing glow gives way to it over input.swipe_px.
   touch: 400ms
   # Swipe: the new page slides in, footer and pager stay put.
   slide: 240ms

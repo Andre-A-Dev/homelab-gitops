@@ -670,6 +670,7 @@ class Painter:
         self.flip = FlipClock(theme, flip_duration)
         self._glow: pygame.Surface | None = None
         self._glow_colour: tuple | None = None
+        self._trail_sprites: dict[tuple, pygame.Surface] = {}
         self._glows: dict[tuple, list[pygame.Surface]] = {}     # per palette
         self._canvas: pygame.Surface | None = None
         # True while the glow drifts behind the page: cards let it through.
@@ -1767,14 +1768,42 @@ class Painter:
             self._glow = sprite
         return self._glow
 
-    def glow(self, center: tuple[int, int], t: float) -> None:
-        """Touch feedback at progress t (0..1): blooms quickly, fades slowly."""
-        if not 0.0 <= t < 1.0:
+    # Touch trail: a point every TRAIL_SPACING px of the finger's way. Many
+    # overlap, so each is faint; sizes come in TRAIL_STEP px steps, each
+    # scaled once, so a point costs one blit and no smoothscale. 24 px
+    # showed as a string of beads, 8 px looked no smoother than 12 at half
+    # again the blits (2026-11-25, previews).
+    TRAIL_SPACING = 12
+    TRAIL_ALPHA = 0.18
+    TRAIL_STEP = 8
+
+    def trail(self, points: list[tuple[tuple[int, int], float]], now: float,
+              duration: float) -> None:
+        """Where the finger moved: each point fades and shrinks over
+        duration after the finger passed, so the trail has a comet's tail."""
+        for center, at in points:
+            t = (now - at) / duration
+            if not 0.0 <= t < 1.0:
+                continue
+            size = self.TRAIL_STEP * max(1, round(
+                2 * self.GLOW_RADIUS * (0.75 - 0.4 * t) / self.TRAIL_STEP))
+            key = (size, self.t.accent)
+            sprite = self._trail_sprites.get(key)
+            if sprite is None:
+                sprite = pygame.transform.smoothscale(self._glow_sprite(), (size, size))
+                self._trail_sprites[key] = sprite
+            sprite.set_alpha(int(255 * self.TRAIL_ALPHA * (1 - t) ** 1.5))
+            self.s.blit(sprite, sprite.get_rect(center=center))
+
+    def glow(self, center: tuple[int, int], t: float, strength: float = 1.0) -> None:
+        """Touch feedback at progress t (0..1): blooms quickly, fades slowly.
+        strength below 1 dims it (a finger moving away, see App.glow_strength)."""
+        if not 0.0 <= t < 1.0 or strength <= 0.0:
             return
         grow = 1 - (1 - min(1.0, t / 0.35)) ** 3          # ease-out, first 35 %
         size = max(2, int(2 * self.GLOW_RADIUS * (0.35 + 0.65 * grow)))
         sprite = pygame.transform.smoothscale(self._glow_sprite(), (size, size))
-        sprite.set_alpha(int(255 * (1 - t) ** 1.1))
+        sprite.set_alpha(int(255 * strength * (1 - t) ** 1.1))
         self.s.blit(sprite, sprite.get_rect(center=center))
 
     def shade(self, level: float) -> None:
@@ -2146,6 +2175,12 @@ class App:
         self.wake_s = parse_duration(config.get("animation.wake"), 0.25)
         self.dim_s = parse_duration(config.get("animation.dim"), 1.5)
         self.glow_at: tuple[tuple[int, int], float] | None = None
+        # The touch glow's trail, (position, time) points along the finger's
+        # way, and where the next one starts from: only while a finger that
+        # got a glow is down.
+        self.trail: list[tuple[tuple[int, int], float]] = []
+        self.trail_from: tuple[tuple[int, int], float] | None = None
+        self.glow_strength = 1.0          # of the landing glow, see FINGERMOTION
         # (start, direction, outgoing page name) while a page slides in.
         self.slide: tuple[float, int, str] | None = None
         self.page_buffer = self.surface.copy()
@@ -2444,12 +2479,23 @@ class App:
                 # Feedback where the finger lands, at once; never at night,
                 # where it would be the light the room should not get.
                 if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE) and not self.night:
-                    self.glow_at = self.touch_start
+                    self.glow_at = self.trail_from = self.touch_start
+                    self.glow_strength = 1.0
+            elif event.type in (pygame.MOUSEMOTION, pygame.FINGERMOTION):
+                if self.trail_from is not None:
+                    pos = self._event_pos(event)
+                    self.extend_trail(pos, now)
+                    # The landing glow gives way to the trail as the finger
+                    # leaves: gone after swipe_px, so a swipe shows no lit
+                    # spot where it began; a tap that drifts a little keeps it.
+                    (x, y), _ = self.touch_start
+                    away = math.hypot(pos[0] - x, pos[1] - y) / self.swipe_px
+                    self.glow_strength = min(self.glow_strength, max(0.0, 1.0 - away))
             elif event.type in (pygame.MOUSEBUTTONUP, pygame.FINGERUP):
                 if self.touch_start is None:
                     continue
                 start, _ = self.touch_start
-                self.touch_start = None
+                self.touch_start = self.trail_from = None
                 self.last_input = now
                 self.forced = None
                 dx = self._event_pos(event)[0] - start[0]
@@ -2472,6 +2518,24 @@ class App:
                     self.forced = mapping[event.key]
                     self.transition(self.forced, now)
         return bool(events)
+
+    def extend_trail(self, pos: tuple[int, int], now: float) -> None:
+        """Fill the way from the last point (at first where the finger
+        landed) to pos with trail points TRAIL_SPACING apart, so a fast
+        swipe leaves a line and not a row of dots. Their times spread over
+        the last frame at most: a finger resting first adds no age."""
+        (x, y), last_at = self.trail_from
+        dx, dy = pos[0] - x, pos[1] - y
+        distance = math.hypot(dx, dy)
+        steps = int(distance // Painter.TRAIL_SPACING)
+        if steps == 0:
+            return                        # the rest counts towards the next point
+        begin = max(last_at, now - 1 / GLOW_FPS)
+        for i in range(1, steps + 1):
+            share = i * Painter.TRAIL_SPACING / distance
+            point = (round(x + dx * share), round(y + dy * share))
+            self.trail.append((point, begin + (now - begin) * i / steps))
+        self.trail_from = self.trail[-1]
 
     def _event_pos(self, event) -> tuple[int, int]:
         """Event position in landscape panel pixels. FINGER events carry
@@ -2597,9 +2661,12 @@ class App:
                 p.footer_icons()
             if self.mode == ACTIVE and self.overlay in ("power", "confirm", "failed"):
                 p.power_dialog(self.overlay, self.power_action or "", self.power_error)
-        if self.glow_at and self.touch_s > 0 and self.mode in (STANDBY, ACTIVE):
-            (x, y), start = self.glow_at
-            p.glow((x, y), (now - start) / self.touch_s)
+        if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE):
+            self.trail = [point for point in self.trail if now - point[1] < self.touch_s]
+            p.trail(self.trail, now, self.touch_s)
+            if self.glow_at:
+                (x, y), start = self.glow_at
+                p.glow((x, y), (now - start) / self.touch_s, self.glow_strength)
 
     def boot_frame(self, now: float, state: State, frame: Frame) -> None:
         """Glow, skeleton and wordmark, with each part of the real standby
@@ -2714,6 +2781,7 @@ class App:
                 or self.overlay == "busy"     # the glow while Eos shuts down
                 or self.slide is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
+                or any(now - at < self.touch_s for _, at in self.trail)
                 or self.level != self.levels[self.mode])
 
     def run(self) -> None:
@@ -2866,7 +2934,7 @@ def snapshot(app: App, out_dir: Path) -> int:
         app.source.state.data = data
         app.source.state.fetched_at = now - age
         flip.shown, flip.prev = None, ""
-        app.level, app.slide, app.glow_at = None, None, None
+        app.level, app.slide, app.glow_at, app.trail = None, None, None, []
         if flipping:
             previous, share = flipping
             flip.shown, flip.prev = f"{wall:%H%M}", previous
