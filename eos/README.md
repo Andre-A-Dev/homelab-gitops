@@ -148,6 +148,18 @@ by up to 20 (the same rough blending, invisible at three times the size).
 A `Texture` made by size has no alpha in pygame (XRGB, blend mode none):
 the page layer's is made from an alpha surface.
 
+The client's metrics (see "Metrics") then showed where `ACTIVE` still
+went (2026-11-26, 60 s): 10.7 of 13.6 s CPU in the glow frames, 5.1 ms to
+draw the canvas and 1.1 ms to present each. Most of the 5.1 ms was
+scaling the three glows to their breathing size every frame; each whole
+pixel size is now scaled once and kept (103 sizes, 19 MB per palette; on
+AstraeusNX 0.35 → 0.12 ms, frames pixel for pixel alike). Experiment on
+the same day: the frame texture of the CPU path is made from the frame
+surface instead of as a streaming texture by size, since present took
+13.7 ms a frame on `STANDBY` and the page layer of the same size, made
+from a surface, went up in 3.6 ms; whether that was the cause is not
+measured yet.
+
 CO₂ colours: below 1000 ppm ok, below 1400 warning, above critical plus
 a wind icon (ventilate).
 
