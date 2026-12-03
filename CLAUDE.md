@@ -119,6 +119,12 @@ print. Read-only `GET`s for verification are fine.
   `CLAUDE.local.md`). New notes go into the folder of the host and topic they
   describe. Edit the vault only when I ask; otherwise name the notes a change
   makes stale.
+- Measurements (CPU share, frame times, timings, before/after numbers)
+  are history, not state: they go into the commit message and the host's
+  vault note, never into READMEs or other repo docs, which describe the
+  current state. Docs keep the decision with a one-line reason. A code
+  comment keeps a number only where it justifies the value beside it (a
+  threshold, a colour's contrast), not as a dated before/after story.
 - No real usernames in tracked files: write `<user>` for the login user and
   `/home/<user>` for its home. Code still has hardcoded ones (open point);
   don't add new ones.
