@@ -1919,11 +1919,13 @@ class Painter:
             self.dot(colour, (x0 + i * gap, y), 5)
 
     PILL_Y = 20                  # the pill's middle when the shade is closed
+    PILL_W = 56                  # its width, read
+    PILL_W_NEW = 96              # its width while something is unread
 
-    def pill(self, y: int, colour) -> pygame.Rect:
+    def pill(self, y: int, colour, width: int = PILL_W) -> pygame.Rect:
         """The notification shade's handle, centred at y: at the top while
         the shade is closed, at its lower edge while it moves or is open."""
-        rect = pygame.Rect(0, 0, 56, 6)
+        rect = pygame.Rect(0, 0, width, 6)
         rect.center = (self.width // 2, y)
         pygame.draw.rect(self.s, colour, rect, border_radius=3)
         return rect
@@ -2579,9 +2581,12 @@ PAGE_SLOP_PX = 24
 # done" panel holds until a tap. Eos has no speaker.
 FOCUS_PULSES = 3
 FOCUS_PULSE_S = 1.2
-# A new feed entry by day: the pill fades towards the background and back
-# this often, then holds its accent colour. Once, not while it stays new:
-# a pill that kept pulsing would pull the eye for hours.
+# An unread feed entry by day: the pill grows wider once (PILL_GROW_S,
+# easing out a little past its width), then fades towards the background
+# and back this often and holds its accent colour. The pulse comes back
+# every animation.pill_repeat until the centre is opened; between pulses
+# the loop rests. A pill pulsing on would draw every frame anew.
+PILL_GROW_S = 0.45
 PILL_PULSES = 3
 PILL_PULSE_S = 1.2
 # The focus dialog's stepper: 5 min steps from 5 min to 2 h.
@@ -3315,9 +3320,17 @@ class App:
         self.shade_buffer = self.surface.copy()
         # Footer icons and pager fade under the shade (draw_faded).
         self.fade_layer = self.layer.copy()
-        # The pill's pulse (start) for a new feed entry, and the newest
-        # entry seen so far, None until the first document.
+        # The pill while a feed entry is unread (update_pill): its pulse and
+        # its growth (start, None while not running), whether it has grown
+        # wide, when the next repeat is due, whether a new entry waits for
+        # its pulse, and the newest entry seen so far, None until the first
+        # document.
         self.pill_pulse: float | None = None
+        self.pill_grow: float | None = None
+        self.pill_wide = False
+        self.pill_next = 0.0
+        self.pill_due = False
+        self.pill_repeat_s = parse_duration(config.get("animation.pill_repeat"), 120.0)
         self.feed_seen: float | None = None
         self.level: float | None = None      # current brightness, ramps to target
         self.level_at = 0.0
@@ -3736,23 +3749,47 @@ class App:
         return source + (target - source) * e
 
     def update_pill(self, now: float) -> None:
-        """A feed entry newer than any seen makes the pill pulse, on STANDBY
-        and in ACTIVE by day; not the entries there at start-up (a deploy
-        restarts the client), and not one already read."""
+        """While a feed entry is unread, by day, on STANDBY and on the plain
+        ACTIVE pages: the first one makes the pill grow wide, then pulse;
+        a newer one makes it pulse at once, and every animation.pill_repeat
+        it pulses again. Elsewhere (night, DARK, FOCUS, a detail page) it
+        waits and catches up once the pill shows again. The entries there
+        at start-up (a deploy restarts the client) start wide and only
+        repeat; opening the centre ends it."""
         state = self.source.state
         if not state.ever_fetched:
             return
         newest = max((item.get("at", 0) for item in state.feed), default=0.0)
+        unread = newest > self.feed_read_at
         if self.feed_seen is None:
             self.feed_seen = newest
+            self.pill_wide = unread
+            self.pill_next = now + self.pill_repeat_s
         elif newest > self.feed_seen:
             self.feed_seen = newest
-            if (newest > self.feed_read_at and not self.night
-                    and self.mode in (STANDBY, ACTIVE)):
-                self.pill_pulse = now
+            # A pulse or growth running now covers it.
+            self.pill_due = self.pill_pulse is None and self.pill_grow is None
+        if not unread:
+            self.pill_pulse = self.pill_grow = None
+            self.pill_wide = self.pill_due = False
+            return
+        if self.pill_grow is not None and now - self.pill_grow >= PILL_GROW_S:
+            self.pill_grow, self.pill_wide = None, True
+            self.pill_pulse, self.pill_next = now, now + self.pill_repeat_s
         if (self.pill_pulse is not None
                 and now - self.pill_pulse >= PILL_PULSES * PILL_PULSE_S):
             self.pill_pulse = None
+        shown = (not self.night
+                 and (self.mode == STANDBY
+                      or (self.mode == ACTIVE and not self.overlay
+                          and not self.focus_done)))
+        if not shown or self.pill_pulse is not None or self.pill_grow is not None:
+            return
+        if not self.pill_wide:
+            self.pill_grow, self.pill_due = now, False
+        elif self.pill_due or (self.pill_repeat_s > 0 and now >= self.pill_next):
+            self.pill_pulse, self.pill_due = now, False
+            self.pill_next = now + self.pill_repeat_s
 
     def frame_copy(self) -> pygame.Surface:
         """The frame last shown as one image, for a fade (compose_reveal
@@ -4379,25 +4416,34 @@ class App:
         """The shade's handle: in ACTIVE always (a tap on it opens the
         centre), on STANDBY only while something is new, then in the
         accent colour; it rides on the edge of the moving or open shade.
-        Not on a critical banner, which opens the centre itself."""
+        Not on a critical banner, which opens the centre itself. Wide
+        while something is unread (update_pill)."""
         p = self.painter
         new = any(item.get("at", 0) > frame.feed_read_at for item in state.feed)
         colour = p.t.accent if new else p.t.hairline
+        width = p.PILL_W
         if new and self.pill_pulse is not None:
             # Fades and comes back, easing at both ends (update_pill).
             k = 0.75 * math.sin(math.pi * (frame.now - self.pill_pulse) / PILL_PULSE_S) ** 2
             colour = tuple(round(a + (b - a) * k) for a, b in zip(p.t.accent, p.t.bg))
+        if new and self.pill_grow is not None:
+            # Ease-out with a slight overshoot ("back", 10 % past the end).
+            u = min(1.0, (frame.now - self.pill_grow) / PILL_GROW_S) - 1
+            e = 1 + 2.70158 * u ** 3 + 1.70158 * u ** 2
+            width = round(p.PILL_W + (p.PILL_W_NEW - p.PILL_W) * e)
+        elif new and self.pill_wide:
+            width = p.PILL_W_NEW
         if edge is not None:
-            p.pill(max(p.PILL_Y, round(edge) - 10), colour)
+            p.pill(max(p.PILL_Y, round(edge) - 10), colour, width)
         elif self.mode == ACTIVE and self.overlay == "notifications":
-            p.pill(p.shade_bottom - 10, colour)
+            p.pill(p.shade_bottom - 10, colour, width)
         elif critical:
             return
         elif self.mode == ACTIVE and not self.overlay and not self.focus_done:
-            p.pill(p.PILL_Y, colour)
+            p.pill(p.PILL_Y, colour, width)
             p.hit(pygame.Rect(p.width // 2 - 120, -32, 240, 96), ("open", "notifications"))
         elif self.mode == STANDBY and new:
-            p.pill(p.PILL_Y, colour)
+            p.pill(p.PILL_Y, colour, width)
 
     def draw_faded(self, alpha: float, draw) -> None:
         """draw() into the footer strip at alpha (pager, footer icons)."""
@@ -4510,6 +4556,7 @@ class App:
                 or self.reveal is not None
                 or self.shade_settle is not None
                 or self.pill_pulse is not None
+                or self.pill_grow is not None
                 # Input at the full rate while a finger drags: at the idle
                 # poll a drag picking up again would lag up to 50 ms.
                 or self.shade_drag is not None
@@ -4652,6 +4699,7 @@ def snapshot(app: App, out_dir: Path) -> int:
     # Feed entries after 07:00 that day count as new, whatever the marker
     # file on this machine says.
     app.feed_read_at = app.feed_new_after = datetime(2026, 11, 16, 7, 0).timestamp()
+    app.pill_wide = True                 # grown long ago, not caught mid-growth
     # The footer's WLAN note on "standby-stale", not this machine's network.
     app.wlan_probe = lambda: "WLAN -71 dBm"
     # The options header's load, not this machine's.

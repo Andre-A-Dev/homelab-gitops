@@ -377,6 +377,10 @@ animation:
   # the whole way takes this long, a tap on the pill opens it that way.
   # 0: a tap opens and closes it with the open/close fade.
   shade: 300ms
+  # The pill's triple pulse comes back this often while a feed entry is
+  # unread, until the centre is opened; never at night or while dark.
+  # 0: it pulses once per new entry.
+  pill_repeat: 120s
   # Opening a detail page or the options: the page fades in over the old
   # one, easing in and out (220 ms easing out looked like a cut).
   open: 350ms

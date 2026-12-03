@@ -459,11 +459,17 @@ covers it, slides it in, any tap slides it out. The footer only shows
 the status, it opens nothing. The pill is the shade's handle: grey in
 `ACTIVE`, on `STANDBY` only while something is new (then in the accent
 colour, as in `ACTIVE`), at the shade's lower edge while it moves or is
-open, never over a critical banner. Taps while it slides are ignored. A new
-feed entry by day makes it fade and come back three times (1.2 s each), then
-it holds the accent colour: once, since a pill that kept pulsing while
-something stays unread would pull the eye for hours. Not at night, not for
-the entries already there when the client starts (a deploy restarts it).
+open, never over a critical banner. Taps while it slides are ignored. While
+something is unread the pill is wider: the first unread entry makes it grow
+once (0.45 s, easing out a little past its width), then fade and come back
+three times (1.2 s each) and hold the accent colour. A newer entry only
+pulses, and the pulse comes back every `animation.pill_repeat` (120 s) until
+the centre is opened, which turns the pill narrow and grey again: a single
+pulse was easy to miss, a pill pulsing on would draw every frame anew.
+Never at night, in `DARK` or `FOCUS`, nor on a detail page; a pulse missed
+there comes once the pill shows again, so the morning starts with one. The
+entries already there when the client starts (a deploy restarts it) show
+the wide pill at once and only repeat.
 On top "Active · N": what fires now, critical first, with host, "since 6 h"
 from Alertmanager's `startsAt` (`since` in the state document, Unix seconds)
 and the summary. Below, the feed of the last `feed.days` (7), newest first,
