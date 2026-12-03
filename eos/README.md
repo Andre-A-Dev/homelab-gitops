@@ -432,7 +432,11 @@ same way. A tap on the pill at the top, on the alert summary in the footer
 any tap slides it out. The pill is the shade's handle: grey in `ACTIVE`,
 on `STANDBY` only while something is new (then in the accent colour, as in
 `ACTIVE`), at the shade's lower edge while it moves or is open, never over
-a critical banner. Taps while it slides are ignored.
+a critical banner. Taps while it slides are ignored. A new feed entry by
+day makes it fade and come back three times (1.2 s each), then it holds
+the accent colour: once, since a pill that kept pulsing while something
+stays unread would pull the eye for hours. Not at night, not for the
+entries already there when the client starts (a deploy restarts it).
 On top "Active · N": what fires now, critical first, with host, "since 6 h"
 from Alertmanager's `startsAt` (`since` in the state document, Unix seconds)
 and the summary. Below, the feed of the last `feed.days` (7), newest first,

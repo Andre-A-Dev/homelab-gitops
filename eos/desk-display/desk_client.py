@@ -2380,6 +2380,11 @@ FLICK_PX_S = 400.0
 # done" panel holds until a tap. Eos has no speaker.
 FOCUS_PULSES = 3
 FOCUS_PULSE_S = 1.2
+# A new feed entry by day: the pill fades towards the background and back
+# this often, then holds its accent colour. Once, not while it stays new:
+# a pill that kept pulsing would pull the eye for hours.
+PILL_PULSES = 3
+PILL_PULSE_S = 1.2
 # The focus dialog's stepper: 5 min steps from 5 min to 2 h.
 FOCUS_STEP_S = 300.0
 FOCUS_MAX_S = 7200.0
@@ -3045,6 +3050,10 @@ class App:
         self.shade_buffer = self.surface.copy()
         # Footer icons and pager fade under the shade (draw_faded).
         self.fade_layer = self.layer.copy()
+        # The pill's pulse (start) for a new feed entry, and the newest
+        # entry seen so far, None until the first document.
+        self.pill_pulse: float | None = None
+        self.feed_seen: float | None = None
         self.level: float | None = None      # current brightness, ramps to target
         self.level_at = 0.0
 
@@ -3385,6 +3394,25 @@ class App:
         t = min(1.0, (now - start) / span) if span > 0 else 1.0
         e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
         return source + (target - source) * e
+
+    def update_pill(self, now: float) -> None:
+        """A feed entry newer than any seen makes the pill pulse, on STANDBY
+        and in ACTIVE by day; not the entries there at start-up (a deploy
+        restarts the client), and not one already read."""
+        state = self.source.state
+        if not state.ever_fetched:
+            return
+        newest = max((item.get("at", 0) for item in state.feed), default=0.0)
+        if self.feed_seen is None:
+            self.feed_seen = newest
+        elif newest > self.feed_seen:
+            self.feed_seen = newest
+            if (newest > self.feed_read_at and not self.night
+                    and self.mode in (STANDBY, ACTIVE)):
+                self.pill_pulse = now
+        if (self.pill_pulse is not None
+                and now - self.pill_pulse >= PILL_PULSES * PILL_PULSE_S):
+            self.pill_pulse = None
 
     def frame_copy(self) -> pygame.Surface:
         """The frame last shown as one image, for a fade (compose_reveal
@@ -3993,6 +4021,10 @@ class App:
         p = self.painter
         new = any(item.get("at", 0) > frame.feed_read_at for item in state.feed)
         colour = p.t.accent if new else p.t.hairline
+        if new and self.pill_pulse is not None:
+            # Fades and comes back, easing at both ends (update_pill).
+            k = 0.75 * math.sin(math.pi * (frame.now - self.pill_pulse) / PILL_PULSE_S) ** 2
+            colour = tuple(round(a + (b - a) * k) for a, b in zip(p.t.accent, p.t.bg))
         if edge is not None:
             p.pill(max(p.PILL_Y, round(edge) - 10), colour)
         elif self.mode == ACTIVE and self.overlay == "notifications":
@@ -4109,6 +4141,7 @@ class App:
                 or self.slide is not None
                 or self.reveal is not None
                 or self.shade_settle is not None
+                or self.pill_pulse is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
                 or any(now - at < self.touch_s for _, at in self.trail)
                 or self.level != self.levels[self.mode])
@@ -4138,6 +4171,7 @@ class App:
                 self.update_focus(now, wall)
                 self.expire_overlay(now)
                 self.update_shade(now)
+                self.update_pill(now)
                 self.metrics.account(self.mode, now)
                 moving = self.animating(now)
                 glow_fps = self.glow_layer()
