@@ -229,7 +229,9 @@ input:
   # One physical tap may arrive twice (event device + mouse emulation), as
   # on the rack panel. Verify on the Touch Display 2 and drop it if not.
   debounce: 150ms
-  # Horizontal travel that separates a swipe from a tap.
+  # Horizontal travel that separates a swipe from a tap where the page does
+  # not follow the finger: waking, the night peek, a swipe while the last
+  # slide still runs. In ACTIVE a drag starts after 24 px (PAGE_SLOP_PX).
   swipe_px: 80
 
 theme:
@@ -357,7 +359,9 @@ animation:
   # leaves a trail that fades and thins over the same time, like a comet's
   # tail; the landing glow gives way to it over input.swipe_px.
   touch: 400ms
-  # Swipe: the new page slides in, footer and pager stay put.
+  # Swipe: the page follows the finger, then slides on by itself, easing
+  # out, to the neighbour (flicked that way or past a third of the width)
+  # or back; this long for the whole width. Footer and pager stay put.
   slide: 240ms
   # Notification centre: a shade that follows the finger pulling it down
   # from the top (or pushing it up), then slides on by itself, easing out;

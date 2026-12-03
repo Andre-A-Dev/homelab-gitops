@@ -2390,6 +2390,11 @@ TOUCH_LOST_S = 10.0
 PULL_ZONE_PX = 100
 PULL_SLOP_PX = 16
 FLICK_PX_S = 400.0
+# A finger moving sideways by PAGE_SLOP_PX, clearly more than up or down,
+# drags the page in ACTIVE; let go, it goes on to the neighbour after a
+# flick of FLICK_PX_S that way or past a third of the width, else back.
+# Larger than the pull's slop: a tap that drifts a little stays a tap.
+PAGE_SLOP_PX = 24
 # A focus timer ending by day: the backlight pulses this often (to the
 # active level, or in ACTIVE down to the standby level), then the "Focus
 # done" panel holds until a tap. Eos has no speaker.
@@ -3046,8 +3051,15 @@ class App:
         self.trail: list[tuple[tuple[int, int], float]] = []
         self.trail_from: tuple[tuple[int, int], float] | None = None
         self.glow_strength = 1.0          # of the landing glow, see FINGERMOTION
-        # (start, direction, outgoing page name) while a page slides in.
-        self.slide: tuple[float, int, str] | None = None
+        # (start, direction, outgoing page name, share of the way already
+        # done by a finger) while a page slides in.
+        self.slide: tuple[float, int, str, float] | None = None
+        # A finger dragging the page: its x where the drag began, and how
+        # far it has moved the page since (see drag_page).
+        self.page_drag: int | None = None
+        self.page_dx = 0.0
+        # (time, x, y) of the dragging finger's last 0.1 s, for a flick.
+        self.drag_track: list[tuple[float, int, int]] = []
         self.page_buffer = self.surface.copy()
         self.outgoing_buffer = self.surface.copy()
         self.page_layer = self.layer.copy()        # the same, layered
@@ -3060,7 +3072,6 @@ class App:
         self.shade_drag: tuple[float, int] | None = None
         self.shade_settle: tuple[float, float, float, float] | None = None
         self.shade_edge = 0.0
-        self.shade_track: list[tuple[float, int]] = []   # (time, finger y), for a flick
         self.shade_new_after = 0.0       # the teal dots on the shade, see start_shade
         self.shade_fresh = False         # shade_buffer must be drawn anew
         self.shade_buffer = self.surface.copy()
@@ -3164,7 +3175,7 @@ class App:
             if target != ACTIVE and self.overlay != "busy":
                 self.overlay = None       # back to standby: page and dialog close
             if target != ACTIVE:
-                self.shade_drag = self.shade_settle = None
+                self.shade_drag = self.shade_settle = self.page_drag = None
             self.mode = target
             self.entered_at = now
             # The brightness ramp to the new level starts now. At rest the
@@ -3321,6 +3332,83 @@ class App:
             except OSError as exc:
                 LOG.warning("feed read marker not saved: %s", exc)
 
+    # -- dragging: notification shade and pages -----------------------------
+
+    def track_drag(self, pos: tuple[int, int], now: float) -> None:
+        """Where a dragging finger was over the last 0.1 s, for a flick."""
+        self.drag_track = [p for p in self.drag_track if now - p[0] < 0.1]
+        self.drag_track.append((now, *pos))
+        self.last_input = now             # a slow drag must not time ACTIVE out
+
+    def drag_speed(self, pos: tuple[int, int] | None, now: float) -> tuple[float, float]:
+        """The finger's speed (x, y) in px/s as it lifts at pos (None: its
+        lift got lost), 0 for a finger that stood still at the end."""
+        if pos is not None:
+            self.drag_track.append((now, *pos))
+        (t0, x0, y0), (t1, x1, y1) = self.drag_track[0], self.drag_track[-1]
+        if t1 - t0 <= 0.01:
+            return 0.0, 0.0
+        return (x1 - x0) / (t1 - t0), (y1 - y0) / (t1 - t0)
+
+    def drag_page(self, pos: tuple[int, int], now: float) -> None:
+        """A finger moving sideways in ACTIVE drags the page, the neighbour
+        it uncovers coming in beside it (pages wrap around). Not while a
+        slide still runs: that swipe ends as before (swipe)."""
+        (x0, y0), _ = self.touch_start
+        dx, dy = pos[0] - x0, pos[1] - y0
+        if self.page_drag is None:
+            if (abs(dx) < PAGE_SLOP_PX or abs(dx) < 1.5 * abs(dy)
+                    or self.mode != ACTIVE or self.overlay or self.focus_done
+                    or self.slide is not None or self.shade_drag is not None
+                    or self.shade_settle is not None):
+                return
+            self.page_drag = x0
+            self.drag_track = []
+        width = self.painter.width
+        self.page_dx = float(max(-width, min(width, pos[0] - self.page_drag)))
+        self.track_drag(pos, now)
+
+    def release_page(self, pos: tuple[int, int] | None, now: float) -> None:
+        """The finger lifts (pos None: its lift got lost): on to the
+        neighbour after a flick that way or past a third of the width,
+        else back; the rest of the way slides as a swipe would."""
+        self.page_drag = None
+        speed, dx = self.drag_speed(pos, now)[0], self.page_dx
+        if dx == 0:
+            return
+        direction = -1 if dx > 0 else 1   # as in swipe: the page from the right is next
+        share = abs(dx) / self.painter.width
+        if abs(speed) >= FLICK_PX_S:
+            onward = (speed > 0) == (dx > 0)
+        else:
+            onward = share >= 1 / 3
+        pages = self.source.state.pages()
+        neighbour = (self.page + direction) % len(pages)
+        if onward:
+            outgoing, self.page = pages[self.page], neighbour
+            self.slide = (now, direction, outgoing, share) if self.slide_s > 0 else None
+        elif self.slide_s > 0:
+            # Back: the neighbour leaves the way it came, the page returns.
+            self.slide = (now, -direction, pages[neighbour], 1 - share)
+
+    def page_motion(self, now: float, pages: tuple[str, ...],
+                    page: str) -> tuple[str, str, int, float] | None:
+        """(outgoing, incoming, direction, share of the way) while pages
+        move, with the finger or on their own; None at rest."""
+        if self.page_drag is not None:
+            if self.page_dx == 0:
+                return None
+            direction = -1 if self.page_dx > 0 else 1
+            return (page, pages[(self.page + direction) % len(pages)], direction,
+                    abs(self.page_dx) / self.painter.width)
+        if self.slide is None:
+            return None
+        start, direction, outgoing, done = self.slide
+        span = self.slide_s * (1 - done)
+        t = min(1.0, (now - start) / span) if span > 0 else 1.0
+        e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
+        return outgoing, page, direction, done + (1 - done) * e
+
     # -- notification shade -------------------------------------------------
 
     def start_shade(self, opening: bool) -> None:
@@ -3331,7 +3419,7 @@ class App:
         self.shade_new_after = self.feed_read_at if opening else self.feed_new_after
         self.shade_fresh = True
         self.shade_edge = 0.0 if opening else float(self.painter.shade_bottom)
-        self.shade_track = []
+        self.drag_track = []
         if not opening:
             self.overlay = None
 
@@ -3343,7 +3431,8 @@ class App:
         dx, dy = pos[0] - x0, pos[1] - y0
         if self.shade_drag is None:
             if (abs(dy) < PULL_SLOP_PX or abs(dy) < 1.5 * abs(dx)
-                    or self.shade_settle is not None or self.focus_done):
+                    or self.shade_settle is not None or self.focus_done
+                    or self.page_drag is not None):
                 return
             opening = (dy > 0 and y0 < PULL_ZONE_PX
                        and (self.mode == STANDBY
@@ -3359,9 +3448,7 @@ class App:
         start, y_start = self.shade_drag
         bottom = self.painter.shade_bottom
         self.shade_edge = float(min(bottom, max(0, start + pos[1] - y_start)))
-        self.shade_track = [(t, y) for t, y in self.shade_track if now - t < 0.1]
-        self.shade_track.append((now, pos[1]))
-        self.last_input = now             # a slow pull must not time ACTIVE out
+        self.track_drag(pos, now)
 
     def release_shade(self, pos: tuple[int, int] | None, now: float) -> None:
         """The finger lifts (pos None: its lift got lost): the shade goes
@@ -3369,10 +3456,7 @@ class App:
         (pulled down) or still past two thirds (pushed up)."""
         start, _ = self.shade_drag
         self.shade_drag = None
-        if pos is not None:
-            self.shade_track.append((now, pos[1]))
-        (t0, y0), (t1, y1) = self.shade_track[0], self.shade_track[-1]
-        speed = (y1 - y0) / (t1 - t0) if t1 - t0 > 0.01 else 0.0
+        speed = self.drag_speed(pos, now)[1]
         bottom = self.painter.shade_bottom
         if abs(speed) >= FLICK_PX_S:
             opening = speed > 0
@@ -3604,7 +3688,7 @@ class App:
             if self.slide_s > 0:
                 # Drawn anew every frame of the slide, over the background
                 # as it stands (compose_page).
-                self.slide = (now, direction, pages[self.page])
+                self.slide = (now, direction, pages[self.page], 0.0)
             self.page = (self.page + direction) % len(pages)
         else:
             self.tap(now)                 # a swipe wakes like a tap
@@ -3627,6 +3711,8 @@ class App:
                 self.last_touch = now
                 if self.shade_drag is not None:
                     self.release_shade(None, now)   # the last finger's lift got lost
+                if self.page_drag is not None:
+                    self.release_page(None, now)
                 self.pointer = pointer
                 self.touch_start = (self._event_pos(event), now)
                 # Feedback where the finger lands, at once; never at night,
@@ -3638,6 +3724,7 @@ class App:
             elif event.type in (pygame.MOUSEMOTION, pygame.FINGERMOTION):
                 if self.touch_start is not None and self._pointer(event) == self.pointer:
                     self.drag_shade(self._event_pos(event), now)
+                    self.drag_page(self._event_pos(event), now)
                 if self.trail_from is not None and self._pointer(event) == self.pointer:
                     pos = self._event_pos(event)
                     self.extend_trail(pos, now)
@@ -3658,6 +3745,9 @@ class App:
                 if self.shade_drag is not None:
                     # A pull ends with the shade, never as a swipe or tap.
                     self.release_shade(self._event_pos(event), now)
+                elif self.page_drag is not None:
+                    # A drag ends with the page, never as a tap.
+                    self.release_page(self._event_pos(event), now)
                 elif abs(dx) >= self.swipe_px:
                     # Swipe left means "forward": the next page comes in from
                     # the right, following the finger.
@@ -3817,7 +3907,8 @@ class App:
             p.glow_field(now, self.page_glow(now))
         elif not self.layered:
             self.surface.fill(p.t.bg if self.mode not in (NIGHT, DARK) else (0, 0, 0))
-        if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
+        if self.slide and (self.mode != ACTIVE
+                           or now - self.slide[0] >= self.slide_s * (1 - self.slide[3])):
             self.slide = None
         muted = p.t.muted
         if self.mode == STANDBY and self.high_contrast:
@@ -3867,12 +3958,13 @@ class App:
             page = pages[self.page] if self.mode == ACTIVE else "home"
             if self.mode == ACTIVE and self.overlay in DETAILS:
                 page = self.overlay
-            if self.slide:
+            motion = self.page_motion(now, pages, page) if self.mode == ACTIVE else None
+            if motion:
                 # Mid-slide both pages go to their own buffers, so they can
                 # move while footer, banner, pager and the background stay
                 # put. Otherwise straight onto the frame: the buffers' copies
                 # cost a few ms a frame on the Pi 4.
-                self.compose_page(now, state, frame, top, page)
+                self.compose_page(state, frame, top, *motion)
             else:
                 getattr(p, page)(state, frame, top)
             edge = self.shade_at(now)
@@ -3974,9 +4066,10 @@ class App:
         image.set_alpha(round(255 * e))
         self.surface.blit(image, image.get_rect(center=panel.center))
 
-    def compose_page(self, now: float, state: State, frame: Frame, top: int,
-                     page: str) -> None:
-        """Mid-slide: the outgoing page leaves as the new one comes in, both
+    def compose_page(self, state: State, frame: Frame, top: int, outgoing: str,
+                     page: str, direction: int, e: float) -> None:
+        """Mid-slide, e of the way (page_motion): the outgoing page leaves
+        as the new one comes in, both
         drawn anew over the background, which stays put. A copy of the
         outgoing frame would carry its glow along: where the two pages
         meet, the glow's two edges showed as a seam (up to 19 RGB steps).
@@ -3984,9 +4077,6 @@ class App:
         p = self.painter
         target = p.s                            # the frame, or the layer
         area = pygame.Rect(0, 0, target.get_width(), p.content_bottom + 8)
-        start, direction, outgoing = self.slide
-        t = (now - start) / self.slide_s
-        e = 1 - (1 - t) ** 3                    # ease-out: fast start, soft landing
         width = area.width
         out_buffer, in_buffer = ((self.outgoing_layer, self.page_layer) if self.layered
                                  else (self.outgoing_buffer, self.page_buffer))
@@ -4158,6 +4248,10 @@ class App:
                 or self.reveal is not None
                 or self.shade_settle is not None
                 or self.pill_pulse is not None
+                # Input at the full rate while a finger drags: at the idle
+                # poll a drag picking up again would lag up to 50 ms.
+                or self.shade_drag is not None
+                or self.page_drag is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
                 or any(now - at < self.touch_s for _, at in self.trail)
                 or self.level != self.levels[self.mode])
