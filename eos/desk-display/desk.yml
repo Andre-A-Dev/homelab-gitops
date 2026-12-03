@@ -12,7 +12,7 @@ display:
   # 270 depending on how the panel sits in the case: check on the device.
   # Applies to the kmsdrm backend only; DESK_DISPLAY_ROTATE overrides it on
   # any backend, e.g. to try the other direction.
-  rotate: 90
+  rotate: 270
   # "kmsdrm" on Eos, "window" on a workstation (or DESK_DISPLAY_BACKEND=window).
   backend: kmsdrm
   # Frame rate while something animates (see animation); vsync on the 60 Hz
