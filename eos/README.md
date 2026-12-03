@@ -85,7 +85,7 @@ minute or a mode change, input polled at 20 Hz):
 | `slide`| swipe: the page slides in, footer and pager stay put, 240 ms     | –     |
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 CO₂ colours: below 1000 ppm ok, below 1400 warning, above critical plus
-"ventilate".
+a wind icon (ventilate).
 
 Frame cost on the Pi 4 (cProfile, 2026-11-20): 37 ms with the frame turned
 on the CPU (`pygame.transform.rotate` 12 ms, full-frame copies and fills

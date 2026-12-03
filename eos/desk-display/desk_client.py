@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import copy
 import gc
+import itertools
 import json
 import logging
 import math
@@ -667,9 +668,9 @@ class Painter:
         ppm = state.co2()
         colour = self.co2_colour(ppm, f)
         box = self.card(rows[1], "CO₂")
-        hint = "ventilate" if ppm is not None and ppm >= f.co2_critical else None
-        value = self.measure(box.x + 34, box.centery - 28, fmt(ppm, 0), "ppm", hint,
-                             hint_colour=colour)
+        hint = "wind" if ppm is not None and ppm >= f.co2_critical else None
+        value = self.measure(box.x + 34, box.centery - 28, fmt(ppm, 0), "ppm",
+                             hint_icon=hint, hint_colour=colour)
         self.dot(colour, (box.x + 10, value.centery + 4), 10)
 
         box = self.card(rows[2], "Outdoor")
@@ -677,13 +678,19 @@ class Painter:
                      f"{fmt(reading(outdoor, 'humidity_pct'), 0)} %")
 
     def measure(self, x: int, y: int, value: str, unit: str,
-                extra: str | None = None, hint_colour=None) -> pygame.Rect:
+                extra: str | None = None, hint_icon: str | None = None,
+                hint_colour=None) -> pygame.Rect:
         rect = self.text("value", value, self.t.text, (x, y - 8))
         unit_rect = self.text("unit", unit, self.t.muted,
                               (rect.right + 8, rect.bottom - 10), "bottomleft")
         if extra:
-            self.text("unit", extra, hint_colour or self.t.muted,
+            self.text("unit", extra, self.t.muted,
                       (unit_rect.right + 28, unit_rect.bottom), "bottomleft")
+        if hint_icon:
+            image = self.icon(hint_icon, 52, hint_colour or self.t.muted)
+            # Centred on the unit's x-height line, so it sits with the text.
+            mid = unit_rect.top + self.text_mid("unit")
+            self.s.blit(image, image.get_rect(midleft=(unit_rect.right + 24, mid)))
         return rect
 
     AGENDA_DAY_H, AGENDA_EVENT_H = 46, 38
@@ -956,7 +963,7 @@ class Painter:
     FOOTER_ICONS_W = 220         # gear and power with their tap areas
 
     def icon(self, kind: str, size: int, colour) -> pygame.Surface:
-        """Gear, power or close, drawn at 4x and scaled down for smooth
+        """Gear, power, close or wind, drawn at 4x and scaled down for smooth
         curves (pygame draws thick arcs without anti-aliasing). Cached."""
         key = (kind, size, tuple(colour))
         if key not in self._icons:
@@ -977,6 +984,25 @@ class Painter:
                     pygame.draw.polygon(big, colour, tooth)
                 pygame.draw.circle(big, colour, (c, c), int(r * 0.88))
                 pygame.draw.circle(big, (0, 0, 0, 0), (c, c), int(r * 0.4))
+            elif kind == "wind":
+                # Three air streams, the outer ones ending in a curl. Stamped
+                # as dots along the path: round caps and no gaps in the curl.
+                curl = 0.28 * r
+                for y, end, turn in ((c - 0.55 * r, c + 0.35 * r, 1),
+                                     (c + 0.02 * r, c + 1.05 * r, 0),
+                                     (c + 0.6 * r, c + 0.05 * r, -1)):
+                    path = [(c - 1.05 * r, y), (end, y)]
+                    if turn:                        # up and over (1) or down and under (-1)
+                        cy = y - turn * curl
+                        path += [(end + curl * math.cos(a), cy - curl * math.sin(a))
+                                 for a in (turn * math.pi * (-0.5 + 1.5 * i / 48)
+                                           for i in range(49))]
+                    for (x0, y0), (x1, y1) in itertools.pairwise(path):
+                        n = max(1, int(math.hypot(x1 - x0, y1 - y0) * 6 / lw))
+                        for i in range(n + 1):
+                            pygame.draw.circle(big, colour, (round(x0 + (x1 - x0) * i / n),
+                                                             round(y0 + (y1 - y0) * i / n)),
+                                               lw // 2)
             else:                                   # close
                 d = int(r * 0.8)
                 pygame.draw.line(big, colour, (c - d, c - d), (c + d, c + d), lw)
