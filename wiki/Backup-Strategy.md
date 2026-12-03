@@ -44,6 +44,8 @@ Copy 2 does not survive fire, theft or a power surge at the Pi. Only copy 3 does
 
 **Deliberately not backed up** (`DRIFT_IGNORE` in the script): Prometheus TSDB, Loki, Alloy state, Alertmanager state, Carousel job artefacts and the deployed pump rules (`/mnt/codex/prometheus-rules`, rendered from the `pump_alerts` repo) -- all regenerable. **Wakapi** (SQLite with coding statistics) is a deliberately accepted loss (decided 2026-08-30).
 
+**Hosts without a backup:** Eos, Hephaestus and Daidalos push nothing, and the script does not know them. Their code and config live in this repo; what stays host-local (Eos: calendar credentials, options-page settings, WLAN profiles; Hephaestus: `msmtprc`, crontabs, the API token in `.env`) is small and recreated by hand. Daidalos holds no data yet; it needs its own backup path before a service with data moves there.
+
 Database passwords are not stored in the script. It reads them from the stacks' `.env` files at run time.
 
 ---
