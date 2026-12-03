@@ -73,7 +73,6 @@ Other ports:
 | Unbound | `5335` | Upstream for Pi-hole only |
 | Node Exporter | `9100` | Docker, scraped by Prometheus on Mnemosyne |
 | Pi-hole Exporter | `9666` | systemd service, scraped by Prometheus |
-| Caddy | `443` | Docker, standby |
 
 ---
 

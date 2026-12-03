@@ -105,7 +105,7 @@ Caddy on Mnemosyne also proxies the Pi-hole admin UIs (`pihole.home`, `pihole-bo
 
 | Host | Runs |
 |---|---|
-| Boreas | Pi-hole v6 + Unbound (native install), Caddy (standby), Node and Pi-hole exporters |
+| Boreas | Pi-hole v6 + Unbound (native install), Node and Pi-hole exporters |
 | Zephyros | Pi-hole v6 + Unbound, Caddy (reverse proxy → Mnemosyne via Tailscale), Node, Pi-hole and Fritz exporters |
 | Hephaestus | vcontrold (Viessmann KW2 over Optolink), status display on the framebuffer, Node Exporter with the Viessmann metrics. The write API is **disabled** after errors when writing values to the boiler |
 | Daidalos | k3s (traefik + servicelb disabled) reconciled by Flux, Node and smartctl exporters |
@@ -200,7 +200,7 @@ homelab-infra/
 │   ├── docker/                     # daemon.json
 │   ├── polkit/                     # Rule for the rack panel's restart/shutdown
 │   └── webhook/                    # Deploy webhook config template
-├── boreas/                         # Caddy (standby), node-exporter, pihole6-exporter, backup script
+├── boreas/                         # node-exporter, pihole6-exporter, backup script
 ├── zephyros/                       # Caddy, monitoring (node + Fritz exporters), Pi-hole config, scripts
 ├── hephaestus/                     # vcontrold, Viessmann exporter + API, status display, node-exporter
 ├── daidalos/                       # Host bootstrap (Debian 13 + k3s), node-exporter config

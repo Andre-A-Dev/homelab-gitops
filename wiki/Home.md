@@ -63,7 +63,7 @@ homelab-infra/
 ├── shared/             # Multi-host scripts (hostname-dispatched), workstation files, shared configs
 ├── scripts/            # Repo tooling: CI checks, public mirror export, secret audit, update runner
 ├── mnemosyne/          # Docker stacks, scripts, systemd units
-├── boreas/             # Pi-hole exporter drop-in, standby Caddy, backup script
+├── boreas/             # Pi-hole exporter drop-in, backup script
 ├── zephyros/           # Caddy reverse proxy, monitoring stack, Pi-hole config, backup script
 ├── hephaestus/         # vcontrold, Viessmann exporter and API, status displays
 ├── daidalos/           # k3s node: bootstrap, node-exporter flags (manifests: clusters/)

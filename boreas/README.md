@@ -11,10 +11,9 @@ and monitoring satellite. The name is tracked in Prometheus as `boreas`.
 | Unbound | native install | 5335 (upstream for Pi-hole) |
 | pihole6-exporter | systemd | 9666 |
 | `node-exporter` | Docker | 9100 |
-| Caddy | Docker (standby) | 443 |
 
 Pi-hole and Unbound are installed natively — nothing in this directory manages
-them. This repo only tracks the exporters and Caddy config.
+them. This repo only tracks the exporters and host config.
 
 ## What is tracked here
 
@@ -87,20 +86,6 @@ Alerts defined in `mnemosyne/stacks/monitoring/prometheus/alerts.yml`, group
 
 An unreachable exporter raises the generic `ExporterDown`; if the whole host is
 down, `NodeDown` fires and suppresses it.
-
-### `caddy/` — standby reverse proxy
-
-**Not currently running.** This Caddyfile is a contingency config for the
-case that Mnemosyne runs outside Boreas' LAN. When active, Boreas
-acts as a Tailscale subnet router and Caddy proxies `.home` domains through to
-Mnemosyne via its Tailscale IP (`100.x.x.x`).
-
-Prerequisites before activating (documented in the Caddyfile header):
-1. Disable Pi-hole's built-in port 443
-2. Set Pi-hole DNS records: all `.home` → `192.168.1.11`
-3. Enable Tailscale subnet router on Boreas (`192.168.1.0/24`)
-4.  If Mnemosyne's network uses the same subnet, change one of them to avoid a
-   routing collision
 
 ### msmtp — email relay (host-local)
 

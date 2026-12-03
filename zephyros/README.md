@@ -21,7 +21,7 @@ from that site.
 
 ### `caddy/` — active reverse proxy
 
-Unlike Boreas, Caddy is **always running** here. It is the primary way to
+Caddy is **always running** here. It is the primary way to
 access `.home` services from this location — browsers resolve `.home` names via
 Pi-hole, which returns Zephyros's LAN IP, and Caddy proxies the request over
 Tailscale to Mnemosyne (`100.x.x.x`).
