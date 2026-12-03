@@ -231,9 +231,7 @@ Blackbox exporter needs an unauthenticated endpoint to probe.
 
 ## Known limitations
 
-**`actions/checkout` not usable.** It requires Node.js, which is not in the Alpine runner image. Workflows run a manual `git clone` with `GIT_SSL_CAINFO` and a clone token.
-
-**`validate` checks the tip of `main`, not the pushed commit.** The clone is `--depth 1` of the default branch. Two pushes in quick succession can validate the newer tree for the older commit. The deploy itself always uses the exact validated SHA.
+**`actions/checkout` not usable.** It requires Node.js, which is not in the Alpine runner image. Workflows fetch the repository by hand with `GIT_SSL_CAINFO` and a clone token; `validate` fetches exactly the commit that triggered the run (`github.sha`), the one `deploy` hands to the host.
 
 **Secret names must not start with `GITEA_` or `GITHUB_`.** Gitea reserves both prefixes; such a secret silently resolves to an empty string. The clone token secret is therefore named `CLONE_TOKEN`, and workflows abort on an empty token.
 
