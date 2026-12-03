@@ -124,4 +124,5 @@ NICHT GEPRÜFT
 
 Each finding: `file:line` — what is wrong — concrete consequence. Sort by
 severity. A security finding is a BLOCKER if it makes something reachable
-from outside the LAN or exposes a secret, otherwise a WARNUNG. Don't propose a commit message; don't summarize the diff back.
+from outside the LAN or exposes a secret, otherwise a WARNUNG. Don't propose
+a commit message; don't summarize the diff back.

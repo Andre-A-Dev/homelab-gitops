@@ -21,8 +21,9 @@ host appear, and where is the new one missing.
   (CLAUDE.md, "Deployment"). Changes to `scripts/sync_public.py`,
   `scripts/export_public.py` or `.publicignore`: flag them every time.
 - Public files carry no IPs, internal domains or usernames. IPs go into the
-  private files only (`shared/workstations/dotfiles/ssh_config`, `shared/ssh/claude-ro.keys`,
-  `CLAUDE.local.md`) or into files the sanitizer rewrites. `REPLACEMENTS` in
+  private files only (`shared/workstations/dotfiles/ssh_config`,
+  `shared/ssh/claude-ro.keys`, `CLAUDE.local.md`) or into files the sanitizer
+  rewrites. `REPLACEMENTS` in
   `scripts/sync_public.py` has catch-alls for the LAN range and Tailscale
   IPs, so a new IP does not leak; a dedicated rule only gives it a distinct
   placeholder. Run `/mirror-review` at the next sync either way.
@@ -117,8 +118,9 @@ the hostname `case` of `shared/workstations/install.sh`.
      host, by key comment (pattern as in RUNBOOK "Emergency SSH key"). Not
      checkable with `claude-ro`: the user verifies.
    - Gitea and GitHub SSH keys and tokens of that machine (servers: the
-     deploy key on `homelab-infra`; workstations: the account key); the Tailscale
-     device (frees its IP, so no later device inherits a `from=` match).
+     deploy key on `homelab-infra`; workstations: the account key); the
+     Tailscale device (frees its IP, so no later device inherits a `from=`
+     match).
    - The claude-ro kubeconfig token is shared by all workstations: rotate it
      (RUNBOOK "Kubernetes (Daidalos)") if the device leaves the household
      unwiped.
@@ -149,7 +151,8 @@ Servers via `<host>-ro`, one command:
   `apticron.local.conf` present. Use `ls -l`/`readlink`, never `readlink -f`
   (claude-ro cannot enter `/home/<user>`, `-f` prints nothing)
 - `ls -l /usr/local/bin`: tools are symlinks into the repo, not copies
-- `ls -l /etc/system-update.conf`, `cat /etc/ssh/sshd_config.d/10-no-password.conf`
+- `ls -l /etc/system-update.conf`,
+  `cat /etc/ssh/sshd_config.d/10-no-password.conf`
 - `id claude-ro` (groups `adm`, `systemd-journal`), `sudo -n -l` (only
   `docker ps`, `docker logs`)
 - `tail -n 20 /var/log/webhook-handler.log`,
