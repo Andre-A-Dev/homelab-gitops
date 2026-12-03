@@ -38,8 +38,8 @@ display:
   # Colours of ACTIVE: "dark" (theme) or "light" (theme_light), for a room
   # so bright that the dark one no longer reads. Standby, night, boot and
   # the power screen always stay dark; with "light" standby, the focus
-  # screen and boot take a berry accent and the gold touch glow
-  # (theme_light_standby). Also on the options page.
+  # screen and boot take a berry accent, the gold touch glow and a dark
+  # dawn glow (theme_light_standby). Also on the options page.
   active_theme: dark
 
 source:
@@ -299,6 +299,14 @@ theme_light_standby:
   # theme_light's gold; on the dark ground around the fingertip ΔE 3.3
   # (teal 2.7).
   touch: "#B77616"
+  # theme_light's dawn on the dark ground: its hues (CIELAB 72/13/45) at
+  # theme's L* (27/23/35), chroma 24. Text over them as over the teal
+  # glows (contrast depends on L*): muted >= 2.3, text >= 6.2. Chroma 18
+  # read brown, 28 turned the rose towards critical (2026-11-26). The boot
+  # screen takes them too: Plymouth before it stays teal.
+  boot_glow_1: "#543B1C"
+  boot_glow_2: "#57272F"
+  boot_glow_3: "#744839"
 
 theme_night:
   # NIGHT_PEEK only: warm amber on pure black, no blue, laid over theme. The

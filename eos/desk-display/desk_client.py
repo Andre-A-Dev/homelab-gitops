@@ -461,10 +461,13 @@ class Theme:
         "bg": "#000000", "text": "#D08A30", "muted": "#8A5A22", "hairline": "#2A1D0E",
     }
     # STANDBY, FOCUS and the boot screen (it builds STANDBY's) with "Light"
-    # chosen: dark, with a berry accent bright enough for the dark ground
-    # and the light theme's gold touch glow.
-    LIGHT_STANDBY_DEFAULTS: ClassVar[dict[str, str]] = {"accent": "#D182B4",
-                                                         "touch": "#B77616"}
+    # chosen: dark, with a berry accent bright enough for the dark ground,
+    # the light theme's gold touch glow and its dawn glows, as dark as
+    # DEFAULTS' teal ones.
+    LIGHT_STANDBY_DEFAULTS: ClassVar[dict[str, str]] = {
+        "accent": "#D182B4", "touch": "#B77616",
+        "boot_glow_1": "#543B1C", "boot_glow_2": "#57272F", "boot_glow_3": "#744839",
+    }
 
     def __init__(self, config: Config):
         dark = {**self.DEFAULTS, **(config.get("theme") or {})}
@@ -3264,8 +3267,8 @@ class App:
         # The light theme is for reading ACTIVE in a bright room; standby,
         # boot, the power screen and ACTIVE at night stay dark, the night
         # peek is amber. Standby and the focus screen take the light
-        # theme's accent and touch glow, and so does the boot screen, which
-        # builds the standby screen.
+        # theme's accent, touch glow and (darker) dawn glows, and so does
+        # the boot screen, which builds the standby screen.
         light = (self.mode == ACTIVE and self.overlay != "busy" and not self.night
                  and self.settings["theme"] == "light")
         berry = (self.mode in (STANDBY, FOCUS, BOOT) and not self.night
