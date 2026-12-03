@@ -815,7 +815,11 @@ class App:
         if backend == "kmsdrm":
             os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")
 
-        pygame.init()
+        # Display and fonts only: pygame.init() also opened the sound card,
+        # and its playback thread took a third of the client's CPU on
+        # Mnemosyne (2026-11-26) for a panel without a speaker, plus ALSA
+        # "underrun occurred" lines in the journal.
+        pygame.display.init()
         pygame.font.init()
         size = (int(config.get("display.width", 1280)),
                 int(config.get("display.height", 400)))
@@ -1375,13 +1379,16 @@ class App:
             pygame.display.flip()
             if self.power_request:
                 self.run_power(self.power_request)
-            # Only DASHBOARD animates meaningfully. Dropping the resting
-            # states to a few frames a second cuts the standing CPU cost to
-            # roughly a third without anything looking different.
+            # Transitions, the touch ring and the pager run at display.fps.
+            # At rest every screen drops to a few frames a second, which cut
+            # the standing CPU cost to roughly a third without anything
+            # looking different. DASHBOARD at rest moves only its breathing
+            # dots (2.2-2.6 s periods, alerts and failures only), so 12 fps
+            # as on ALERT; not lower, input is polled at the same rate.
             busy = (self.trans_kind is not None or self.ring is not None
                     or now < self.pager_until)
             self.clock.tick(self.fps if busy else
-                            {DIM: 4, IDLE: 8, ALERT: 12, BOOT: 20}.get(
+                            {DIM: 4, IDLE: 8, ALERT: 12, BOOT: 20, DASHBOARD: 12}.get(
                                 self.screen_state, self.fps))
 
         if self.mirror is not None:
