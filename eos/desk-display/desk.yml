@@ -40,6 +40,10 @@ source:
   refresh: 15s
   # A calendar changes rarely; each refresh is one REPORT per calendar.
   calendar_refresh: 15m
+  # Climate history of the trends overlay (tap on a climate card): one range
+  # query for the last 24 h on a 5 min grid. A failed fetch retries with the
+  # next refresh and keeps the last copy meanwhile.
+  history_refresh: 5m
   # No homelab data within this window -> the footer says so.
   stale_after: 2m
   # A calendar whose last successful fetch is older -> the footer says so
@@ -153,6 +157,11 @@ theme:
   cal_work: "#8C9BD0"
   # Valve bar of the Tado rooms (heating page, tap).
   heat: "#C8743A"
+  # Indoor and outdoor lines of the trends overlay. Checked as a pair against
+  # bg for lightness, chroma, colour-blind and normal-vision separation and
+  # contrast; accent and cal_work failed that check (too grey, too close).
+  indoor: "#2FA89F"
+  outdoor: "#8A7DE8"
   # Flip clock cards: the top half a shade lighter, as if lit from above.
   flip_top: "#262A31"
   flip_bottom: "#1F2228"

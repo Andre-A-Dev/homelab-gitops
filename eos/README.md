@@ -32,6 +32,7 @@ background thread of the client, so a slow network never stalls the clock:
 | hosts, `overall` | Prometheus `up`, host list in `desk.yml`                | 15 s  |
 | alerts           | Alertmanager API (silences respected; no watchdog/info) | 15 s  |
 | climate          | Prometheus, Netatmo exporter                            | 15 s  |
+| climate_history  | Prometheus range query, Netatmo exporter, last 24 h     | 5 min |
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
 | rooms            | Prometheus, Tado exporter (scraped every minute)        | 15 s  |
 | calendar         | Nextcloud, CalDAV `REPORT`, two calendars               | 15 min |
@@ -117,7 +118,8 @@ Text size rule, for reading from the desk (~50 cm) on the real panel
 (8.28 px/mm): anything that carries information is at least 28 px, a cap
 height of ~2.4 mm or ~16 arcmin, the usual ergonomic minimum for screen
 text. Only the week's titles and times stay at 26 px, so a column
-keeps ~14 lines. Sizes live in `Theme`; check new screens with
+keeps ~14 lines, and the trend axes at 22 px: they only orient, the values
+that matter carry their own 28 px labels. Sizes live in `Theme`; check new screens with
 `DESK_DISPLAY_PREVIEW=real`.
 
 ### Run on a workstation
@@ -197,7 +199,8 @@ Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans/Mono.
 `mock_state.json` shows the format `sources.py` builds. `hosts` carries
 `name` and `state` (`up`, `off` for a missing host with `ephemeral="true"`,
 `down` otherwise; same rule as the rack panel). `alerts` and `overall` follow
-the rack panel's `state.json`.
+the rack panel's `state.json`; each alert also carries `since` (see the
+alert list below).
 
 | Field                            | Source (Prometheus, verified 2026-11-16)                   |
 |----------------------------------|------------------------------------------------------------|
@@ -288,6 +291,35 @@ unreadable at arm's length. A month view was rejected for the same reason.
   no value. The client shows "–".
 - `updated` is the age of the Netatmo reading itself. Office, 7 days: p95
   22 min, max 42 min, hence `climate.stale_after: 45m`.
+
+`climate_history`: the last 24 h of the same metrics (without `updated`)
+from one Prometheus range query every `source.history_refresh` (5 min), on
+a 5 min grid: `start` (Unix seconds), `step` (300), then
+`indoor.temperature_c` / `humidity_pct` / `co2_ppm` and
+`outdoor.temperature_c` / `humidity_pct` as lists of 289 values. A missing
+step is `null`, and so is a CO₂ reading of `0`. A failed fetch is retried
+with the next 15 s cycle; the last copy stays meanwhile. The mock holds the
+real data of 2026-11-24/25 in 10 min steps, moved to end on 2026-11-16 at
+15:35 (snapshot `active-trends`).
+
+A tap on any of the three climate cards in `ACTIVE` opens the trends
+overlay, any tap closes it: CO₂, temperature and humidity of the last 24 h
+stacked on one time axis (labels every 3 h), the night from the options
+page as a band across all three. CO₂ is coloured by the card's thresholds,
+which show as dashed lines; the header names the peak ("max 3811 at
+09:15"). Temperature and humidity draw indoor (`theme.indoor`) and outdoor
+(`theme.outdoor`) on one axis each, legend in the temperature header. Each
+line ends in its current value. The pair of line colours passed the
+dataviz palette check against `bg` (lightness, chroma, colour-blind and
+normal-vision separation, contrast); `accent` with `cal_work` failed it.
+Lines are 3 px, drawn at 2x and scaled down, cached per minute.
+
+A tap on the alert summary in the footer ("2 alerts · 1 critical") or on
+the critical banner opens the alert list, any tap closes it: a header per
+severity ("Critical · 1", so the dot colour is not the only cue), per
+alert the name, host, "since 6 h" from Alertmanager's `startsAt` (`since`
+in the state document, Unix seconds) and the summary below. What does not
+fit shows as "+N more".
 
 ## On the device (2026-11-20)
 

@@ -76,8 +76,9 @@ HEATING_MODE_NAMES = {0: "Hot water only", 1: "Permanently reduced",
                       2: "Permanently normal", 3: "Heating + hot water", 4: "Off"}
 HEATING_MODES = (1, 2, 3)
 # Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
-# page) and closed by any tap.
-DETAILS = ("week", "rooms")
+# page, on a climate card, on the alert summary or banner) and closed by
+# any tap.
+DETAILS = ("week", "rooms", "trends", "alerts")
 
 
 # --------------------------------------------------------------------------
@@ -184,6 +185,10 @@ class State:
         # (2026-11-16: four exact zeros in 7 days). 0 is missing, not fresh air.
         value = reading(self.climate("indoor"), "co2_ppm")
         return value if value and value > 0 else None
+
+    @property
+    def climate_history(self) -> dict:
+        return self.data.get("climate_history") or {}
 
     @property
     def heating(self) -> dict:
@@ -377,6 +382,8 @@ class Theme:
         "ok": "#4E9A6A", "warning": "#E0A32E", "critical": "#E04F4F",
         "cal_private": "#3FA7A0", "cal_work": "#8C9BD0",
         "heat": "#C8743A",
+        # Trend lines, validated as a pair against bg (dataviz palette check).
+        "indoor": "#2FA89F", "outdoor": "#8A7DE8",
         "flip_top": "#262A31", "flip_bottom": "#1F2228",
         # Boot screen: three soft glows drifting behind the skeleton layout.
         "boot_glow_1": "#184648", "boot_glow_2": "#28345C", "boot_glow_3": "#225C58",
@@ -392,7 +399,8 @@ class Theme:
         # text that carries information is at least 28 px, a cap height of
         # ~2.4 mm or ~16 arcmin, the usual ergonomic minimum for screen text.
         # Exceptions: week titles (26 px, so a column keeps ~14 lines) and
-        # the mono times next to them.
+        # the mono times next to them; the trend axes (22 px), which only
+        # orient: the values that matter carry their own 28 px labels.
         self.fonts = {
             "flip": self._font(sans, 180, bold=True),
             "clock_peek": self._font(mono, 150),
@@ -407,6 +415,7 @@ class Theme:
             "agenda_day": self._font(sans, 28, bold=True),
             "agenda_time": self._font(mono, 26),
             "room_temp": self._font(mono, 30),
+            "tick": self._font(mono, 22),
             "banner": self._font(sans, 32, bold=True),
             "wordmark": self._font(sans, 84),
             # Options page and power dialog.
@@ -450,6 +459,14 @@ def fmt(value: float | None, digits: int = 1) -> str:
     return "–" if value is None else f"{value:.{digits}f}"
 
 
+def nice_ticks(lo: float, hi: float, most: int) -> list[float]:
+    """Round axis values between lo and hi, at most `most` + 1 of them."""
+    step = next((s for s in (1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000)
+                 if (hi - lo) / s <= most), 5000)
+    first = math.ceil(lo / step) * step
+    return [first + i * step for i in range(int((hi - first) // step) + 1)]
+
+
 def age_text(seconds: float) -> str:
     minutes = int(seconds // 60)
     return f"{minutes} min" if minutes < 120 else f"{minutes // 60} h"
@@ -480,6 +497,7 @@ class Frame:
     heating_stale_after: float
     co2_warning: float
     co2_critical: float
+    night: tuple[dtime, dtime]   # start, end: the band on the trends overlay
 
 
 class FlipClock:
@@ -578,6 +596,8 @@ class Painter:
         self.hits: list[tuple[pygame.Rect, tuple]] = []
         self._icons: dict[tuple, pygame.Surface] = {}
         self._mids: dict[str, int] = {}
+        # Trend lines of the last frame: (history, key, layers), see trends().
+        self._trends: tuple | None = None
         self.width, self.height = surface.get_size()
         # Cards end here; the footer below starts with a hairline.
         self.content_bottom = self.height - 108
@@ -678,6 +698,8 @@ class Painter:
         rows = [pygame.Rect(area.x, area.y + i * (height + gap), area.w, height)
                 for i in range(3)]
         self.parts.update({f"climate{i}": row for i, row in enumerate(rows)})
+        for row in rows:
+            self.hit(row, ("open", "trends"))
 
         title, stale = "Indoor", False
         updated = reading(indoor, "updated")
@@ -934,6 +956,240 @@ class Painter:
             image = self.icon("wind", 30, self.t.warning)
             self.s.blit(image, image.get_rect(center=(col.right - 16, mid)))
 
+    TREND_SPAN = 24 * 3600
+    # Line width; the usual 2 px is ~0.24 mm on the panel, too thin from the desk.
+    TREND_LINE = 3
+
+    def trends(self, state: State, f: Frame, top: int) -> None:
+        """The last 24 h of CO2, temperature and humidity on one time axis;
+        opened by a tap on a climate card, closed by any tap. CO2 is coloured
+        by the card's thresholds; indoor and outdoor share one axis per
+        measure. The night shows as a band across all three."""
+        history = state.climate_history
+        t = self.t
+        # Whole minutes, so the lines are drawn once a minute (see below).
+        t1 = f.wall.replace(second=0, microsecond=0).timestamp()
+        t0 = t1 - self.TREND_SPAN
+        start, step = history.get("start"), history.get("step")
+
+        def points(module: str, field: str) -> list[tuple[float, float | None]]:
+            if start is None or not step:
+                return []
+            values = (history.get(module) or {}).get(field) or []
+            return [(start + i * step, v) for i, v in enumerate(values)
+                    if t0 <= start + i * step <= t1]
+
+        co2 = points("indoor", "co2_ppm")
+        temps = (points("indoor", "temperature_c"), points("outdoor", "temperature_c"))
+        hums = (points("indoor", "humidity_pct"), points("outdoor", "humidity_pct"))
+        if not any(v is not None for _, v in co2 + temps[0] + temps[1]):
+            self.text("event", "No climate history", t.muted,
+                      (self.width // 2, (top + self.content_bottom) // 2), "center")
+            return
+
+        left, right = 64, self.width - 64
+        x0, x1 = left + 70, right - 118      # tick labels left, current values right
+        head, axis, gap = 46, 30, 8
+        plots = self.content_bottom - top - 8 - 3 * head - axis - 2 * gap
+        heights = [round(plots * 0.47), round(plots * 0.31)]
+        heights.append(plots - sum(heights))
+        rects, y = [], top + 4
+        for h in heights:
+            rects.append(pygame.Rect(x0, y + head, x1 - x0, h))
+            y += head + h + gap
+
+        def x_of(at: float) -> float:
+            return x0 + (at - t0) / (t1 - t0) * (x1 - x0)
+
+        # Night band, from the night times of the options page.
+        night_start, night_end = f.night
+        for d in range(-2, 1):
+            day = f.wall.date() + timedelta(days=d)
+            begin = datetime.combine(day, night_start)
+            end = datetime.combine(day, night_end)
+            if end <= begin:
+                end += timedelta(days=1)
+            a, b = max(begin.timestamp(), t0), min(end.timestamp(), t1)
+            if a < b:
+                for rect in rects:
+                    pygame.draw.rect(self.s, t.surface,
+                                     (x_of(a), rect.top, x_of(b) - x_of(a), rect.h))
+                self.tick("night", ((x_of(a) + x_of(b)) / 2, rects[0].top + 4), "midtop")
+
+        # Hour grid every 3 h, labelled under the last plot.
+        hour = datetime.fromtimestamp(t0).replace(minute=0, second=0, microsecond=0)
+        while hour.timestamp() <= t1:
+            if hour.timestamp() >= t0 and hour.hour % 3 == 0:
+                gx = x_of(hour.timestamp())
+                pygame.draw.line(self.s, t.hairline, (gx, rects[0].top),
+                                 (gx, rects[-1].bottom))
+                self.tick(f"{hour:%H:%M}", (gx, rects[-1].bottom + 6), "midtop")
+            hour += timedelta(hours=1)
+
+        # plot, rows of (points, colour; None: by the CO2 thresholds), range
+        # rounded to, most ticks, tick and value format
+        charts = (
+            (rects[0], [(co2, None)], 1000, 4, "{:g}", "{:.0f}"),
+            (rects[1], [(temps[1], t.outdoor), (temps[0], t.indoor)], 5, 3,
+             "{:g}°", "{:.1f}°"),
+            (rects[2], [(hums[1], t.outdoor), (hums[0], t.indoor)], 10, 2,
+             "{:g}%", "{:.0f} %"),
+        )
+        scales = []
+        for rect, rows, unit, count, tick_fmt, _ in charts:
+            values = [v for row, _ in rows for _, v in row if v is not None]
+            if not values:
+                scales.append(None)
+                continue
+            lo = 0 if rect is rects[0] else math.floor(min(values) / unit) * unit
+            hi = max(lo + unit, math.ceil(max(values) / unit) * unit)
+            if rect is rects[0]:
+                hi = max(hi, 2000)
+            scales.append((lo, hi))
+            for v in nice_ticks(lo, hi, count):
+                gy = rect.bottom - (v - lo) / (hi - lo) * rect.h
+                pygame.draw.line(self.s, t.hairline, (rect.left, gy), (rect.right, gy))
+                self.tick(tick_fmt.format(v), (rect.left - 10, gy), "midright")
+
+        def y_of(i: int, v: float) -> float:
+            lo, hi = scales[i]
+            return charts[i][0].bottom - (v - lo) / (hi - lo) * charts[i][0].h
+
+        # CO2 thresholds as dashed lines in their status colours.
+        if scales[0]:
+            for limit, colour in ((f.co2_warning, t.warning), (f.co2_critical, t.critical)):
+                gy = y_of(0, limit)
+                for dx in range(rects[0].left, rects[0].right, 14):
+                    pygame.draw.line(self.s, colour, (dx, gy),
+                                     (min(dx + 6, rects[0].right), gy))
+
+        # The lines change only with the history or the minute: drawn at 2x
+        # and scaled down (~10x the cost of the rest), so cached.
+        key = (t1, top, f.co2_warning, f.co2_critical)
+        if not (self._trends and self._trends[0] is history and self._trends[1] == key):
+            layers = []
+            for i, (rect, rows, *_) in enumerate(charts):
+                lines: list[tuple[list, tuple]] = []
+                for row, colour in rows if scales[i] else ():
+                    for (ta, va), (tb, vb) in itertools.pairwise(row):
+                        if va is None or vb is None:
+                            continue          # a gap
+                        c = colour or self.co2_colour(max(va, vb), f)
+                        a, b = (x_of(ta), y_of(i, va)), (x_of(tb), y_of(i, vb))
+                        if lines and lines[-1][1] == c and lines[-1][0][-1] == a:
+                            lines[-1][0].append(b)
+                        else:
+                            lines.append(([a, b], c))
+                layers.append(self.plot_lines(rect, lines))
+            self._trends = (history, key, layers)
+        for rect, layer in zip(rects, self._trends[2]):
+            self.s.blit(layer, rect)
+
+        # Headers, legend, peak and the current values at the line ends.
+        titles = ("CO₂ · ppm · last 24 h", "Temperature", "Humidity")
+        for i, (rect, rows, _, _, _, value_fmt) in enumerate(charts):
+            self.text("label", titles[i], t.accent, (left, rect.top - head))
+            if not scales[i]:
+                self.text("label", "No data", t.muted, rect.center, "center")
+                continue
+            ends = []
+            for row, colour in rows:
+                last = next(((at, v) for at, v in reversed(row) if v is not None), None)
+                if last:
+                    ends.append((y_of(i, last[1]), value_fmt.format(last[1]),
+                                 colour or self.co2_colour(last[1], f)))
+            self.end_labels(x1, ends)
+        readings = [(v, at) for at, v in co2 if v is not None]
+        if readings:
+            peak, at = max(readings)
+            pygame.draw.circle(self.s, t.text, (round(x_of(at)), round(y_of(0, peak))), 5)
+            self.text("label", f"max {peak:.0f} at {datetime.fromtimestamp(at):%H:%M}",
+                      t.muted, (right, rects[0].top - head), "topright")
+        x = right
+        for label, colour in (("Outdoor", t.outdoor), ("Indoor", t.indoor)):
+            r = self.text("label", label, t.muted, (x, rects[1].top - head), "topright")
+            pygame.draw.line(self.s, colour, (r.left - 34, r.centery + 2),
+                             (r.left - 10, r.centery + 2), self.TREND_LINE)
+            x = r.left - 56
+
+    def tick(self, value: str, pos, anchor: str) -> None:
+        image = self.t.fonts["tick"].render(value, True, self.t.muted)
+        self.s.blit(image, image.get_rect(**{anchor: pos}))
+
+    def plot_lines(self, rect: pygame.Rect, lines: list) -> pygame.Surface:
+        """Polylines [(points, colour)] drawn at 2x and scaled down: pygame
+        draws thick lines without anti-aliasing. A dot per point rounds the
+        joins."""
+        layer = pygame.Surface((rect.w * 2, rect.h * 2), pygame.SRCALPHA)
+        width = 2 * self.TREND_LINE
+        for points, colour in lines:
+            scaled = [(2 * (x - rect.x), 2 * (y - rect.y)) for x, y in points]
+            pygame.draw.lines(layer, colour, False, scaled, width)
+            for point in scaled:
+                pygame.draw.circle(layer, colour, point, width / 2)
+        return pygame.transform.smoothscale(layer, rect.size)
+
+    def end_labels(self, x: int, items: list) -> None:
+        """Current values right of the line ends, (y, text, colour), pushed
+        apart to 28 px; the dot carries the line's colour."""
+        items = sorted(items)
+        for k in range(1, len(items)):
+            if items[k][0] - items[k - 1][0] < 28:
+                items[k] = (items[k - 1][0] + 28, *items[k][1:])
+        for y, text, colour in items:
+            pygame.draw.circle(self.s, colour, (x + 14, round(y)), 5)
+            self.text("label", text, self.t.text, (x + 26, y), "midleft")
+
+    ALERT_H = 84
+
+    def alerts(self, state: State, f: Frame, top: int) -> None:
+        """Active alerts, critical first, under a header per severity (the
+        dot colour is not the only cue): name, host, since when, summary.
+        Opened by a tap on the alert summary or the banner."""
+        t = self.t
+        if not state.alerts:
+            self.text("event", "All systems ok", t.muted,
+                      (self.width // 2, (top + self.content_bottom) // 2), "center")
+            return
+        left, right = 64, self.width - 64
+        critical = [a for a in state.alerts if a.get("severity") == "critical"]
+        groups = (("Critical", critical),
+                  ("Warning", [a for a in state.alerts if a not in critical]))
+        y, shown = top + 8, 0
+        for title, group in groups:
+            if not group:
+                continue
+            if y + self.AGENDA_DAY_H + self.ALERT_H > self.content_bottom:
+                break
+            head = self.text("agenda_day", f"{title} · {len(group)}", t.muted, (left, y))
+            pygame.draw.line(self.s, t.hairline, (head.right + 14, head.centery),
+                             (right, head.centery))
+            y += self.AGENDA_DAY_H
+            for alert in group:
+                if y + self.ALERT_H > self.content_bottom:
+                    break
+                mid = y + 18
+                self.dot(t.status(alert.get("severity", "")), (left + 10, mid))
+                since = alert.get("since")
+                when = (self.text("label", f"since {age_text(f.wall.timestamp() - since)}",
+                                  t.muted, (right, mid), "midright")
+                        if since else pygame.Rect(right, mid, 0, 0))
+                name = self.text("event", alert.get("name", "?"), t.text,
+                                 (left + 34, mid), "midleft",
+                                 max_width=when.left - left - 34 - 24)
+                if alert.get("instance") and name.right + 16 < when.left - 24:
+                    self.text("label", alert["instance"], t.muted, (name.right + 16, mid),
+                              "midleft", max_width=when.left - 24 - name.right - 16)
+                if alert.get("summary"):
+                    self.text("agenda", alert["summary"], t.muted, (left + 34, mid + 22),
+                              max_width=right - left - 34)
+                y += self.ALERT_H
+                shown += 1
+            y += 8
+        if shown < len(state.alerts):
+            self.text("label", f"+{len(state.alerts) - shown} more", t.muted,
+                      (left + 34, min(y, self.content_bottom - 30)))
+
     # -- overlays -----------------------------------------------------------
 
     def footer(self, state: State, f: Frame, icons: bool = False) -> None:
@@ -956,6 +1212,8 @@ class Painter:
             summary = "All systems ok"
         self.dot(self.t.status(state.overall), (74, y + self.text_mid("label")))
         left = self.text("label", summary, self.t.muted, (96, y))
+        if alerts:
+            self.hit(left.union(pygame.Rect(64, y, 0, left.h)), ("open", "alerts"))
         # Data health on the right: the homelab part, then each calendar
         # that failed for longer than calendar_stale_after or never loaded.
         notes = []
@@ -973,6 +1231,7 @@ class Painter:
 
     def banner(self, alert: dict) -> None:
         pygame.draw.rect(self.s, self.t.critical, (0, 0, self.width, 64))
+        self.hit(pygame.Rect(0, 0, self.width, 64), ("open", "alerts"))
         line = alert.get("name", "critical alert")
         if alert.get("summary"):
             line += f" — {alert['summary']}"
@@ -1577,6 +1836,7 @@ class App:
                 calendar_auth=calendar_auth,
                 refresh=refresh,
                 calendar_refresh=parse_duration(config.get("source.calendar_refresh"), 900.0),
+                history_refresh=parse_duration(config.get("source.history_refresh"), 300.0),
             ))
         self.stale_after = parse_duration(config.get("source.stale_after"), 120.0)
         self.calendar_stale_after = parse_duration(
@@ -1983,6 +2243,7 @@ class App:
             heating_stale_after=self.heating_stale_after,
             co2_warning=self.co2_warning,
             co2_critical=self.co2_critical,
+            night=(self.night_start, self.night_end),
         )
         p = self.painter
         p.hits.clear()                    # this frame's tap targets, see press()
@@ -2234,7 +2495,8 @@ def snapshot(app: App, out_dir: Path) -> int:
         data["overall"] = "critical"
         data["alerts"].insert(0, {
             "name": "BackupStale", "instance": "mnemosyne", "severity": "critical",
-            "summary": "Local backup has not succeeded in over 30 hours"})
+            "summary": "Local backup has not succeeded in over 30 hours",
+            "since": day.timestamp() - 6 * 3600})
         return data
 
     def stale(data: dict) -> dict:
@@ -2294,17 +2556,23 @@ def snapshot(app: App, out_dir: Path) -> int:
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)
-    # Week, options page and the two steps of the power dialog.
-    for name, overlay, action in (("active-week", "week", None),
-                                  ("active-rooms", "rooms", None),
-                                  ("options", "options", None),
-                                  ("power-choose", "power", None),
-                                  ("power-confirm", "confirm", "shutdown")):
+    # Detail overlays, options page and the two steps of the power dialog.
+    # The trends at the end of the mock's climate history (real data of
+    # 2026-11-24/25, moved to end at 15:35 that day).
+    afternoon = datetime(2026, 11, 16, 15, 37)
+    for name, overlay, action, wall, data in (
+            ("active-week", "week", None, day, fresh(base, day)),
+            ("active-rooms", "rooms", None, day, fresh(base, day)),
+            ("active-trends", "trends", None, afternoon, fresh(base, afternoon)),
+            ("active-alerts", "alerts", None, day, critical(fresh(base, day))),
+            ("options", "options", None, day, fresh(base, day)),
+            ("power-choose", "power", None, day, fresh(base, day)),
+            ("power-confirm", "confirm", "shutdown", day, fresh(base, day))):
         app.mode, app.page, app.level = ACTIVE, 0, None
         app.overlay, app.power_action = overlay, action
-        app.source.state.data = fresh(base, day)
+        app.source.state.data = data
         app.source.state.fetched_at = now
-        app.render(now, day)
+        app.render(now, wall)
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)

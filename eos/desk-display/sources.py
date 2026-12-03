@@ -6,7 +6,7 @@ background thread of the client (Collector), so a slow or dead network never
 stalls the render loop.
 
 Builds the document mock_state.json shows: overall, hosts, alerts, climate,
-heating, rooms, calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
+climate_history, heating, rooms, calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
 calendars from Nextcloud over CalDAV with Eos's own app password.
 
 Query helpers and the alert filter follow
@@ -72,6 +72,11 @@ ROOM_METRICS = {
 # Today plus the seven days of the week page, with one day of margin.
 CALENDAR_DAYS = 8
 
+# Climate history for the trends overlay: the last 24 h on a 5 min grid,
+# 289 points per line for a plot ~970 px wide.
+HISTORY_SPAN = 24 * 3600
+HISTORY_STEP = 300
+
 
 def _get(url: str, timeout: float = 5.0) -> Any:
     with urllib.request.urlopen(url, timeout=timeout) as response:
@@ -85,6 +90,17 @@ def _get(url: str, timeout: float = 5.0) -> Any:
 def query(base: str, promql: str) -> list[dict]:
     """Instant query. Raises on failure: the caller keeps the last good copy."""
     payload = _get(f"{base}/api/v1/query?query=" + urllib.parse.quote(promql))
+    if payload.get("status") != "success":
+        raise RuntimeError(f"query rejected: {payload.get('error')}")
+    return payload["data"]["result"]
+
+
+def query_range(base: str, promql: str, start: float, end: float,
+                step: int) -> list[dict]:
+    """Range query. Raises on failure: the caller keeps the last good copy."""
+    params = urllib.parse.urlencode(
+        {"query": promql, "start": start, "end": end, "step": step})
+    payload = _get(f"{base}/api/v1/query_range?{params}", timeout=10.0)
     if payload.get("status") != "success":
         raise RuntimeError(f"query rejected: {payload.get('error')}")
     return payload["data"]["result"]
@@ -116,6 +132,14 @@ def fetch_hosts(prometheus: str, hosts: list[dict]) -> list[dict]:
     return result
 
 
+def _unix_time(value: str | None) -> float | None:
+    """Alertmanager's RFC 3339 time ("2026-11-19T09:46:23.085Z") or None."""
+    try:
+        return datetime.fromisoformat(value).timestamp() if value else None
+    except ValueError:
+        return None
+
+
 def fetch_alerts(alertmanager: str) -> list[dict]:
     """Alertmanager rather than Prometheus ALERTS, so silences are respected."""
     raw = _get(f"{alertmanager}/api/v2/alerts"
@@ -131,6 +155,7 @@ def fetch_alerts(alertmanager: str) -> list[dict]:
             "instance": labels.get("instance", ""),
             "severity": labels.get("severity", "warning"),
             "summary": item.get("annotations", {}).get("summary", ""),
+            "since": _unix_time(item.get("startsAt")),
         })
     # Deterministic, so the banner does not swap between equal alerts.
     alerts.sort(key=lambda a: (0 if a["severity"] == "critical" else 1,
@@ -155,6 +180,36 @@ def fetch_climate(prometheus: str) -> dict:
         except (TypeError, ValueError, KeyError):
             continue
     return climate
+
+
+def fetch_climate_history(prometheus: str, now: float) -> dict:
+    """The last HISTORY_SPAN of temperature, humidity and CO2 in one range
+    query, on a fixed grid: {"start", "step", "indoor": {field: [...]},
+    "outdoor": {...}}. A missing step is None, and so is a CO2 reading of 0
+    (the exporter's "no value"), so the plot shows a gap instead of a dive."""
+    end = now - now % HISTORY_STEP
+    start = end - HISTORY_SPAN
+    count = HISTORY_SPAN // HISTORY_STEP + 1
+    history: dict[str, Any] = {"start": start, "step": HISTORY_STEP}
+    names = "|".join(name for name, field in CLIMATE_METRICS.items()
+                     if field != "updated")
+    modules = "|".join(CLIMATE_MODULES)
+    for series in query_range(prometheus, f'{{__name__=~"{names}",module=~"{modules}"}}',
+                              start, end, HISTORY_STEP):
+        labels = series["metric"]
+        module = CLIMATE_MODULES.get(labels.get("module", ""))
+        field = CLIMATE_METRICS.get(labels.get("__name__", ""))
+        if module is None or field is None:
+            continue
+        values: list[float | None] = [None] * count
+        for at, value in series.get("values", []):
+            index = round((float(at) - start) / HISTORY_STEP)
+            if 0 <= index < count:
+                values[index] = float(value)
+        if field == "co2_ppm":
+            values = [value or None for value in values]
+        history.setdefault(module, {})[field] = values
+    return history
 
 
 def fetch_heating(prometheus: str) -> dict:
@@ -321,11 +376,13 @@ def basic_auth(user: str, password: str) -> str | None:
 
 class Collector:
     """Refreshes homelab, climate and heating every `refresh`, calendars
-    every `calendar_refresh`, each keeping its last good copy on failure."""
+    every `calendar_refresh`, the climate history every `history_refresh`,
+    each keeping its last good copy on failure."""
 
     def __init__(self, prometheus: str, alertmanager: str, hosts: list[dict],
                  calendars: dict[str, str], refresh: float,
-                 calendar_refresh: float, calendar_auth: str | None = None):
+                 calendar_refresh: float, calendar_auth: str | None = None,
+                 history_refresh: float = 300.0):
         self.prometheus = prometheus.rstrip("/")
         self.alertmanager = alertmanager.rstrip("/")
         self.hosts = hosts
@@ -336,7 +393,9 @@ class Collector:
         self.calendar_auth = calendar_auth
         self.refresh = refresh
         self.calendar_refresh = calendar_refresh
+        self.history_refresh = history_refresh
         self.lock = threading.Lock()
+        self.history: dict | None = None
         self.homelab: dict = {}
         self.homelab_at = 0.0              # monotonic time of the last success
         self.heating: dict = {}
@@ -366,10 +425,12 @@ class Collector:
                 document["calendar"] = self.calendar
             if self.calendar_updated:
                 document["calendar_updated"] = dict(self.calendar_updated)
+            if self.history is not None:
+                document["climate_history"] = self.history
             return document, self.homelab_at
 
     def _run(self) -> None:
-        next_calendar = 0.0
+        next_calendar = next_history = 0.0
         while not self._stop.is_set():
             # A dead thread would freeze the panel on old data, so nothing
             # may end this loop but stop().
@@ -378,6 +439,10 @@ class Collector:
                     next_calendar = time.monotonic() + self.calendar_refresh
                     self.refresh_calendars()
                 self.refresh_homelab()
+                # A failed fetch is retried on the next cycle, not after
+                # history_refresh: at boot the network may not be up yet.
+                if time.monotonic() >= next_history and self.refresh_history():
+                    next_history = time.monotonic() + self.history_refresh
             except Exception:
                 LOG.exception("collector cycle failed")
             self._stop.wait(self.refresh)
@@ -411,6 +476,16 @@ class Collector:
         with self.lock:
             self.homelab = document
             self.homelab_at = time.monotonic()
+
+    def refresh_history(self) -> bool:
+        try:
+            history = fetch_climate_history(self.prometheus, time.time())
+        except Exception as exc:  # noqa: BLE001 - any failure keeps the last copy
+            LOG.warning("climate history fetch failed: %s", exc)
+            return False
+        with self.lock:
+            self.history = history
+        return True
 
     def refresh_calendars(self) -> None:
         for name, url in self.calendar_urls.items():
