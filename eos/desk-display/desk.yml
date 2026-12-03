@@ -35,9 +35,10 @@ display:
   # "high" draws every text on STANDBY in the text colour, the grey (muted)
   # ones and the card titles (accent) too, on black; cards keep only their
   # edge. Not on the focus screen.
-  # This, brightness.standby/active/night_peek and night.start/end are the
-  # defaults of the options page; what is changed there lives on Eos in
-  # ~/.config/desk-display/settings.yml and wins over this file.
+  # This, brightness.standby/active/night_peek, night.start/end and
+  # timeouts.active are the defaults of the options page; what is changed
+  # there lives on Eos in ~/.config/desk-display/settings.yml and wins over
+  # this file.
   standby_contrast: normal
   # Colours of ACTIVE: "dark" (theme) or "light" (theme_light), for a room
   # so bright that the dark one no longer reads. Standby, night, boot and
@@ -124,6 +125,8 @@ hosts:
       - { job: node-exporter, instance: Proteus }
 
 timeouts:
+  # The options page steps active through 30 s, 1, 2 and 5 min ("Standby
+  # after"); peek is not on it.
   active: 60s       # ACTIVE -> STANDBY after the last touch
   peek: 15s         # NIGHT_PEEK -> NIGHT
 

@@ -927,15 +927,21 @@ class Painter:
             return self.t.warning
         return self.t.ok
 
-    def card(self, rect: pygame.Rect, title: str, title_colour=None) -> pygame.Rect:
+    def card(self, rect: pygame.Rect, title: str, title_colour=None,
+             beside: bool = False) -> pygame.Rect:
         """Surface with a hairline edge and a title. Returns the content box.
         Over the glow (see_through) the surface is see-through, like the
-        boot skeleton's cards."""
+        boot skeleton's cards. beside: a one-row card, the title at mid
+        height on the left, the content box the whole inner width."""
         if self.see_through:
             self.s.blit(self._card_fill(rect.size), rect.topleft)
         else:
             pygame.draw.rect(self.s, self.t.surface, rect, border_radius=12)
         pygame.draw.rect(self.s, self.t.hairline, rect, width=1, border_radius=12)
+        if beside:
+            self.text("card_title", title, title_colour or self.t.accent,
+                      (rect.x + 24, rect.centery), "midleft")
+            return pygame.Rect(rect.x + 24, rect.y, rect.w - 48, rect.h)
         self.text("card_title", title, title_colour or self.t.accent,
                   (rect.x + 24, rect.y + 16))
         return pygame.Rect(rect.x + 24, rect.y + 52, rect.w - 48, rect.h - 68)
@@ -2230,8 +2236,8 @@ class Painter:
             self.hit(rect, ("set", key, option))
 
     def options(self, settings: dict, saved: bool, version: str, load: str) -> None:
-        """Settings page: theme of ACTIVE, brightness, night times, standby
-        contrast. Every change applies and saves at once
+        """Settings page: theme of ACTIVE, brightness, night times, the
+        timeout of ACTIVE, standby contrast. Every change applies and saves at once
         (App.change_settings). Beside the heading the machine's CPU, RAM and
         temperature (SystemLoad), on the heading's baseline; a tap there
         opens their last 24 h (system)."""
@@ -2247,20 +2253,25 @@ class Painter:
         # Theme in the header, clear of the close icon's 96 px tap area.
         self.segmented(close_rect.centerx - self.HIT // 2 - 24, 64, "theme", THEMES,
                        settings["theme"])
-        box = self.card(pygame.Rect(64, 120, 640, 470), "Brightness")
+        box = self.card(pygame.Rect(64, 120, 520, 470), "Brightness")
         # Rows 100 px apart: the steppers' 96 px tap areas do not overlap.
         for i, (key, label) in enumerate((("standby", "Standby"), ("active", "Active"),
                                           ("night_peek", "Night peek"), ("focus", "Focus"))):
             y = box.y + 50 + i * 100
             self.text("event", label, t.text, (box.x, y), "midleft")
             self.stepper(box.right, y, key, f"{round(settings[key] * 100)} %")
-        box = self.card(pygame.Rect(736, 120, 480, 300), "Night")
+        # The first row level with the title's lower half: its stepper sits
+        # right, clear of the short title.
+        box = self.card(pygame.Rect(616, 120, 600, 238), "Night")
         for i, (key, label) in enumerate((("night_start", "Start"), ("night_end", "End"))):
-            y = box.y + 60 + i * 120
+            y = box.y + 36 + i * 100
             self.text("event", label, t.text, (box.x, y), "midleft")
             self.stepper(box.right, y, key, settings[key])
-        box = self.card(pygame.Rect(736, 440, 480, 150), "Standby contrast")
-        self.segmented(box.right, box.y + 36, "contrast", CONTRASTS, settings["contrast"])
+        box = self.card(pygame.Rect(616, 374, 600, 100), "Standby after", beside=True)
+        self.stepper(box.right, box.centery, "active_timeout",
+                     timeout_label(settings["active_timeout"]))
+        box = self.card(pygame.Rect(616, 490, 600, 100), "Standby contrast", beside=True)
+        self.segmented(box.right, box.centery, "contrast", CONTRASTS, settings["contrast"])
         reset = self.text("label", "Reset to defaults", t.muted, (64, self.height - 82))
         self.hit(reset.inflate(32, 0), ("reset",))
         if saved:
@@ -2564,6 +2575,9 @@ SETTING_LEVELS = ("standby", "active", "night_peek", "focus")   # brightness, fl
 LEVEL_FLOORS = {"standby": 0.01, "night_peek": 0.01}
 LEVEL_FLOOR = 0.05
 SETTING_TIMES = ("night_start", "night_end")                # "HH:MM"
+# ACTIVE -> STANDBY (at night NIGHT) after the last touch, seconds; the
+# stepper's values. NIGHT_PEEK keeps timeouts.peek, not on the page.
+TIMEOUT_STEPS = (30.0, 60.0, 120.0, 300.0)
 CONTRASTS = ("normal", "high")
 THEMES = ("dark", "light")                    # ACTIVE; light: STANDBY's accent
 SETTING_CHOICES = {"contrast": CONTRASTS, "theme": THEMES}
@@ -2585,6 +2599,10 @@ def load_settings(path: Path, defaults: dict) -> dict:
                 value = min(1.0, max(LEVEL_FLOORS.get(key, LEVEL_FLOOR), float(value)))
             elif key in SETTING_TIMES:
                 parse_clock(value)
+            elif key == "active_timeout":
+                value = float(value)
+                if not 0 < value < math.inf:
+                    raise ValueError(value)
             elif key in SETTING_CHOICES and value not in SETTING_CHOICES[key]:
                 raise ValueError(value)
             elif key not in defaults:
@@ -2623,7 +2641,12 @@ def save_settings(path: Path, settings: dict, defaults: dict) -> None:
 
 def step_setting(key: str, value: Any, direction: int) -> Any:
     """One step of a stepper: 5 % brightness (1 % below 5 %), 15 min night
-    times. Coming down, the 1 % steps start at 5 %, never above it."""
+    times, the next of TIMEOUT_STEPS. Coming down, the 1 % steps start at
+    5 %, never above it. A timeout from desk.yml between two steps goes to
+    the next one; past the last step it stays."""
+    if key == "active_timeout":
+        steps = TIMEOUT_STEPS if direction > 0 else reversed(TIMEOUT_STEPS)
+        return next((step for step in steps if (step - value) * direction > 0), value)
     if key in SETTING_LEVELS:
         value = round(value, 2)
         if direction < 0:
@@ -2634,6 +2657,13 @@ def step_setting(key: str, value: Any, direction: int) -> Any:
     clock = parse_clock(value)
     minutes = (clock.hour * 60 + clock.minute + 15 * direction) % (24 * 60)
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def timeout_label(seconds: float) -> str:
+    """30 s, 1 min, 5 min; off the minute grid in seconds (90 s)."""
+    if seconds >= 60 and seconds % 60 == 0:
+        return f"{seconds / 60:g} min"
+    return f"{seconds:g} s"
 
 
 def step_focus(seconds: float, direction: int) -> float:
@@ -3076,13 +3106,12 @@ class App:
         self.done_column = str(config.get("gitea.done_column", "Done"))
         self.co2_warning = float(config.get("climate.co2_warning", 1000))
         self.co2_critical = float(config.get("climate.co2_critical", 1400))
-        self.active_timeout = parse_duration(config.get("timeouts.active"), 60.0)
         self.peek_timeout = parse_duration(config.get("timeouts.peek"), 15.0)
         self.levels = {NIGHT: 0.0, DARK: 0.0, BOOT: float(config.get("brightness.boot", 0.4))}
         # What the options page changes: desk.yml gives the defaults,
         # SETTINGS_PATH what was changed on the panel (apply_settings fills
-        # levels, night times and the standby contrast; render reads the
-        # theme).
+        # levels, night times, the ACTIVE timeout and the standby contrast;
+        # render reads the theme).
         self.defaults = {
             "standby": float(config.get("brightness.standby", 0.15)),
             "active": float(config.get("brightness.active", 1.0)),
@@ -3090,6 +3119,7 @@ class App:
             "focus": float(config.get("brightness.focus", 0.3)),
             "night_start": config.get("night.start", "23:00"),
             "night_end": config.get("night.end", "07:00"),
+            "active_timeout": parse_duration(config.get("timeouts.active"), 60.0),
             "contrast": config.get("display.standby_contrast", "normal"),
             "theme": config.get("display.active_theme", "dark"),
         }
@@ -3317,6 +3347,8 @@ class App:
                             NIGHT_PEEK: s["night_peek"], FOCUS: s["focus"]})
         self.night_start = parse_clock(s["night_start"])
         self.night_end = parse_clock(s["night_end"])
+        # resolve compares every frame: a change holds the running ACTIVE too.
+        self.active_timeout = s["active_timeout"]
         self.high_contrast = s["contrast"] == "high"
 
     def transition(self, target: str, now: float) -> None:
@@ -3395,7 +3427,7 @@ class App:
             if self.mode == NIGHT_PEEK and now - self.entered_at < self.peek_timeout:
                 return NIGHT_PEEK
             # Opened by a swipe in the peek (or in use when the night began):
-            # held until timeouts.active after the last touch, then night.
+            # held until the ACTIVE timeout after the last touch, then night.
             if self.mode == ACTIVE and now - self.last_input < self.active_timeout:
                 return ACTIVE
             return NIGHT

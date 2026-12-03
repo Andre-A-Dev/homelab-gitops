@@ -769,7 +769,10 @@ then with a berry accent), brightness of standby, active,
 night peek and the focus screen (5 % steps, the panel shows a new level
 for 2 s; standby and night peek go on in 1 % steps from 5 % down to 1 %,
 the others stop at 5 %), night start
-and end (15 min steps) and the standby contrast (`high`: on `STANDBY`
+and end (15 min steps), "Standby after", the timeout of `ACTIVE`
+(`timeouts.active`, 30 s / 1 / 2 / 5 min; a running `ACTIVE` takes a change
+at once, the night peek keeps `timeouts.peek`) and the standby contrast
+(`high`: on `STANDBY`
 every text, titles included, in the text colour on black, the cards only
 outlined; the focus screen stays as it is). Every change
 applies and saves at once to `~/.config/desk-display/settings.yml`, only
