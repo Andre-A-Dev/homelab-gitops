@@ -117,9 +117,17 @@ focus:
   # ~/.local/state/desk-display/focus_last), the first time at this one.
   # While it runs, the focus screen stands in for STANDBY. By day its end
   # pulses the backlight and holds "Focus done" until a tap; at night and
-  # while DARK it ends without light. A running timer is not kept across a
-  # client restart.
+  # while DARK it ends without light. A running timer is kept in
+  # ~/.local/state/desk-display/focus_running and picked up again after a
+  # client restart (a deploy), once the clock is synced.
   default: 25m
+  # Calendars (<name> of DESK_CALENDAR_<NAME>_URL) whose timed events the
+  # timer knows: the dialog shows in amber what a timer would run into (the
+  # first such event starting before its end, else night.start), and the
+  # focus screen names one starting within event_lead. All-day events never
+  # count; [] leaves only the night warning.
+  calendars: [work]
+  event_lead: 10m
   # The focus screen's background: the boot glow at this strength (0: plain
   # background, one frame a second), drawn at glow_fps as its own GPU layer
   # (at most display.animation_fps). It drifts on 7.5-13 s cycles: 10 fps

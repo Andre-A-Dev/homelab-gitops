@@ -665,13 +665,25 @@ Stop and Keep going. A tap beside the dialog or 10 s without one cancels,
 as in the power dialog; each step restarts the 10 s. No Pomodoro cycles,
 no break timer.
 
+Under the dialog's title the end time ("Ends 14:35"), in amber with what
+the timer would run into: the first timed event of `focus.calendars`
+(`[work]`; names as in `DESK_CALENDAR_<NAME>_URL`, a name without a
+calendar is logged at start) that starts before the end, "Ends 14:35 ·
+14:00 Design review", else the start of the night, "Ends 23:17 · 23:00
+Night begins". Only a warning: Start still starts. The time comes before
+the title, so a long title is what gets cut. All-day events never count;
+an event starting exactly at the end does not either.
+
 While a timer runs, `FOCUS` stands in for `STANDBY`: after
 `timeouts.active` the panel goes there instead, a tap opens `ACTIVE` as
 usual. It shows the boot glow over the whole panel (`focus.glow`, 1.0; 0
 a plain background), centred the minutes left in the night clock's light
 face (no seconds: a ticking number pulls the eye), "min left · ends
 22:03", a bar shrinking with the time left, and the clock small in the
-corner; a critical alert shows as a banner, as on `STANDBY`. Its own
+corner; a critical alert shows as a banner, as on `STANDBY`. A timed
+event of `focus.calendars` starting within `focus.event_lead` (10 min)
+shows under the bar in amber, "In 8 min · Design review", whether or not
+the timer ends before it. Its own
 brightness (`brightness.focus`, 30 %, on the options page): at the standby
 level the glow all but vanishes. The glow is a GPU layer as behind the
 `ACTIVE` pages and drifts at `focus.glow_fps` (10; 9.2 in the loop on
@@ -692,8 +704,18 @@ goes unnoticed: meant for focus at the desk, not as a kitchen timer. At
 night (also in an `ACTIVE` opened from the peek, which offers no timer) and
 in `DARK` it ends without light; at night start `FOCUS` gives way to
 `NIGHT` like `STANDBY` (the timer counts on), and the night also clears a
-"Focus done" left standing. The timer counts on the monotonic clock and is not persisted: a
-client restart (also a deploy) drops it. The journal logs start, stop and
+"Focus done" left standing. From one minute after the end its title
+says how long ago ("Focus done · 7 min ago"): without a speaker an end
+nobody saw at least shows how far past it is.
+
+The timer counts on the monotonic clock. A running one is kept as start
+and end in Unix seconds in `~/.local/state/desk-display/focus_running`
+(written at start, removed at stop and end), so a client restart (a
+deploy) picks it up again. Only once the clock is synced
+(`/run/systemd/timesync/synchronized`): after a boot the Pi starts at the
+time it last saved, which would stretch the time left. One that ran out
+while the client was down is dropped without "Focus done" (journal:
+`ran out while the client was down`). The journal logs start, stop and
 end (`focus timer: ...`).
 
 ### Metrics
