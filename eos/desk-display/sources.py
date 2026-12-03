@@ -805,17 +805,35 @@ class Collector:
         # A failed fetch keeps the last copy; this lets the client say how old
         # it is instead of showing old data as current.
         self.calendar_updated: dict[str, float | None] = dict.fromkeys(calendars)
+        # The week's sync button: a fetch asked for and not yet begun, one
+        # under way, and whether the last one failed for any calendar.
+        self.calendar_requested = self.calendar_running = False
+        self.calendar_failed = False
         # (url, repo, project, token); the token is never logged.
         self.gitea_source = gitea
         self.gitea_refresh = gitea_refresh
         self.gitea: dict | None = None
         self._stop = threading.Event()
+        self._wake = threading.Event()     # ends the wait between cycles early
 
     def start(self) -> None:
         threading.Thread(target=self._run, name="desk-sources", daemon=True).start()
 
     def stop(self) -> None:
         self._stop.set()
+        self._wake.set()
+
+    def request_calendars(self) -> None:
+        """Fetch the calendars at once instead of on calendar_refresh (the
+        week's sync button). A second request while one is pending adds
+        nothing; one while a fetch runs waits for its end."""
+        if not self.calendar_urls:
+            return
+        with self.lock:
+            if self.calendar_requested:
+                return
+            self.calendar_requested = True
+        self._wake.set()
 
     def snapshot(self) -> tuple[dict, float]:
         """The current document and when homelab data last arrived (0: never).
@@ -829,6 +847,9 @@ class Collector:
                 document["calendar"] = self.calendar
             if self.calendar_updated:
                 document["calendar_updated"] = dict(self.calendar_updated)
+                document["calendar_sync"] = {
+                    "running": self.calendar_requested or self.calendar_running,
+                    "failed": self.calendar_failed}
             if self.history is not None:
                 document["climate_history"] = self.history
             if self.system_history is not None:
@@ -845,9 +866,18 @@ class Collector:
             # A dead thread would freeze the panel on old data, so nothing
             # may end this loop but stop().
             try:
-                if self.calendar_urls and time.monotonic() >= next_calendar:
+                if self.calendar_urls and (self.calendar_requested
+                                           or time.monotonic() >= next_calendar):
                     next_calendar = time.monotonic() + self.calendar_refresh
-                    self.refresh_calendars()
+                    # A tap during this fetch stays pending for one more: the
+                    # event it is about may reach Nextcloud after this read.
+                    with self.lock:
+                        self.calendar_requested, self.calendar_running = False, True
+                    try:
+                        self.refresh_calendars()
+                    finally:
+                        with self.lock:
+                            self.calendar_running = False
                 # Like the calendars, a failure waits for the next refresh:
                 # a hanging Gitea would hold up every homelab cycle.
                 if self.gitea_source and time.monotonic() >= next_gitea:
@@ -862,7 +892,10 @@ class Collector:
                     next_feed = time.monotonic() + self.feed_refresh
             except Exception:
                 LOG.exception("collector cycle failed")
-            self._stop.wait(self.refresh)
+            # A request sets its flag before the wake, so clearing here
+            # loses none: the next cycle sees the flag.
+            self._wake.wait(self.refresh)
+            self._wake.clear()
 
     def refresh_homelab(self) -> None:
         try:
@@ -955,6 +988,7 @@ class Collector:
             self.gitea = gitea
 
     def refresh_calendars(self) -> None:
+        failed = False
         for name, url in self.calendar_urls.items():
             try:
                 self.calendars[name] = fetch_calendar(url, name, self.calendar_auth)
@@ -964,11 +998,14 @@ class Collector:
                 # Name the calendar, never the link. Only the type and an
                 # HTTP status: some exception texts (InvalidURL, for one)
                 # quote the URL.
+                failed = True
                 detail = type(exc).__name__
                 if getattr(exc, "code", None):
                     detail += f" {exc.code}"
                 LOG.warning("calendar %s: fetch failed (%s), keeping last copy",
                             name, detail)
+        with self.lock:
+            self.calendar_failed = failed
         if self.calendars:
             merged = sorted((e for events in self.calendars.values() for e in events),
                             key=lambda e: e["start"])

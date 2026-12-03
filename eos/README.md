@@ -321,12 +321,12 @@ order (`zone_id`), with `name` from `zone_name` (verified 2026-11-25):
 
 The heating page sums them up at the bottom of the "Heating" card ("11
 rooms · 7 heating", open windows in amber); a tap anywhere on the page opens
-the room list as a full-page overlay like the week, any tap closes it. Two
-columns: zones whose name ends in " (unten)" go to "Downstairs" (suffix
-dropped), all others to "Upstairs", so a zone renamed in Tado can change
-column. Per line: measured / target, the valve as a bar (`theme.heat`),
-humidity, and the wind icon while Tado sees an open window; a zone without
-a target or not powered is drawn grey with "off".
+the room list as a full-page overlay like the week, its close icon closes
+it. Two columns: zones whose name ends in " (unten)" go to "Downstairs"
+(suffix dropped), all others to "Upstairs", so a zone renamed in Tado can
+change column. Per line: measured / target, the valve as a bar
+(`theme.heat`), humidity, and the wind icon while Tado sees an open window;
+a zone without a target or not powered is drawn grey with "off".
 
 `calendar`: a list of events from the two Nextcloud calendars (Private,
 Work). Every 15 minutes
@@ -364,8 +364,14 @@ No `calendar` key shows "No calendar data"; an empty list "Nothing planned".
 successful fetch, `null` until the first one. The footer warns from it (see
 above); without the key there is no calendar warning.
 
-A tap on the "Next" card in `ACTIVE` opens the week; any tap closes it,
-swiping is off while it is open, and `STANDBY` closes it too. It shows the
+`calendar_sync`: the calendar fetch, `running` (asked for or under way)
+and `failed` (the last one failed for any calendar). Only from the
+collector; the mock has none.
+
+A tap on the "Next" card in `ACTIVE` opens the week; the close icon top
+right closes it, as on the options page and every other detail overlay,
+where a tap elsewhere does nothing. Swiping is off while it is open, and
+`STANDBY` closes it too. It shows the
 next seven days from today (rolling, not Mon–Sun) as an agenda in two
 columns: a header per day, one line per event (marker, time or "all day",
 title in 26 px), all-day events first, today's finished
@@ -375,6 +381,17 @@ what does not fit at all shows as "+N more", or, when only free days are
 left, as "Sat 21 – Sun 22 · free". A grid of seven columns was
 tried first: at the real 7" size its 148 px columns left 2.4 mm text,
 unreadable at arm's length. A month view was rejected for the same reason.
+
+Left of the week's close icon a sync button fetches the calendars at once
+instead of on `calendar_refresh`: the collector wakes from its wait, a
+second tap while one is pending adds nothing, one while a fetch runs gets
+one more after it. Beside the button "Updated 14:05" (when the oldest
+calendar last loaded), "Syncing…" (at least 1 s, so the tap shows) or, in
+amber, "Sync failed · updated 14:05", which also follows a failed
+automatic fetch. Eos only pulls from Nextcloud: an event entered on the
+phone shows once DAVx⁵ has pushed it there. With the mock the button
+re-reads the state document. Snapshots `active-week-syncing`,
+`active-week-sync-failed`, `active-week-critical` (under the banner).
 
 - `co2_ppm` of `0` means missing: the exporter reports 0 when the module has
   no value. The client shows "–".
@@ -392,13 +409,13 @@ real data of 2026-11-24/25 in 10 min steps, moved to end on 2026-11-16 at
 15:35 (snapshot `active-trends`).
 
 A tap on any of the three climate cards in `ACTIVE` opens the trends
-overlay, any tap closes it: CO₂, temperature and humidity of the last 24 h
-stacked on one time axis (labels every 3 h), the night from the options
-page as a band across all three. CO₂ is coloured by the card's thresholds,
-which show as dashed lines; the header names the peak ("max 3811 at
-09:15"). Temperature and humidity draw indoor (`theme.indoor`) and outdoor
-(`theme.outdoor`) on one axis each, legend in the temperature header. Each
-line ends in its current value. The pair of line colours passed the
+overlay, its close icon closes it: CO₂, temperature and humidity of the
+last 24 h stacked on one time axis (labels every 3 h), the night from the
+options page as a band across all three. CO₂ is coloured by the card's
+thresholds, which show as dashed lines; the header names the peak ("max
+3811 at 09:15"). Temperature and humidity draw indoor (`theme.indoor`) and
+outdoor (`theme.outdoor`) on one axis each, legend in the temperature header.
+Each line ends in its current value. The pair of line colours passed the
 dataviz palette check against `bg` (lightness, chroma, colour-blind and
 normal-vision separation, contrast); `accent` with `cal_work` failed it.
 The light pair (`theme_light`) passed the same check against its `bg`.
@@ -425,7 +442,7 @@ real data of 2026-11-25/26 up to 15:30, moved like the climate history
 
 A tap on the figures on the options page opens the system trends: CPU,
 RAM and temperature stacked on the trends overlay's time axis with the
-night band, a tap anywhere goes back to the options page. CPU and RAM
+night band, its close icon goes back to the options page. CPU and RAM
 start at 0 %, so a slow climb (a leak) is not blown up to the full
 height; CPU and temperature name their peak. One line per plot, in
 `accent`. Both overlays share the drawing (`Painter.trend_axes`,
@@ -436,7 +453,7 @@ finger landing in the top 100 px and moving down pulls it, on `STANDBY`
 too (which wakes into `ACTIVE`); let go, it follows a flick, else it opens
 once past a third of the way. On the open centre a push up closes it the
 same way. A tap on the pill at the top or on the critical banner, which
-covers it, slides it in, any tap slides it out. The footer only shows
+covers it, slides it in, its close icon slides it out. The footer only shows
 the status, it opens nothing. The pill is the shade's handle: grey in
 `ACTIVE`, on `STANDBY` only while something is new (then in the accent
 colour, as in `ACTIVE`), at the shade's lower edge while it moves or is

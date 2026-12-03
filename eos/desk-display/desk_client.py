@@ -9,8 +9,8 @@ mock_state.json for development).
 Screens:
     STANDBY     clock, date, room climate, homelab status line. Dimmed.
     ACTIVE      full brightness, pages switched by horizontal swipe; a tap
-                on "Next" opens the week, any tap closes it; a tap on the
-                clock starts or stops a focus timer (day only); a pull
+                on "Next" opens the week, its close icon closes it; a tap
+                on the clock starts or stops a focus timer (day only); a pull
                 down from the top (also on STANDBY) or a tap on the pill
                 there slides the notification centre in as a shade
     NIGHT       black, backlight 0, no alerts (ntfy covers the night)
@@ -89,8 +89,12 @@ HEATING_MODE_NAMES = {0: "Hot water only", 1: "Permanently reduced",
 HEATING_MODES = (1, 2, 3)
 # Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
 # page, on a climate card, on the pill or banner, on the options
-# page's system figures) and closed by any tap.
+# page's system figures) and closed by the close icon top right, as on the
+# options page (Painter.close_icon).
 DETAILS = ("week", "rooms", "trends", "notifications", "system")
+# The week's sync button says "Syncing…" at least this long: a fetch takes
+# well under a second, and a flash of text reads as nothing happening.
+SYNC_SHOWN_S = 1.0
 
 
 # --------------------------------------------------------------------------
@@ -316,6 +320,11 @@ class State:
         return [(name, None if at is None else wall.timestamp() - at)
                 for name, at in updated.items()]
 
+    def calendar_sync(self) -> dict:
+        """The calendar fetch (Collector): running, failed. Empty without
+        the key (mock)."""
+        return self.data.get("calendar_sync") or {}
+
     def first_critical(self) -> dict | None:
         return next((a for a in self.alerts if a.get("severity") == "critical"),
                     None)
@@ -351,6 +360,10 @@ class StateSource:
         self.state.fetched_at = now
         self.state.ever_fetched = True
 
+    def sync_calendars(self) -> None:
+        """The week's sync button: the document again on the next poll."""
+        self._next_poll = 0.0
+
 
 class LiveSource:
     """Live data from the background Collector (sources.py). Polling only
@@ -369,6 +382,10 @@ class LiveSource:
         if homelab_at:
             self.state.fetched_at = homelab_at
             self.state.ever_fetched = True
+
+    def sync_calendars(self) -> None:
+        """The week's sync button: the calendars now, not on their refresh."""
+        self.collector.request_calendars()
 
 
 # --------------------------------------------------------------------------
@@ -700,6 +717,7 @@ class Frame:
     focus: tuple[float, float] | None = None   # focus timer: seconds left, of total
     wlan: str | None = None      # "WLAN down", "WLAN -66 dBm", see wlan_status
     clock_tap: bool = False      # a tap on the clock opens the focus dialog
+    calendar_sync: str | None = None   # the week's sync button: "syncing", "failed"
     gitea_stale_after: float = 3600.0
     due_days: int = 30           # the Gitea page lists issues due within this
     progress_column: str = "In progress"    # board column whose titles it shows
@@ -1057,6 +1075,7 @@ class Painter:
         """The next seven days from today as an agenda in two columns, one
         line per event; opened by a tap on "Next". A grid of seven 148 px columns left 2.4 mm text on
         the 7" panel, unreadable at arm's length; this keeps 26 px titles."""
+        self.calendar_sync(state, f, top)
         if state.events() is None:
             self.text("event", "No calendar data", self.t.muted,
                       (self.width // 2, (top + self.content_bottom) // 2), "center")
@@ -1109,6 +1128,33 @@ class Painter:
                 span += f" – {free[-1]:%a} {free[-1].day}"
             self.text("label", f"{span} · free", self.t.muted,
                       (columns[1].x, min(y, bottom - 28)))
+
+    def calendar_sync(self, state: State, f: Frame, top: int) -> None:
+        """Sync button left of the week's close icon, and beside it when
+        every calendar last loaded, or that a fetch runs or failed. Only with
+        calendars configured; a tap fetches them at once (App.act)."""
+        ages = [age for _, age in state.calendar_ages(f.wall)]
+        if not ages:
+            return
+        t, y = self.t, self.header_y(top)
+        syncing = f.calendar_sync == "syncing"
+        image = self.icon("update", 40, t.accent if syncing else t.muted)
+        rect = self.s.blit(image, image.get_rect(center=(self.width - 64 - 20 - self.HIT, y)))
+        self.hit(rect, ("sync",))
+        updated = ""
+        if None not in ages:
+            at = f.wall - timedelta(seconds=max(ages))     # the oldest calendar
+            updated = f"{at:%H:%M}" if at.date() == f.wall.date() else f"{at:%a %H:%M}"
+        if syncing:
+            text, colour = "Syncing…", t.muted
+        elif f.calendar_sync == "failed":
+            text = "Sync failed" + (f" · updated {updated}" if updated else "")
+            colour = t.warning
+        elif updated:
+            text, colour = f"Updated {updated}", t.muted
+        else:
+            return
+        self.text("label", text, colour, (rect.centerx - self.HIT // 2 - 8, y), "midright")
 
     def agenda_day(self, col: pygame.Rect, y: int, day: datetime,
                    is_today: bool, free: bool, cont: bool = False) -> None:
@@ -1230,7 +1276,7 @@ class Painter:
 
     def rooms(self, state: State, f: Frame, top: int) -> None:
         """Every Tado zone in two columns, upstairs and downstairs, one line
-        each; opened by a tap on the heating page, closed by any tap."""
+        each; opened by a tap on the heating page."""
         rooms = state.rooms
         if not rooms:
             self.text("event", "No room data", self.t.muted,
@@ -1437,7 +1483,7 @@ class Painter:
 
     def trends(self, state: State, f: Frame, top: int) -> None:
         """The last 24 h of CO2, temperature and humidity on one time axis;
-        opened by a tap on a climate card, closed by any tap. CO2 is coloured
+        opened by a tap on a climate card. CO2 is coloured
         by the card's thresholds; indoor and outdoor share one axis per
         measure. The night shows as a band across all three."""
         history = state.climate_history
@@ -1482,9 +1528,9 @@ class Painter:
     def system(self, state: State, f: Frame, top: int) -> None:
         """The last 24 h of this host's CPU, RAM and SoC temperature
         (Prometheus, source.system_host) on one time axis, with the night
-        band; opened by a tap on the figures on the options page, any tap
-        goes back there. CPU and RAM start at 0, so a slow climb (a leak) is
-        not blown up to the full height."""
+        band; opened by a tap on the figures on the options page, its close
+        icon goes back there. CPU and RAM start at 0, so a slow climb (a
+        leak) is not blown up to the full height."""
         history = state.system_history
         t = self.t
         t0, t1 = self.trend_window(f)
@@ -2111,6 +2157,19 @@ class Painter:
         """A tap target, grown to at least HIT x HIT around its centre."""
         grown = rect.inflate(max(0, self.HIT - rect.w), max(0, self.HIT - rect.h))
         self.hits.append((grown, action))
+
+    def header_y(self, top: int) -> int:
+        """Middle of the strip above content that starts at top (64, or 104
+        under the 64 px critical banner)."""
+        return (top + (64 if top > 64 else 0)) // 2
+
+    def close_icon(self, top: int, action: tuple = ("close",)) -> None:
+        """A detail overlay's close icon, top right like the options page's,
+        in the strip above its content."""
+        image = self.icon("close", 40, self.t.muted)
+        rect = self.s.blit(image, image.get_rect(center=(self.width - 64 - 20,
+                                                         self.header_y(top))))
+        self.hit(rect, action)
 
     def footer_icons(self) -> None:
         """Moon (dark until the next tap), gear (options) and power (dialog)
@@ -3050,6 +3109,7 @@ class App:
         self.power_error = ""
         self.preview: tuple[float, float] | None = None   # level shown until
         self.saved_at = -math.inf
+        self.sync_at = -math.inf          # last tap on the week's sync button
         # Focus timer, a tap on the clock in ACTIVE by day. A running one is
         # kept in FOCUS_RUNNING_PATH and picked up after a client restart
         # (update_focus). The stepper starts at the duration last started,
@@ -3360,18 +3420,17 @@ class App:
 
     def press(self, pos: tuple[int, int], now: float) -> None:
         """A tap in ACTIVE: whatever the last frame drew there (Painter.hits),
-        else nothing but the reset timeout. A tap beside the power dialog
-        cancels it; any tap on the week closes it. None while the shade
-        slides: it would start a fade on top."""
+        else nothing but the reset timeout. A tap beside the power or focus
+        dialog cancels it; the detail overlays close by their close icon
+        only. None while the shade slides: it would start a fade on top."""
         if self.shade_settle is not None:
             return
         for rect, action in reversed(self.painter.hits):
             if rect.collidepoint(pos):
                 self.act(action, now)
                 return
-        if self.overlay in (*DETAILS, "power", "confirm", "failed", "focus"):
-            # The system trends were opened from the options page: back there.
-            self.open_overlay("options" if self.overlay == "system" else None, now)
+        if self.overlay in ("power", "confirm", "failed", "focus"):
+            self.open_overlay(None, now)
 
     def open_overlay(self, overlay: str | None, now: float, fade: bool = True) -> None:
         """fade False: at once, the shade has already slid in."""
@@ -3379,8 +3438,8 @@ class App:
                 and self.shade_drag is None and self.shade_settle is None
                 and (self.overlay, overlay) in ((None, "notifications"),
                                                 ("notifications", None))):
-            # A tap on the pill, the footer or the banner, or beside the
-            # open centre: the shade slides as if pulled.
+            # A tap on the pill, the footer or the banner, or on the open
+            # centre's close icon: the shade slides as if pulled.
             opening = overlay is not None
             self.start_shade(opening)
             self.settle_shade(self.painter.shade_bottom if opening else 0.0, now)
@@ -3608,6 +3667,9 @@ class App:
             self.open_overlay(action[1], now)
         elif kind == "close":
             self.open_overlay(None, now)
+        elif kind == "sync":
+            self.source.sync_calendars()
+            self.sync_at = now
         elif kind == "dark":
             self.transition(DARK, now)
         elif kind in ("step", "set"):
@@ -3942,6 +4004,7 @@ class App:
     def render(self, now: float, wall: datetime) -> None:
         state = self.source.state
         state_age = now - state.fetched_at if state.ever_fetched else 0.0
+        sync = state.calendar_sync()
         frame = Frame(
             wall=wall,
             now=now,
@@ -3958,6 +4021,8 @@ class App:
             focus=(self.focus[1] - now, self.focus[1] - self.focus[0]) if self.focus else None,
             clock_tap=(self.mode == ACTIVE and not self.overlay and not self.night
                        and not self.focus_done),
+            calendar_sync=("syncing" if sync.get("running") or now - self.sync_at < SYNC_SHOWN_S
+                           else "failed" if sync.get("failed") else None),
             wlan=self.wlan_probe(),
             gitea_stale_after=self.gitea_stale_after,
             due_days=self.due_days,
@@ -4047,6 +4112,10 @@ class App:
                 self.compose_page(state, frame, top, *motion)
             else:
                 getattr(p, page)(state, frame, top)
+            if self.mode == ACTIVE and self.overlay in DETAILS:
+                # The system trends were opened from the options page: back there.
+                p.close_icon(top, ("open", "options") if self.overlay == "system"
+                             else ("close",))
             edge = self.shade_at(now)
             if edge is not None:
                 self.compose_shade(state, frame, top, edge)
@@ -4190,6 +4259,7 @@ class App:
             p.s = self.shade_buffer
             self.shade_buffer.fill(p.t.bg)
             p.notifications(state, replace(frame, feed_new_after=self.shade_new_after), top)
+            p.close_icon(top)             # slides with the shade, as drawn when open
             p.s = target
             del p.hits[hits:]
         e = round(edge)
@@ -4589,6 +4659,11 @@ def snapshot(app: App, out_dir: Path) -> int:
     afternoon = datetime(2026, 11, 16, 15, 37)
     for name, overlay, action, wall, data in (
             ("active-week", "week", None, day, fresh(base, day)),
+            ("active-week-syncing", "week", None, day,
+             dict(fresh(base, day), calendar_sync={"running": True, "failed": False})),
+            ("active-week-sync-failed", "week", None, day,
+             dict(fresh(base, day), calendar_sync={"running": False, "failed": True})),
+            ("active-week-critical", "week", None, day, critical(fresh(base, day))),
             ("active-rooms", "rooms", None, day, fresh(base, day)),
             ("active-trends", "trends", None, afternoon, fresh(base, afternoon)),
             ("active-system", "system", None, afternoon, fresh(base, afternoon)),
