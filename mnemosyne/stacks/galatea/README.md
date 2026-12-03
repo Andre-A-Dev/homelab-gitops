@@ -9,7 +9,8 @@ history and alerts; Galatea does what they cannot — switch things.
 
 ## Safety model
 
-Galatea is the first homelab component that **writes to the physical world**.
+Galatea is the only active homelab component that **writes to the physical
+world** (the Viessmann control API did too, but is disabled).
 
 - **Power-off interlock** (`app/interlock.py`). Power off is refused while the
   printer is printing, paused, busy or showing a dialog, and while the nozzle is

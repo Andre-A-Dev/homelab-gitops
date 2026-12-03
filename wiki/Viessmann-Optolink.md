@@ -2,7 +2,7 @@
 
 Local integration of a Viessmann oil boiler into a Prometheus/Grafana monitoring stack -- no cloud, no subscription, no Vitoconnect required.
 
-The setup uses a USB Optolink adapter connected to the boiler's infrared interface, `vcontrold` as the protocol daemon, and a shell script exporter that writes Prometheus metrics via the Node Exporter textfile collector. A Flask API enables read/write access to heating parameters directly from Grafana.
+The setup uses a USB Optolink adapter connected to the boiler's infrared interface, `vcontrold` as the protocol daemon, and a shell script exporter that writes Prometheus metrics via the Node Exporter textfile collector. A Flask API offers read/write access to heating parameters from Grafana; it is disabled because writing values to the boiler produced errors (see [Control API](#control-api)).
 
 ## Architecture
 
@@ -202,7 +202,7 @@ The heating circuit pump has no alert rules: `getPumpeStatusM1` is exported as `
 
 `viessmann-api.py` is a Flask application that exposes read/write endpoints for heating parameters. It runs as a systemd service and is proxied through Caddy.
 
-**The API is disabled by default.** Enable it only when needed:
+**The API is disabled.** Writing values to the boiler produced errors; don't enable it again before the cause is understood (RUNBOOK "Enable / disable Viessmann Control API"). The `viessmann.home` Caddy sites on Mnemosyne and Zephyros are commented out as well, so the examples below only work once both are back.
 
 ```bash
 # Enable
@@ -224,7 +224,7 @@ Monitoring via the textfile collector runs independently -- observability is nev
 | `/status` | GET | All current values in one request |
 | `/log` | GET | Change history, newest first (max 200 entries) |
 | `/set/neigung` | POST | Heating curve slope (0.2–3.5, step 0.1) |
-| `/set/niveau` | POST | Heating curve level (-13–13, step 1) |
+| `/set/niveau` | POST | Heating curve level (-13–13, rounded to one decimal) |
 | `/set/betriebsart` | POST | Operating mode (ww / red / norm / hww / abschalt) |
 | `/set/ww_soll` | POST | Hot water setpoint (40–60°C) |
 | `/set/raum_nor_m1` | POST | Normal room setpoint M1 (15–22°C) |
@@ -288,7 +288,7 @@ viessmann.home {
 
 ## Grafana integration
 
-Four HTML panels in the heating dashboard -- type **Text**, mode **HTML**.
+Four HTML panels in the heating dashboard -- type **Text**, mode **HTML**. They depend on the API and have no function while it is disabled.
 
 | Panel | Function |
 |---|---|

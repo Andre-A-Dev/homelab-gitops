@@ -1,6 +1,6 @@
-# 3D-Printing
+# 3D printing
 
-Monitoring and infrastructure integration for the Prusa MK4S (**Pygmalion**). Covers the PrusaLink exporter, authentication, the enclosure climate sensor, and the (planned) camera node. Material choice, slicing, and part-design notes live in the private vault, not here.
+Monitoring and infrastructure integration for the Prusa MK4S (**Pygmalion**). Covers Galatea, the PrusaLink exporter, authentication, the climate sensor and the camera. Material choice, slicing, and part-design notes live in the private vault, not here.
 
 ---
 
@@ -10,12 +10,19 @@ Monitoring and infrastructure integration for the Prusa MK4S (**Pygmalion**). Co
 |---|---|
 | Printer | Original Prusa MK4S (Pygmalion) |
 | IP | `192.168.1.x` |
-| Firmware | Buddy / PrusaLink (local) — Prusa Connect (cloud) not used |
+| Firmware | Buddy / PrusaLink (local); Prusa Connect (cloud) and the Prusa app are in use as well |
+| Control | Galatea (`galatea.home`), see below |
 | Exporter | `prusa-exporter` (monitoring stack), port `9118` |
 | Auth | HTTP Digest (`maker` + password) — see below |
 | Dashboard | `01_12_Prusa_MK4S` |
 
 The exporter is read-only: it scrapes `GET /api/v1/status` and never sends control commands. Print done/fail notifications are handled by the Prusa mobile app, so ntfy is intentionally **not** wired for the printer.
+
+---
+
+## Galatea
+
+Control plane on Mnemosyne (`galatea.home`, in development): printer status and job control via PrusaLink, printer power via a Shelly Plug M Gen3 with a power-off interlock that fails closed, climate from the sensor below, and a filament inventory. Safety model, API and setup: `mnemosyne/stacks/galatea/README.md`.
 
 ---
 
@@ -47,13 +54,11 @@ Secrets (`PRUSA_HOST`, `PRUSA_PASSWORD`) live in the monitoring stack `.env` and
 
 ---
 
-## Room climate sensor (planned)
+## Climate sensor
 
-The MK4S is open-frame — no enclosure was bought (conscious scope cut; MMU3 and an enclosure only get revisited if a real ASA need shows up). There is therefore no chamber to measure.
+A Shelly BLU H&T at the printer's basement location (Hephaestus' room — damp environment) reports as `device="Maker-Chamber"`; the printer's Shelly Plug M Gen3 acts as its BLU gateway. The `shelly-exporter` reads it from the gateway into Prometheus, and Galatea reads it directly.
 
-What's planned instead is a Shelly H&T at the printer's basement location (Hephaestus' room — damp environment), scraped via the existing `shelly-exporter`, feeding Prometheus rules (`printer-environment`: humidity > 55 %/65 %, temp > 40 °C / < 15 °C, sensor liveness) into Alertmanager. This makes the location decision measurable, separate from the printer's own instrumentation.
-
-**Status: not yet deployed.** Open items: place the Shelly H&T on-site, then wire up the `printer-environment` rules — neither exists in this repo yet.
+**Planned:** Prometheus rules `printer-environment` (humidity > 55 %/65 %, temp > 40 °C / < 15 °C, sensor liveness) on top of these readings. They do not exist in this repo yet.
 
 ---
 
@@ -102,9 +107,9 @@ for t in json.load(sys.stdin)['data']['activeTargets']:
 
 ---
 
-## Camera node (planned)
+## Camera
 
-A dedicated Pi (camera + `go2rtc` / `mjpg-streamer`) at the printer location, streamed over the LAN and reachable via `printcam.home` behind Caddy / Tailscale — independent of Prusa Connect (no cloud). PrusaLink on the MK4S board has no camera support, so a separate host is required. Will be added to the Hosts table and get its own stack folder when built.
+The Buddy3D camera streams to Prusa Connect. A local stream without the cloud is not built; Galatea lists the camera as phase 2.
 
 ---
 
@@ -112,4 +117,4 @@ A dedicated Pi (camera + `go2rtc` / `mjpg-streamer`) at the printer location, st
 
 - [[Monitoring]] — scrape topology, dashboards, alert rules
 - [[Services]] — exporter port reference
-- Material choice, filament storage, slicing, OpenSCAD part design: private vault (`22_Pygmalion`), not mirrored here.
+- Material choice, filament storage, slicing, OpenSCAD part design: private vault (`4_Pygmalion`), not mirrored here.

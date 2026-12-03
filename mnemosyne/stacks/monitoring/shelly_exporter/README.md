@@ -15,7 +15,8 @@ Polls Shelly devices via local HTTP — no cloud, no MQTT.
 All variables go into the stack `.env` file.
 
 ### Power plugs — `SHELLY_DEVICES`
-Format: `name:host:gen` (comma-separated, `gen` = `1` or `2`)
+Format: `name:host:gen` (comma-separated; `gen` = `1` for Gen1, `2` or `3`
+for Gen2/3, which share the RPC API)
 ```
 SHELLY_DEVICES=PC-Desk:192.168.1.12:2,NAS:192.168.1.x:1
 ```

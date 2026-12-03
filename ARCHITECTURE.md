@@ -186,7 +186,7 @@ quirks that make this necessary.
 
 **Prusa Exporter**
 
-A custom Python exporter (`prusa-exporter`) polls the Prusa MK4S (Pygmalion) via PrusaLink's local `/api/v1/status` endpoint — no Prusa Connect, no cloud. The firmware only accepts HTTP Digest auth (`maker` + password) on this endpoint; the API-key header returns 401, verified empirically, so the exporter is configured with `PRUSA_PASSWORD` rather than `PRUSA_API_KEY`. On an unreachable printer it emits only `prusa_up 0` and nothing else, so a dead scrape shows as a gap in Grafana rather than stale-but-green data. Print done/fail notifications are deliberately left to the Prusa mobile app rather than routed through Alertmanager/ntfy — that would just be a duplicate notification for the same event. The exporter runs on Mnemosyne on port `9118`.
+A custom Python exporter (`prusa-exporter`) polls the Prusa MK4S (Pygmalion) via PrusaLink's local `/api/v1/status` endpoint — the exporter needs neither Prusa Connect nor any cloud, even though the printer itself also uses Prusa Connect and the app. The firmware only accepts HTTP Digest auth (`maker` + password) on this endpoint; the API-key header returns 401, verified empirically, so the exporter is configured with `PRUSA_PASSWORD` rather than `PRUSA_API_KEY`. On an unreachable printer it emits only `prusa_up 0` and nothing else, so a dead scrape shows as a gap in Grafana rather than stale-but-green data. Print done/fail notifications are deliberately left to the Prusa mobile app rather than routed through Alertmanager/ntfy — that would just be a duplicate notification for the same event. The exporter runs on Mnemosyne on port `9118`.
 
 **Alertmanager**
 

@@ -1,8 +1,9 @@
 # Hephaestus
 
-Raspberry Pi 3B attached to a **Viessmann Vitotronic 200 KW2** gas heating
-controller via a KW2 USB-to-serial adapter. Its sole purpose is heating
-monitoring and remote control — it is not a general-purpose Docker host.
+Raspberry Pi 3B attached to the **Viessmann Vitotronic 200 KW2** controller of
+the oil boiler (VITOLA 200) via a USB Optolink adapter. Its sole purpose is
+heating monitoring; remote control through the API is disabled. It is not a
+general-purpose Docker host.
 
 ## Architecture
 
@@ -16,14 +17,17 @@ Vitotronic 200 KW2
       │
       ├── vclient (CLI)
       │       │
-      │       ├── viessmann-exporter.sh  (cron, every ~30 s)
+      │       ├── viessmann-exporter.sh  (cron, every minute; a run takes ~30 s)
       │       │       └── writes /var/lib/node_exporter/textfile_collector/viessmann.prom
       │       │
       │       ├── viessmann-api.py  (systemd, port 8081 — DISABLED)
       │       │       └── HTTP API called by Grafana panels to SET parameters
       │       │
-      │       └── hephaestus-display.sh  (systemd, /dev/tty1 → fb1)
-      │               └── 3-page ANSI dashboard on the 3.5" TFT
+      │       ├── hephaestus-display.sh  (systemd, /dev/tty1 → fb1)
+      │       │       └── 3-page ANSI dashboard on the 3.5" TFT
+      │       │
+      │       └── hephaestus-oled.py  (systemd, I²C)
+      │               └── 4 rotating pages on a 128x64 SSD1306 OLED
       │
   node-exporter  (Docker, port 9100)
           └── scrapes textfile_collector/ for Prometheus
@@ -39,9 +43,11 @@ Vitotronic 200 KW2
 | `scripts/viessmann-exporter.sh` | Reads all metrics in one vclient call, emits Prometheus textfile |
 | `scripts/viessmann-api.py` | Flask API with bearer-token auth for write operations from Grafana |
 | `tft/hephaestus-display.sh` | Framebuffer dashboard: Heating → Network → Services, 10 s/page |
+| `oled/hephaestus-oled.py` | OLED status display: network, services, system, heating, one page at a time |
 | `oled/oled-preview.py` | Workstation preview: renders the `hephaestus-oled.py` pages with sample data to a PNG (not deployed) |
 | `systemd/viessmann-api.service` | Runs the Flask API as `<user>`, `Requires=vcontrold.service` |
 | `systemd/hephaestus-display.service` | Runs the display loop as root (needs fb/tty access) |
+| `systemd/hephaestus-oled.service` | Runs the OLED display as root |
 | `monitoring/docker-compose.yml` | node-exporter with `textfile_collector` volume |
 
 ## Setup
@@ -114,6 +120,16 @@ sudo systemctl daemon-reload && sudo systemctl enable --now hephaestus-display
 ```
 
 Requires `con2fbmap` (part of `fbset`) to map tty1 to fb1.
+
+### OLED display
+
+```bash
+sudo cp oled/hephaestus-oled.py /usr/local/bin/
+sudo cp systemd/hephaestus-oled.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now hephaestus-oled
+```
+
+Requires `python3-pil` and I²C (`dtparam=i2c_arm=on` in `config.txt`).
 
 ### node-exporter
 
