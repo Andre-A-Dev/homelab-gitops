@@ -409,6 +409,7 @@ class Theme:
         "bg": "#14161A", "surface": "#1C1F24", "hairline": "#2A2E35",
         "text": "#E6E8EA", "muted": "#868D96",
         "accent": "#3FA7A0",
+        "touch": "#3FA7A0",                 # touch feedback glow
         "ok": "#4E9A6A", "warning": "#E0A32E", "critical": "#E04F4F",
         "cal_private": "#3FA7A0", "cal_work": "#8C9BD0",
         "heat": "#C8743A",
@@ -423,10 +424,11 @@ class Theme:
     # Boot screen and power screen always stay dark; the light boot glows
     # are the ones behind the ACTIVE pages: a dawn in gold, rose and
     # apricot, which shows on a light ground where darker tints did not.
+    # Berry accent and a gold touch glow to go with it.
     LIGHT_DEFAULTS: ClassVar[dict[str, str]] = {
         "bg": "#EEF0F3", "surface": "#FFFFFF", "hairline": "#C9CED5",
         "text": "#15181C", "muted": "#59616B",
-        "accent": "#18736C",
+        "accent": "#993A7B", "touch": "#B77616",
         "ok": "#2F7D4E", "warning": "#925C00", "critical": "#C43A3A",
         "cal_private": "#18736C", "cal_work": "#4E5DA6",
         "heat": "#B35A1F",
@@ -439,14 +441,22 @@ class Theme:
     NIGHT_DEFAULTS: ClassVar[dict[str, str]] = {
         "bg": "#000000", "text": "#D08A30", "muted": "#8A5A22", "hairline": "#2A1D0E",
     }
+    # STANDBY, FOCUS and the boot screen (it builds STANDBY's) with "Light"
+    # chosen: dark, with a berry accent bright enough for the dark ground
+    # and the light theme's gold touch glow.
+    LIGHT_STANDBY_DEFAULTS: ClassVar[dict[str, str]] = {"accent": "#D182B4",
+                                                         "touch": "#B77616"}
 
     def __init__(self, config: Config):
         dark = {**self.DEFAULTS, **(config.get("theme") or {})}
         light = {**dark, **self.LIGHT_DEFAULTS, **(config.get("theme_light") or {})}
         night = {**dark, **self.NIGHT_DEFAULTS, **(config.get("theme_night") or {})}
+        light_standby = {**dark, **self.LIGHT_STANDBY_DEFAULTS,
+                         **(config.get("theme_light_standby") or {})}
         self.palettes = {name: {key: hex_to_rgb(value) for key, value in palette.items()}
                          for name, palette in (("dark", dark), ("light", light),
-                                               ("night", night))}
+                                               ("night", night),
+                                               ("light_standby", light_standby))}
         self.name = ""
         self.use("dark")
         sans = config.get("typography.sans", "IBM Plex Sans")
@@ -466,6 +476,7 @@ class Theme:
             "value": self._font(mono, 56),
             "unit": self._font(sans, 28),
             "label": self._font(sans, 28),
+            "card_title": self._font(sans, 28, bold=True),
             "title": self._font(sans, 30, bold=True),
             "host": self._font(sans, 34),
             "event": self._font(sans, 28),
@@ -483,7 +494,8 @@ class Theme:
         }
 
     def use(self, name: str) -> None:
-        """Switch the colours to palette name ("dark", "light" or "night")."""
+        """Switch the colours to palette name ("dark", "light", "night" or
+        "light_standby")."""
         if name != self.name:
             for key, value in self.palettes[name].items():
                 setattr(self, key, value)
@@ -758,7 +770,7 @@ class Painter:
         else:
             pygame.draw.rect(self.s, self.t.surface, rect, border_radius=12)
         pygame.draw.rect(self.s, self.t.hairline, rect, width=1, border_radius=12)
-        self.text("label", title, title_colour or self.t.accent,
+        self.text("card_title", title, title_colour or self.t.accent,
                   (rect.x + 24, rect.y + 16))
         return pygame.Rect(rect.x + 24, rect.y + 52, rect.w - 48, rect.h - 68)
 
@@ -1593,7 +1605,7 @@ class Painter:
                 box = layer.get_rect()
                 pygame.draw.rect(layer, (*t.surface, fill), box, border_radius=12)
                 pygame.draw.rect(layer, t.hairline, box, width=1, border_radius=12)
-                self.text("label", title, t.accent, (24, 16))
+                self.text("card_title", title, t.accent, (24, 16))
                 inner = pygame.Rect(24, 52, box.w - 48, box.h - 68)
                 if part == "calendar":
                     for i in range(max(1, inner.h // 52)):
@@ -1921,13 +1933,13 @@ class Painter:
         # quadratic one left ΔE 1-3, enough as light on a dark panel, lost
         # as a tint on a bright one; linear 6-8 (2026-11-26).
         falloff = 1 if self.t.name == "light" else 2
-        if self._glow is None or self._glow_key != (self.t.accent, falloff):
-            self._glow_key = (self.t.accent, falloff)
+        if self._glow is None or self._glow_key != (self.t.touch, falloff):
+            self._glow_key = (self.t.touch, falloff)
             r = self.GLOW_RADIUS
             sprite = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
             for i in range(r, 0, -2):
                 alpha = int(210 * (1 - i / r) ** falloff)
-                pygame.draw.circle(sprite, (*self.t.accent, alpha), (r, r), i)
+                pygame.draw.circle(sprite, (*self.t.touch, alpha), (r, r), i)
             self._glow = sprite
         return self._glow
 
@@ -1950,7 +1962,7 @@ class Painter:
                 continue
             size = self.TRAIL_STEP * max(1, round(
                 2 * self.GLOW_RADIUS * (0.75 - 0.4 * t) / self.TRAIL_STEP))
-            key = (size, self.t.accent, self.t.name)
+            key = (size, self.t.touch, self.t.name)
             sprite = self._trail_sprites.get(key)
             if sprite is None:
                 sprite = pygame.transform.smoothscale(self._glow_sprite(), (size, size))
@@ -2026,7 +2038,7 @@ FOCUS_LAST_PATH = FEED_PATH.with_name("focus_last")
 SETTING_LEVELS = ("standby", "active", "night_peek", "focus")   # brightness, 0.05..1
 SETTING_TIMES = ("night_start", "night_end")                # "HH:MM"
 CONTRASTS = ("normal", "high")
-THEMES = ("dark", "light")                                  # ACTIVE only
+THEMES = ("dark", "light")                    # ACTIVE; light: STANDBY's accent
 SETTING_CHOICES = {"contrast": CONTRASTS, "theme": THEMES}
 
 
@@ -3107,10 +3119,15 @@ class App:
         self.shift = shift_offset(int(wall.timestamp() // 60), self.shift_px)
         # The light theme is for reading ACTIVE in a bright room; standby,
         # boot, the power screen and ACTIVE at night stay dark, the night
-        # peek is amber.
+        # peek is amber. Standby and the focus screen take the light
+        # theme's accent and touch glow, and so does the boot screen, which
+        # builds the standby screen.
         light = (self.mode == ACTIVE and self.overlay != "busy" and not self.night
                  and self.settings["theme"] == "light")
-        p.t.use("light" if light else "night" if self.mode == NIGHT_PEEK else "dark")
+        berry = (self.mode in (STANDBY, FOCUS, BOOT) and not self.night
+                 and self.settings["theme"] == "light")
+        p.t.use("light" if light else "light_standby" if berry
+                else "night" if self.mode == NIGHT_PEEK else "dark")
         # Layered the page goes onto the transparent layer, the glow into
         # its canvas only (present puts them together).
         self.layered = p.layered = self.glow_layer() > 0
@@ -3640,7 +3657,7 @@ def snapshot(app: App, out_dir: Path) -> int:
         print(path)
     app.focus = app.focus_done = None
     # The light theme of ACTIVE (options page), not saved: pages, details,
-    # options and the critical banner, plus standby to show it stays dark.
+    # options and the critical banner, plus standby: dark, berry accent.
     app.settings["theme"] = "light"
     for name, mode, page, overlay, action, wall, data in (
             ("standby", STANDBY, 0, None, None, day, fresh(base, day)),

@@ -267,7 +267,10 @@ DESK_DISPLAY_STATE=file://$PWD/eos/desk-display/mock_state.json \
 ```
 
 Colours: all in `theme` in `desk.yml` (accent is teal), the light
-palette of `ACTIVE` in `theme_light`, the night peek's in `theme_night`;
+palette of `ACTIVE` in `theme_light` (accent berry, touch glow gold),
+the berry accent and gold touch glow it gives standby, the focus screen
+and boot in `theme_light_standby`, the night
+peek's in `theme_night`;
 restart or re-render snapshots after a change. The snapshots render
 `ACTIVE` light too (`light-*`).
 
@@ -600,7 +603,8 @@ tap or swipe, which wakes as from `STANDBY` (day: `ACTIVE`) or `NIGHT`
 
 Options page: the theme of `ACTIVE` (Dark / Light in the header; light is
 for a sunlit room where the dark one no longer reads, `STANDBY`, night,
-boot and the power screen stay dark), brightness of standby, active,
+boot and the power screen stay dark, standby, the focus screen and boot
+then with a berry accent), brightness of standby, active,
 night peek and the focus screen (5 % steps, the panel shows a new level
 for 2 s), night start
 and end (15 min steps) and the standby contrast (`high`: no grey text on

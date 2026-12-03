@@ -37,7 +37,9 @@ display:
   standby_contrast: normal
   # Colours of ACTIVE: "dark" (theme) or "light" (theme_light), for a room
   # so bright that the dark one no longer reads. Standby, night, boot and
-  # the power screen always stay dark. Also on the options page.
+  # the power screen always stay dark; with "light" standby, the focus
+  # screen and boot take a berry accent and the gold touch glow
+  # (theme_light_standby). Also on the options page.
   active_theme: dark
 
 source:
@@ -205,6 +207,8 @@ theme:
   # Eos accent: card titles and the active pager dot. Teal, desaturated so it
   # is not mistaken for the green "ok" next to it (the rack's "teal").
   accent: "#3FA7A0"
+  # Touch feedback glow (animation.touch).
+  touch: "#3FA7A0"
   ok: "#4E9A6A"
   warning: "#E0A32E"
   critical: "#E04F4F"
@@ -234,14 +238,20 @@ theme_light:
   # key falls back to the built-in light default. Checked 2026-11-25 (WCAG
   # contrast, without the glow; with it see display.active_glow): text and
   # muted on bg and surface >= 5.5, accent and warning as text >= 4.9, bg on
-  # accent (selected segment) 5.0, banner and shutdown labels on critical
+  # accent (selected segment) 5.7, banner and shutdown labels on critical
   # >= 3.4 (bold 32 px).
   bg: "#EEF0F3"
   surface: "#FFFFFF"
   hairline: "#C9CED5"
   text: "#15181C"
   muted: "#59616B"
-  accent: "#18736C"
+  # Berry, to go with the dawn glows: warm hues are taken by warning,
+  # heat and critical. CIELAB hue 340, ΔE 50 from critical (protan 46,
+  # deutan 51, tritan 36; the teal before: protan 21). On bg 5.7, on a
+  # card 6.5, over the glow 4.7 (2026-11-26).
+  accent: "#993A7B"
+  # Gold, like the glows; around the fingertip ΔE ~10 (teal 8).
+  touch: "#B77616"
   ok: "#2F7D4E"
   warning: "#925C00"
   critical: "#C43A3A"
@@ -266,6 +276,18 @@ theme_light:
   boot_glow_2: "#FEAAB5"
   boot_glow_3: "#FFAD91"
 
+theme_light_standby:
+  # STANDBY, the focus screen and the boot screen with
+  # display.active_theme "light": theme with these keys laid over, so the
+  # ground stays dark. Berry as in theme_light, lighter for the dark
+  # ground: on bg 6.5, on a card 6.0 (teal 6.3 and 5.7), bg on it (focus
+  # done buttons) 6.5; ΔE 49 from critical (protan 42, deutan 48,
+  # tritan 47).
+  accent: "#D182B4"
+  # theme_light's gold; on the dark ground around the fingertip ΔE 3.3
+  # (teal 2.7).
+  touch: "#B77616"
+
 theme_night:
   # NIGHT_PEEK only: warm amber on pure black, no blue, laid over theme. The
   # clock emits ~40 % of the light of theme's text (relative luminance 0.32
@@ -282,9 +304,9 @@ animation:
   # run at night.
   # One flip of the clock.
   flip: 600ms
-  # Touch feedback: a soft accent glow where the finger lands, blooming and
-  # fading (the rack panel shows a crisp ring instead), in the light theme
-  # with a flatter falloff, so it shows around the finger. A moving finger
+  # Touch feedback: a soft glow (theme.touch) where the finger lands,
+  # blooming and fading (the rack panel shows a crisp ring instead), in the
+  # light theme with a flatter falloff, so it shows around the finger. A moving finger
   # leaves a trail that fades and thins over the same time, like a comet's
   # tail; the landing glow gives way to it over input.swipe_px.
   touch: 400ms
