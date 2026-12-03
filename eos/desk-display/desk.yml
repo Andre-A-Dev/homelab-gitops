@@ -70,6 +70,14 @@ source:
   # ("Work calendar 2 h old"); four missed refreshes. A calendar that never
   # loaded shows at once ("Work calendar: no data").
   calendar_stale_after: 1h
+  # The Gitea page (see gitea): board and contributions from the Gitea API
+  # through Caddy, with Eos's own read-only token DESK_GITEA_TOKEN and the
+  # repository DESK_GITEA_REPO (owner/name); environment only, like the
+  # calendars. Without both there is no page.
+  gitea_url: https://git.home
+  # About a dozen GETs per refresh. A failure waits for the next refresh: a
+  # hanging Gitea would hold up the homelab cycle.
+  gitea_refresh: 10m
 
 feed:
   # Notification centre (tap on the alert summary or the banner): alerts as
@@ -198,6 +206,21 @@ heating:
   # not. Age of the exporter's own timestamp: it writes every minute
   # (2026-11-25), so older than this means it stopped; the card titles say so.
   stale_after: 5m
+
+gitea:
+  # The last page in ACTIVE, there only with a Gitea token (see source).
+  # Board: the project ID in DESK_GITEA_REPO (the number in its URL).
+  project: 1
+  # The column whose first titles the page shows, and the column that
+  # counts the board's closed issues instead of its open ones: a closed
+  # issue stays in its column until it is moved.
+  progress_column: In progress
+  done_column: Done
+  # Open issues due within this many days or overdue are listed, the one
+  # reminder of a due date (no push, nothing on STANDBY).
+  due_days: 30
+  # Six missed refreshes: the card titles say how old the data is.
+  stale_after: 1h
 
 input:
   # A touch belongs to its first finger: further fingers neither move its

@@ -1,4 +1,4 @@
-"""desk-display data sources: Prometheus, Alertmanager and calendars.
+"""desk-display data sources: Prometheus, Alertmanager, calendars and Gitea.
 
 Eos collects its own data instead of asking a collector on Mnemosyne, so no
 service there has to hold or relay calendar data or credentials. Runs in a
@@ -6,8 +6,9 @@ background thread of the client (Collector), so a slow or dead network never
 stalls the render loop.
 
 Builds the document mock_state.json shows: overall, hosts, alerts, climate,
-climate_history, system_history, heating, rooms, calendar. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
-calendars from Nextcloud over CalDAV with Eos's own app password.
+climate_history, system_history, heating, rooms, calendar, gitea. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
+calendars from Nextcloud over CalDAV with Eos's own app password; board and
+contributions from the Gitea API with Eos's own read-only token.
 
 Query helpers and the alert filter follow
 mnemosyne/stacks/rack-display/collector/app.py. They move to shared/ once
@@ -425,6 +426,88 @@ def basic_auth(user: str, password: str) -> str | None:
 
 
 # --------------------------------------------------------------------------
+# Gitea
+# --------------------------------------------------------------------------
+# Board and contributions of the Gitea page, with a read-only token of Eos's
+# own (revocable for Eos alone, never logged).
+
+GITEA_PAGE = 50            # Gitea's largest page (MAX_RESPONSE_ITEMS default)
+GITEA_TOP = 5              # open issues per column kept for the page
+CONTRIBUTION_WEEKS = 53    # the grid: this week and the 52 before it
+
+
+def _gitea(base: str, path: str, token: str) -> tuple[Any, int | None]:
+    """One GET under /api/v1: the JSON body and X-Total-Count (None without).
+    Raises on failure: the caller keeps the last good copy."""
+    request = urllib.request.Request(f"{base}/api/v1/{path}",
+                                     headers={"Authorization": f"token {token}"})
+    with urllib.request.urlopen(request, timeout=5.0) as response:
+        total = response.headers.get("X-Total-Count")
+        return json.loads(response.read()), int(total) if total else None
+
+
+def _open_issues(base: str, path: str, token: str) -> list[dict]:
+    """Every open issue of one board column, page by page."""
+    issues, page = [], 1
+    while True:
+        items, total = _gitea(base, f"{path}?state=open&limit={GITEA_PAGE}&page={page}",
+                              token)
+        issues += items
+        if not items or len(issues) >= (total or 0):
+            return issues
+        page += 1
+
+
+def contribution_days(heatmap: list[dict], today: date) -> dict:
+    """Gitea's heatmap (15 min buckets, Unix seconds) as contributions per
+    local day: {"start": ISO date of a Monday, "days": [count, ...]} up to
+    today, CONTRIBUTION_WEEKS weeks."""
+    start = today - timedelta(days=today.weekday() + 7 * (CONTRIBUTION_WEEKS - 1))
+    days = [0] * ((today - start).days + 1)
+    for bucket in heatmap:
+        try:
+            index = (datetime.fromtimestamp(float(bucket["timestamp"])).date() - start).days
+            count = int(bucket["contributions"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if 0 <= index < len(days):
+            days[index] += count
+    return {"start": start.isoformat(), "days": days}
+
+
+def fetch_gitea(base: str, repo: str, project: int, token: str) -> dict:
+    """The board of one repository project and the token owner's
+    contributions: {"columns": [{"title", "open", "closed", "issues"}],
+    "due": [{"number", "title", "due"}], "contributions": {...}}.
+
+    Per column the open issues (all of them, for their due dates; the first
+    GITEA_TOP go into "issues", in board order) and the closed count, from
+    X-Total-Count: the column endpoint lists closed issues too, and a closed
+    one stays in its column until moved. "due" is every open issue with a
+    due date, as Gitea gives it: a date, stored as the end of that day in
+    UTC, so only its date part counts. The client picks what is due soon."""
+    login = _gitea(base, "user", token)[0]["login"]
+    columns, due = [], []
+    listed, _ = _gitea(base, f"repos/{repo}/projects/{project}/columns", token)
+    for column in sorted(listed, key=lambda c: c.get("sorting", 0)):
+        path = f"repos/{repo}/projects/{project}/columns/{column['id']}/issues"
+        issues = [issue for issue in _open_issues(base, path, token)
+                  if not issue.get("pull_request")]
+        _, closed = _gitea(base, f"{path}?state=closed&limit=1", token)
+        columns.append({
+            "title": column.get("title", "?"), "open": len(issues), "closed": closed or 0,
+            "issues": [{"number": issue["number"], "title": issue.get("title", "")}
+                       for issue in issues[:GITEA_TOP]],
+        })
+        due += [{"number": issue["number"], "title": issue.get("title", ""),
+                 "due": issue["due_date"][:10]}
+                for issue in issues if issue.get("due_date")]
+    heatmap, _ = _gitea(base, f"users/{urllib.parse.quote(login)}/heatmap", token)
+    return {"columns": columns, "due": sorted(due, key=lambda item: item["due"]),
+            "contributions": contribution_days(heatmap, date.today())}
+
+
+# --------------------------------------------------------------------------
 # notification feed
 # --------------------------------------------------------------------------
 # Entries: {"at": Unix time, "kind", "title", "detail", "severity"}, plus
@@ -679,9 +762,10 @@ class Collector:
     """Refreshes homelab, climate and heating every `refresh`, calendars
     every `calendar_refresh`, the climate history and, with `system_host`,
     that host's system history every `history_refresh`,
-    the feed's backups, updates and deploys every `feed_refresh`, each
-    keeping its last good copy on failure. Alerts enter the feed log
-    (`feed_path`) with every homelab refresh."""
+    the feed's backups, updates and deploys every `feed_refresh`, and with
+    `gitea` (url, repo, project, token) the Gitea page every
+    `gitea_refresh`, each keeping its last good copy on failure. Alerts
+    enter the feed log (`feed_path`) with every homelab refresh."""
 
     def __init__(self, prometheus: str, alertmanager: str, hosts: list[dict],
                  calendars: dict[str, str], refresh: float,
@@ -689,7 +773,8 @@ class Collector:
                  history_refresh: float = 300.0, feed_path: Path | None = None,
                  feed_span: float = 7 * 86400, feed_refresh: float = 300.0,
                  feed_hide_stacks: frozenset[str] = frozenset(),
-                 system_host: str = ""):
+                 system_host: str = "", gitea: tuple[str, str, int, str] | None = None,
+                 gitea_refresh: float = 600.0):
         self.prometheus = prometheus.rstrip("/")
         self.alertmanager = alertmanager.rstrip("/")
         self.hosts = hosts
@@ -719,6 +804,10 @@ class Collector:
         # A failed fetch keeps the last copy; this lets the client say how old
         # it is instead of showing old data as current.
         self.calendar_updated: dict[str, float | None] = dict.fromkeys(calendars)
+        # (url, repo, project, token); the token is never logged.
+        self.gitea_source = gitea
+        self.gitea_refresh = gitea_refresh
+        self.gitea: dict | None = None
         self._stop = threading.Event()
 
     def start(self) -> None:
@@ -745,10 +834,12 @@ class Collector:
                 document["system_history"] = self.system_history
             if self.feed is not None:
                 document["feed"] = self.feed
+            if self.gitea is not None:
+                document["gitea"] = self.gitea
             return document, self.homelab_at
 
     def _run(self) -> None:
-        next_calendar = next_history = next_feed = 0.0
+        next_calendar = next_history = next_feed = next_gitea = 0.0
         while not self._stop.is_set():
             # A dead thread would freeze the panel on old data, so nothing
             # may end this loop but stop().
@@ -756,6 +847,11 @@ class Collector:
                 if self.calendar_urls and time.monotonic() >= next_calendar:
                     next_calendar = time.monotonic() + self.calendar_refresh
                     self.refresh_calendars()
+                # Like the calendars, a failure waits for the next refresh:
+                # a hanging Gitea would hold up every homelab cycle.
+                if self.gitea_source and time.monotonic() >= next_gitea:
+                    next_gitea = time.monotonic() + self.gitea_refresh
+                    self.refresh_gitea()
                 self.refresh_homelab()
                 # A failed fetch is retried on the next cycle, not after
                 # history_refresh: at boot the network may not be up yet.
@@ -841,6 +937,21 @@ class Collector:
         with self.lock:
             self.history, self.system_history = history, system
         return True
+
+    def refresh_gitea(self) -> None:
+        url, repo, project, token = self.gitea_source
+        try:
+            gitea = fetch_gitea(url, repo, project, token)
+        except Exception as exc:  # noqa: BLE001 - any failure keeps the last copy
+            # The type and an HTTP status only, as for the calendars.
+            detail = type(exc).__name__
+            if getattr(exc, "code", None):
+                detail += f" {exc.code}"
+            LOG.warning("gitea: fetch failed (%s), keeping last copy", detail)
+            return
+        gitea["updated"] = time.time()
+        with self.lock:
+            self.gitea = gitea
 
     def refresh_calendars(self) -> None:
         for name, url in self.calendar_urls.items():

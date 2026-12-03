@@ -219,11 +219,19 @@ class State:
     def heating(self) -> dict:
         return self.data.get("heating") or {}
 
+    @property
+    def gitea(self) -> dict:
+        return self.data.get("gitea") or {}
+
     def pages(self) -> tuple[str, ...]:
-        """ACTIVE pages: the heating page only while the controller heats."""
+        """ACTIVE pages: the heating page only while the controller heats,
+        the Gitea page only with Gitea data (a token on Eos)."""
+        pages = PAGES
         if reading(self.heating, "mode") in HEATING_MODES:
-            return (*PAGES, "heating")
-        return PAGES
+            pages = (*pages, "heating")
+        if self.gitea:
+            pages = (*pages, "gitea")
+        return pages
 
     @property
     def rooms(self) -> list[dict]:
@@ -628,6 +636,10 @@ class Frame:
     focus: tuple[float, float] | None = None   # focus timer: seconds left, of total
     wlan: str | None = None      # "WLAN -66 dBm", only while no data comes
     clock_tap: bool = False      # a tap on the clock opens the focus dialog
+    gitea_stale_after: float = 3600.0
+    due_days: int = 30           # the Gitea page lists issues due within this
+    progress_column: str = "In progress"    # board column whose titles it shows
+    done_column: str = "Done"    # board column that counts the closed issues
 
     @property
     def stale(self) -> bool:
@@ -787,6 +799,8 @@ class Painter:
         self._mids: dict[str, int] = {}
         # Trend lines per overlay: name -> (history, key, layers), see trend_lines().
         self._trends: dict[str, tuple] = {}
+        # (days, palette, surface) of the contribution grid, see contribution_grid().
+        self._grid: tuple | None = None
         self.width, self.height = surface.get_size()
         # Cards end here; the footer below starts with a hairline.
         self.content_bottom = self.height - 108
@@ -1199,6 +1213,156 @@ class Painter:
         if reading(room, "window_open"):
             image = self.icon("wind", 30, self.t.warning)
             self.s.blit(image, image.get_rect(center=(col.right - 16, mid)))
+
+    # Contribution grid: 53 columns of 15 px fit beside the figures, seven
+    # rows under the month labels in a card of GITEA_GRID_H.
+    CELL, CELL_GAP = 12, 3
+    GITEA_GRID_H = 204
+    GITEA_ROW = 44
+    PROGRESS_MAX = 3
+    DUE_SOON = 7                 # due within this many days: in amber
+
+    def gitea(self, state: State, f: Frame, top: int) -> None:
+        """Contributions, board counters, what is in progress and what is
+        due, from Gitea (sources.fetch_gitea). A page only with Gitea data,
+        see State.pages; no taps."""
+        data = state.gitea
+        note, colour = "", None
+        updated = reading(data, "updated")
+        if updated is not None and f.wall.timestamp() - updated > f.gitea_stale_after:
+            note = f" · {age_text(f.wall.timestamp() - updated)} old"
+            colour = self.t.warning
+        grid = pygame.Rect(64, top, self.width - 128, self.GITEA_GRID_H)
+        self.contributions(data.get("contributions") or {},
+                           self.card(grid, "Contributions" + note, colour))
+        y = grid.bottom + 16
+        left = pygame.Rect(64, y, 400, self.content_bottom - y)
+        right = pygame.Rect(left.right + 32, y, self.width - 64 - left.right - 32, left.h)
+        self.board(data, f, self.card(left, "Board" + note, colour))
+        self.progress(data, f, self.card(right, f.progress_column + note, colour))
+
+    def contributions(self, data: dict, box: pygame.Rect) -> None:
+        """A column per week from Monday, the newest on the right, month
+        labels above; beside it the last 7 days and the year as figures."""
+        days = data.get("days") or []
+        try:
+            start = datetime.fromisoformat(data["start"])
+        except (KeyError, TypeError, ValueError):
+            self.text("event", "No data", self.t.muted, box.topleft)
+            return
+        step = self.CELL + self.CELL_GAP
+        month = start.month
+        for week in range(1, math.ceil(len(days) / 7)):
+            monday = start + timedelta(days=7 * week)
+            if monday.month != month:
+                self.tick(f"{monday:%b}", (box.x + week * step, box.y - 4), "topleft")
+                month = monday.month
+        grid = self.contribution_grid(days)
+        self.s.blit(grid, (box.x, box.bottom - grid.get_height()))
+        x = box.x + grid.get_width() + 40
+        self.measure(x, box.y + 18, str(sum(days[-7:])), "in 7 days")
+        self.text("label", f"{sum(days)} in a year", self.t.muted, (x, box.y + 78))
+
+    def contribution_grid(self, days: list) -> pygame.Surface:
+        """The cells, drawn once per document and palette. Four shades of
+        the accent split the active days into quarters, so one busy day
+        does not leave the rest of the year in the faintest shade."""
+        cached = self._grid
+        if cached and cached[0] is days and cached[1] == self.t.name:
+            return cached[2]
+        step = self.CELL + self.CELL_GAP
+        weeks = max(1, math.ceil(len(days) / 7))
+        grid = pygame.Surface((weeks * step - self.CELL_GAP, 7 * step - self.CELL_GAP),
+                              pygame.SRCALPHA)
+        active = sorted(count for count in days if count > 0)
+        cuts = [active[int(len(active) * q)] for q in (0.25, 0.5, 0.75)] if active else []
+        shades = [self.t.hairline] + [
+            tuple(round(s + (a - s) * k) for s, a in zip(self.t.surface, self.t.accent))
+            for k in (0.3, 0.55, 0.8, 1.0)]
+        for i, count in enumerate(days):
+            level = 0 if count <= 0 else 1 + sum(count > cut for cut in cuts)
+            week, weekday = divmod(i, 7)
+            pygame.draw.rect(grid, shades[level],
+                             (week * step, weekday * step, self.CELL, self.CELL),
+                             border_radius=3)
+        self._grid = (days, self.t.name, grid)
+        return grid
+
+    def board(self, data: dict, f: Frame, box: pygame.Rect) -> None:
+        """Open issues per column, in board order; the done column counts
+        the board's closed issues instead: a closed issue stays in the
+        column it was in until it is moved."""
+        columns = data.get("columns") or []
+        if not columns:
+            self.text("event", "No board data", self.t.muted, box.topleft)
+            return
+        closed = sum(int(column.get("closed") or 0) for column in columns)
+        for i, column in enumerate(columns[:max(1, box.h // self.GITEA_ROW)]):
+            mid = box.y + i * self.GITEA_ROW + 18
+            title = str(column.get("title", "?"))
+            done = title == f.done_column
+            colour = self.t.muted if done else self.t.text
+            self.text("event", title, colour, (box.x, mid), "midleft", max_width=box.w - 90)
+            self.text("room_temp", str(closed if done else int(column.get("open") or 0)),
+                      colour, (box.right, mid), "midright")
+
+    def progress(self, data: dict, f: Frame, box: pygame.Rect) -> None:
+        """The first issues of the progress column, then the open issues due
+        within due_days or overdue: the one reminder of a due date (no push,
+        nothing on STANDBY). Due issues keep at least two lines."""
+        column = next((c for c in data.get("columns") or []
+                       if c.get("title") == f.progress_column), {})
+        issues = column.get("issues") or []
+        today = f.wall.date()
+        due = []
+        for item in data.get("due") or []:
+            try:
+                day = datetime.fromisoformat(item["due"]).date()
+            except (KeyError, TypeError, ValueError):
+                continue
+            if (day - today).days <= f.due_days:
+                due.append((day, item))
+        row = self.GITEA_ROW
+        # The last line needs its text (36 px), not a whole row; one row
+        # goes to the "Due" header.
+        rows = (box.h + row - 36) // row - (1 if due else 0)
+        shown = max(1, min(len(issues), self.PROGRESS_MAX))
+        due_rows = min(len(due), max(2, rows - shown)) if due else 0
+        y = box.y
+        if not issues:
+            self.text("event", "Nothing in progress", self.t.muted, (box.x, y + 18), "midleft")
+        for issue in issues[:min(shown, rows - due_rows)]:
+            self.issue_line(box, y, issue)
+            y += row
+        if not issues:
+            y += row
+        if not due:
+            return
+        head = self.text("agenda_day", "Due", self.t.muted, (box.x, y + 4))
+        pygame.draw.line(self.s, self.t.hairline, (head.right + 14, head.centery),
+                         (box.right, head.centery))
+        y += row
+        more = len(due) - due_rows + 1 if len(due) > due_rows else 0
+        when_w = self.t.fonts["label"].size("Wed 30 Sep")[0] + 20
+        for day, item in due[:due_rows - (1 if more else 0)]:
+            days = (day - today).days
+            colour = (self.t.critical if days < 0 else
+                      self.t.warning if days <= self.DUE_SOON else self.t.muted)
+            when = ("Overdue" if days < 0 else "Today" if days == 0
+                    else f"{day:%a} {day.day} {day:%b}")
+            self.text("label", when, colour, (box.x, y + 18), "midleft")
+            self.issue_line(box, y, item, indent=when_w)
+            y += row
+        if more:
+            self.text("label", f"+{more} more", self.t.muted, (box.x, y + 18), "midleft")
+
+    def issue_line(self, box: pygame.Rect, y: int, issue: dict, indent: int = 0) -> None:
+        """"#93  Title", the title cut to the card."""
+        x = box.x + indent
+        self.text("label", f"#{issue.get('number', '?')}", self.t.muted, (x, y + 18), "midleft")
+        x += self.t.fonts["label"].size("#000")[0] + 16
+        self.text("event", str(issue.get("title", "?")), self.t.text, (x, y + 18), "midleft",
+                  max_width=box.right - x)
 
     TREND_SPAN = 24 * 3600
     # Line width; the usual 2 px is ~0.24 mm on the panel, too thin from the desk.
@@ -2679,6 +2843,14 @@ class App:
                                 name, name)
             calendar_auth = basic_auth(os.environ.get("DESK_CALENDAR_USER", ""),
                                        os.environ.get("DESK_CALENDAR_PASSWORD", ""))
+            # The Gitea page: Eos's read-only token and the repository
+            # (owner/name, the owner is the login name), environment only
+            # like the calendars. Without both there is no page.
+            gitea_token = os.environ.get("DESK_GITEA_TOKEN", "")
+            gitea_repo = os.environ.get("DESK_GITEA_REPO", "")
+            gitea = ((str(config.get("source.gitea_url", "https://git.home")).rstrip("/"),
+                      gitea_repo, int(config.get("gitea.project", 1)), gitea_token)
+                     if gitea_token and gitea_repo else None)
             self.source = LiveSource(Collector(
                 prometheus=config.get("source.prometheus_url", "https://prometheus.home"),
                 alertmanager=config.get("source.alertmanager_url",
@@ -2694,12 +2866,18 @@ class App:
                 feed_refresh=parse_duration(config.get("feed.refresh"), 300.0),
                 feed_hide_stacks=frozenset(config.get("feed.hide_stacks") or ()),
                 system_host=str(config.get("source.system_host", "") or ""),
+                gitea=gitea,
+                gitea_refresh=parse_duration(config.get("source.gitea_refresh"), 600.0),
             ))
         self.stale_after = parse_duration(config.get("source.stale_after"), 120.0)
         self.calendar_stale_after = parse_duration(
             config.get("source.calendar_stale_after"), 3600.0)
         self.climate_stale_after = parse_duration(config.get("climate.stale_after"), 2700.0)
         self.heating_stale_after = parse_duration(config.get("heating.stale_after"), 300.0)
+        self.gitea_stale_after = parse_duration(config.get("gitea.stale_after"), 3600.0)
+        self.due_days = int(config.get("gitea.due_days", 30))
+        self.progress_column = str(config.get("gitea.progress_column", "In progress"))
+        self.done_column = str(config.get("gitea.done_column", "Done"))
         self.co2_warning = float(config.get("climate.co2_warning", 1000))
         self.co2_critical = float(config.get("climate.co2_critical", 1400))
         self.active_timeout = parse_duration(config.get("timeouts.active"), 60.0)
@@ -3417,6 +3595,10 @@ class App:
             clock_tap=(self.mode == ACTIVE and not self.overlay and not self.night
                        and not self.focus_done),
             wlan=self.wlan_probe() if state_age > self.stale_after else None,
+            gitea_stale_after=self.gitea_stale_after,
+            due_days=self.due_days,
+            progress_column=self.progress_column,
+            done_column=self.done_column,
         )
         p = self.painter
         p.hits.clear()                    # this frame's tap targets, see press()
@@ -3853,6 +4035,8 @@ def snapshot(app: App, out_dir: Path) -> int:
             module["updated"] = wall.timestamp() - 240
         if data.get("heating"):
             data["heating"]["updated"] = wall.timestamp() - 30
+        if data.get("gitea"):
+            data["gitea"]["updated"] = wall.timestamp() - 120
         for name in data.get("calendar_updated") or {}:
             data["calendar_updated"][name] = wall.timestamp() - 300
         return data
@@ -3883,7 +4067,16 @@ def snapshot(app: App, out_dir: Path) -> int:
         data["watchdog"], data["alerts"], data["overall"] = False, [], "ok"
         return data
 
+    def gitea_stale(data: dict) -> dict:
+        """Gitea unreachable for 2 h; nothing in progress, nothing due."""
+        data["gitea"]["updated"] = day.timestamp() - 2 * 3600
+        progress = data["gitea"]["columns"][2]
+        progress["open"], progress["issues"], data["gitea"]["due"] = 0, [], []
+        return data
+
     flip = app.painter.flip
+    # After home, homelab and, in the mock's heating mode, heating.
+    gitea_page = State(data=base).pages().index("gitea")
     turn = datetime(2026, 11, 16, 22, 0)
 
     # name, mode, page, wall clock, state document, seconds since last poll,
@@ -3894,6 +4087,9 @@ def snapshot(app: App, out_dir: Path) -> int:
         ("active-homelab", ACTIVE, 1, day, fresh(base, day), 0, None),
         ("active-heating", ACTIVE, 2, day, fresh(base, day), 0, None),
         ("active-heating-stale", ACTIVE, 2, day, heating_stale(fresh(base, day)), 0, None),
+        ("active-gitea", ACTIVE, gitea_page, day, fresh(base, day), 0, None),
+        ("active-gitea-stale", ACTIVE, gitea_page, day, gitea_stale(fresh(base, day)), 0, None),
+        ("active-gitea-critical", ACTIVE, gitea_page, day, critical(fresh(base, day)), 0, None),
         ("night-peek", NIGHT_PEEK, 0, night, fresh(base, night), 0, None),
         ("night-peek-evening", NIGHT_PEEK, 0, evening, fresh(base, evening), 0, None),
         ("active-critical", ACTIVE, 0, day, critical(fresh(base, day)), 0, None),
@@ -4000,6 +4196,7 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-home", ACTIVE, 0, None, None, day, fresh(base, day)),
             ("active-homelab", ACTIVE, 1, None, None, day, fresh(base, day)),
             ("active-heating", ACTIVE, 2, None, None, day, fresh(base, day)),
+            ("active-gitea", ACTIVE, gitea_page, None, None, day, fresh(base, day)),
             ("active-critical", ACTIVE, 0, None, None, day, critical(fresh(base, day))),
             ("active-stale", ACTIVE, 0, None, None, day, stale(fresh(base, day))),
             ("active-week", ACTIVE, 0, "week", None, day, fresh(base, day)),

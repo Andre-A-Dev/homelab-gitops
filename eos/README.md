@@ -35,6 +35,7 @@ background thread of the client, so a slow network never stalls the clock:
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
 | rooms            | Prometheus, Tado Exporter (scraped every minute)        | 15 s  |
 | calendar         | Nextcloud, CalDAV `REPORT`, two calendars               | 15 min |
+| gitea            | Gitea API, read-only token: one project board, contributions | 10 min |
 
 Prometheus and Alertmanager are read through Caddy (`prometheus.home`,
 `alertmanager.home`; LAN only, GET only). Why on Eos and not a collector on
@@ -65,7 +66,7 @@ Screens:
 | Screen       | When                                | Brightness |
 |--------------|-------------------------------------|------------|
 | `STANDBY`    | daytime, after `timeouts.active`    | 15 %       |
-| `ACTIVE`     | touch; pages `home`, `homelab`, `heating` (heating season); at night a swipe in the peek, until `timeouts.active`, then `NIGHT` | 100 %, at night the standby level |
+| `ACTIVE`     | touch; pages `home`, `homelab`, `heating` (heating season), `gitea` (with a Gitea token); at night a swipe in the peek, until `timeouts.active`, then `NIGHT` | 100 %, at night the standby level |
 | `NIGHT`      | `night.start` to `night.end`        | 0          |
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
 | `DARK`       | moon in the `ACTIVE` footer, until the next tap | 0 |
@@ -196,6 +197,8 @@ read -sx DESK_CALENDAR_PRIVATE_URL     # Nextcloud: calendar ⋯ → "Copy priva
 read -sx DESK_CALENDAR_WORK_URL
 read -x  DESK_CALENDAR_USER
 read -sx DESK_CALENDAR_PASSWORD        # app password "eos-desk-display"
+read -sx DESK_GITEA_TOKEN              # Gitea page: read-only token
+read -x  DESK_GITEA_REPO               # owner/name
 DESK_DISPLAY_BACKEND=window .venv/bin/python3 eos/desk-display/desk_client.py
 ```
 
@@ -459,6 +462,48 @@ the deploys) and are complete however long Eos was off. Stacks in
 `feed.hide_stacks` (`jobiris`) appear only as a count ("1 stack"). Not in
 the feed: Diun image updates and CI results (no metric).
 
+`gitea`: board and contributions for the Gitea page, the last page in
+`ACTIVE`, there only with `DESK_GITEA_TOKEN` and `DESK_GITEA_REPO`. Every
+`source.gitea_refresh` (10 min) `sources.py` reads through Caddy
+(`git.home`):
+
+- `user`: the token's login, for the heatmap
+- the columns of the project `gitea.project`, per column its open issues
+  page by page (50 a page, for their due dates) and its closed count from
+  `X-Total-Count` of a one-item request: the column endpoint lists closed
+  issues too, and a closed issue stays in its column until it is moved
+- `users/<login>/heatmap`: contributions in 15 min buckets, summed per
+  local day
+
+About a dozen GETs a refresh. A failure keeps the last copy and waits for the
+next refresh, as the calendars do: a hanging Gitea would hold up the
+homelab cycle. Past `gitea.stale_after` the card titles say how old it is.
+The log names only the exception type and HTTP status, never the token.
+
+Token: a Gitea access token of its own for Eos (user settings →
+Applications, name `eos-desk-display`, revocable for Eos alone), scopes
+`read:issue` and `read:user`. A missing scope shows as
+`gitea: fetch failed (HTTPError 403)` in the journal.
+
+| Field           | Value                                                          |
+|-----------------|----------------------------------------------------------------|
+| `columns`       | per board column, in board order: `title`, `open`, `closed`, `issues` (the first 5 open ones: `number`, `title`) |
+| `due`           | every open issue with a due date: `number`, `title`, `due` (ISO date; Gitea keeps the end of that day in UTC, so the date part counts as it is) |
+| `contributions` | `start` (the Monday 52 weeks before this week's) and `days`, one count per day up to today |
+| `updated`       | Unix time of the fetch                                         |
+
+The page: the contributions as a grid, a column per week with Monday on
+top, the newest on the right, in four shades of the accent that split the
+active days into quarters (one busy day does not flatten the year), beside
+it the last 7 days and the year. "Board": open issues per column;
+`gitea.done_column` (Done) counts the board's closed issues instead. The
+`gitea.progress_column` (In progress) card: its first three titles, then
+"Due": open issues due within `gitea.due_days` (30) or overdue, overdue in
+red and within 7 days in amber, at least two lines, the rest as "+N more".
+That list is the one reminder of a due date: no push, nothing on
+`STANDBY`. No taps. Snapshots: `active-gitea`, `active-gitea-stale`,
+`active-gitea-critical`, `light-active-gitea`.
+
 ## On the device
 
 Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
@@ -581,8 +626,9 @@ a sudoers rule for that restart, with the user name in it. Logs:
 
 Setup, once, on Eos as the login user (`host-setup.sh` checks every step):
 
-1. Caddy's root CA, so the client can read `prometheus.home` and
-   `alertmanager.home` (Nextcloud has a public certificate). On Mnemosyne:
+1. Caddy's root CA, so the client can read `prometheus.home`,
+   `alertmanager.home` and `git.home` (Nextcloud has a public
+   certificate). On Mnemosyne:
    `docker cp caddy:/data/caddy/pki/authorities/local/root.crt
    ~/caddy-root.crt`,
    copy it to Eos, then
@@ -595,7 +641,9 @@ Setup, once, on Eos as the login user (`host-setup.sh` checks every step):
    `DESK_CALENDAR_PASSWORD` and one `DESK_CALENDAR_<NAME>_URL` per calendar
    (`DESK_CALENDAR_PRIVATE_URL`, `DESK_CALENDAR_WORK_URL`; no `export`, no
    quotes needed). The unit refuses to start without the
-   file; an empty file runs without calendars.
+   file; an empty file runs without calendars. The Gitea page: a line each
+   for `DESK_GITEA_TOKEN` (see `gitea` above) and `DESK_GITEA_REPO`
+   (`owner/name`).
 3. `shared/scripts/host-setup.sh --apply` links the unit to
    `~/.config/systemd/user/`.
 4. `sudo loginctl enable-linger $USER`: without lingering the user manager
