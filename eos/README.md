@@ -101,10 +101,10 @@ minute or a mode change, input polled at 20 Hz):
 | `slide`| swipe: the page slides in, footer, pager and background stay put, 240 ms | –     |
 | `open` | a detail page or the options fade in over the old page, easing in and out, 350 ms (growing out of the tapped card was too restless; 220 ms easing out looked like a cut on the Pi) | – |
 | `close`| closing any of them and the power dialog's next step: the old frame fades out over the new one, the same way, 250 ms | – |
-| `dialog`| the power dialog: shade darkens, panel fades in and grows from 96 %, 220 ms | – |
+| `dialog`| the power and focus dialogs: shade darkens, panel fades in and grows from 96 %, 220 ms | – |
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 
-Behind the `ACTIVE` swipe pages (also under the power dialog, not behind
+Behind the `ACTIVE` swipe pages (also under the power and focus dialogs, not behind
 the details or the options page, never at night) the boot glow drifts on, dimmed
 (`display.active_glow`, 0.4; 0 switches it off), in the light theme in
 light tints of the same hues (`theme_light.boot_glow_1..3`). Cards are
@@ -581,6 +581,29 @@ shared/scripts/host-setup.sh --apply        # copies the polkit rule
 sudo groupadd --system eos-power && sudo usermod -aG eos-power "$USER"
 sudo reboot                                 # the lingering user manager picks up the group
 ```
+
+### Focus timer
+
+A tap on the clock (`home` in `ACTIVE`, by day only) opens a dialog with
+one button per `focus.durations` (15, 25, 50 min) and Cancel. While a timer
+runs, a teal bar under the clock shrinks with the time left and the date
+line ends in "· 17 min" (without "Focus": the longest date ran into the
+climate column with it), on `STANDBY` too; another tap on the clock shows
+the minutes left, the end time, Stop and Keep going. A tap beside the
+dialog or 10 s without one cancels, as in the power dialog. No Pomodoro
+cycles, no break timer.
+
+The end, by day: the backlight pulses three times (1.2 s each; on
+`STANDBY` up to the active level, in `ACTIVE` down to the standby level),
+then "Focus done" with the duration and end time holds over the page until
+the next tap or swipe. That tap does nothing else in `ACTIVE`; on
+`STANDBY` it wakes as usual. Eos has no speaker, so a timer nobody looks at
+goes unnoticed: meant for focus at the desk, not as a kitchen timer. At
+night (also in an `ACTIVE` opened from the peek, which offers no timer) and
+in `DARK` it ends without light; the night also clears a "Focus done" left
+standing. The timer counts on the monotonic clock and is not persisted: a
+client restart (also a deploy) drops it. The journal logs start, stop and
+end (`focus timer: ...`).
 
 ### Boot splash
 

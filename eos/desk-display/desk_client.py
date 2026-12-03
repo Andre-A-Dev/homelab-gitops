@@ -9,7 +9,8 @@ mock_state.json for development).
 Screens:
     STANDBY     clock, date, room climate, homelab status line. Dimmed.
     ACTIVE      full brightness, pages switched by horizontal swipe; a tap
-                on "Next" opens the week, any tap closes it
+                on "Next" opens the week, any tap closes it; a tap on the
+                clock starts or stops a focus timer (day only)
     NIGHT       black, backlight 0, no alerts (ntfy covers the night)
     NIGHT_PEEK  touch during NIGHT: amber clock, moon and climate, the
                 morning's first event, then NIGHT; a swipe opens ACTIVE
@@ -545,6 +546,11 @@ def age_text(seconds: float) -> str:
     return f"{minutes} min" if minutes < 120 else f"{minutes // 60} h"
 
 
+def duration_label(seconds: float) -> str:
+    """A focus duration: "25 min"; under a minute (a test on the panel) "30 s"."""
+    return f"{round(seconds / 60)} min" if seconds >= 60 else f"{round(seconds)} s"
+
+
 def when_text(start: datetime, end: datetime, all_day: bool,
               wall: datetime) -> str:
     if start <= wall < end:
@@ -573,6 +579,8 @@ class Frame:
     night: tuple[dtime, dtime]   # start, end: the band on the trends overlay
     feed_read_at: float = 0.0    # Unix time: feed entries after it count as new
     feed_new_after: float = 0.0  # the same before the centre was opened: its dots
+    focus: tuple[float, float] | None = None   # focus timer: seconds left, of total
+    clock_tap: bool = False      # a tap on the clock opens the focus dialog
 
 
 class FlipClock:
@@ -756,8 +764,12 @@ class Painter:
 
     def home(self, state: State, f: Frame, top: int) -> None:
         clock = self.flip.draw(self.s, 64, top, f"{f.wall:%H%M}", f.now)
+        if f.clock_tap:
+            self.hit(clock, ("open", "focus"))
         date = self.text("date", f"{f.wall:%A}, {f.wall.day} {f.wall:%B}",
                          self.t.muted, (66, clock.bottom + 12))
+        if f.focus:
+            self.focus_progress(clock, date, *f.focus)
         calendar = pygame.Rect(64, date.bottom + 24, 640,
                                self.content_bottom - date.bottom - 24)
         self.calendar(state, f, calendar)
@@ -769,6 +781,19 @@ class Painter:
             date=pygame.Rect(date.x - 4, date.y - 4, max(date.w, 320) + 8, date.h + 8),
             footer=pygame.Rect(0, self.content_bottom, self.width,
                                self.height - self.content_bottom))
+
+    def focus_progress(self, clock: pygame.Rect, date: pygame.Rect,
+                       left: float, total: float) -> None:
+        """A running focus timer: a bar under the clock that shrinks with the
+        time left, and the minutes left after the date. Without "Focus": the
+        longest date ("Wednesday, 28 September") with it ran into the
+        climate column (x 768 of 736)."""
+        bar = pygame.Rect(clock.x, clock.bottom + 5, clock.w, 4)
+        pygame.draw.rect(self.s, self.t.hairline, bar, border_radius=2)
+        share = min(1.0, max(0.0, left / total))
+        pygame.draw.rect(self.s, self.t.accent, (bar.x, bar.y, round(bar.w * share), bar.h),
+                         border_radius=2)
+        self.text("date", f"  ·  {math.ceil(left / 60)} min", self.t.accent, date.topright)
 
     def calendar(self, state: State, f: Frame, area: pygame.Rect) -> None:
         box = self.card(area, "Next")
@@ -1717,13 +1742,7 @@ class Painter:
         the choice was not on, and Cancel takes its place: a double tap on
         the choice lands on Cancel. A tap beside the panel cancels too."""
         t = self.t
-        shade = pygame.Surface(self.s.get_size())
-        shade.fill((0, 0, 0))
-        shade.set_alpha(self.DIALOG_SHADE)
-        self.s.blit(shade, (0, 0))
-        panel = self.dialog_panel()
-        pygame.draw.rect(self.s, t.surface, panel, border_radius=18)
-        pygame.draw.rect(self.s, t.hairline, panel, width=2, border_radius=18)
+        panel = self.dialog_shade()
         self.hits.append((panel, ("none",)))        # the panel itself does not cancel
         left = pygame.Rect(panel.x + 40, panel.y + 120, 280, 120)
         right = pygame.Rect(panel.right - 320, panel.y + 120, 280, 120)
@@ -1757,6 +1776,58 @@ class Painter:
         self.wordmark(255)
         text = "Restarting…" if action == "restart" else "Shutting down…"
         self.text("label", text, self.t.muted, (self.width // 2, self.height // 2 + 50), "midtop")
+
+    def dialog_shade(self) -> pygame.Rect:
+        """Darken the page and draw the dialog's empty panel."""
+        shade = pygame.Surface(self.s.get_size())
+        shade.fill((0, 0, 0))
+        shade.set_alpha(self.DIALOG_SHADE)
+        self.s.blit(shade, (0, 0))
+        panel = self.dialog_panel()
+        pygame.draw.rect(self.s, self.t.surface, panel, border_radius=18)
+        pygame.draw.rect(self.s, self.t.hairline, panel, width=2, border_radius=18)
+        return panel
+
+    def focus_dialog(self, durations: list[float], left: float | None,
+                     ends: datetime) -> None:
+        """Tap on the clock: one button per focus.durations, or while a
+        timer runs, Stop. A tap beside the panel cancels, as in the power
+        dialog."""
+        t = self.t
+        panel = self.dialog_shade()
+        self.hits.append((panel, ("none",)))
+        title_at = (panel.centerx, panel.y + 32)
+        cancel = pygame.Rect(panel.centerx - 140, panel.bottom - 100, 280, 72)
+        if left is None:
+            self.text("heading", "Focus", t.text, title_at, "midtop")
+            gap = 24
+            width = (panel.w - 80 - gap * (len(durations) - 1)) // len(durations)
+            for i, seconds in enumerate(durations):
+                rect = pygame.Rect(panel.x + 40 + i * (width + gap), panel.y + 120, width, 120)
+                self.button(rect, duration_label(seconds), t.flip_top, ("focus", seconds))
+            self.button(cancel, "Cancel", t.surface, ("close",), colour=t.muted, border=False)
+        else:
+            self.text("heading", f"Focus · {math.ceil(left / 60)} min left", t.text,
+                      title_at, "midtop")
+            self.text("label", f"Ends at {ends:%H:%M}", t.muted,
+                      (panel.centerx, panel.y + 86), "midtop")
+            # Tapping the clock twice lands on the panel's empty top, not
+            # on Stop.
+            self.button(pygame.Rect(panel.x + 40, panel.y + 150, 280, 120), "Stop",
+                        t.flip_top, ("focus_stop",))
+            self.button(pygame.Rect(panel.right - 320, panel.y + 150, 280, 120), "Keep going",
+                        t.accent, ("close",), colour=t.bg, border=False)
+
+    def focus_done(self, total: float, finished: datetime) -> None:
+        """A focus timer ended by day: held until the next tap (App.tap)."""
+        t = self.t
+        panel = self.dialog_shade()
+        check = self.icon("check", 72, t.accent)
+        self.s.blit(check, check.get_rect(midtop=(panel.centerx, panel.y + 48)))
+        self.text("heading", "Focus done", t.text, (panel.centerx, panel.y + 150), "midtop")
+        self.text("label", f"{duration_label(total)} · finished {finished:%H:%M}", t.muted,
+                  (panel.centerx, panel.y + 210), "midtop")
+        self.text("label", "Tap to close", t.muted, (panel.centerx, panel.bottom - 72), "midtop")
 
     GLOW_RADIUS = 72
 
@@ -1838,6 +1909,11 @@ IDLE_POLL_HZ = 20
 # lifts. Should its lift ever get lost, a new touch takes over after this
 # long instead of the panel ignoring every finger from then on.
 TOUCH_LOST_S = 10.0
+# A focus timer ending by day: the backlight pulses this often (to the
+# active level, or in ACTIVE down to the standby level), then the "Focus
+# done" panel holds until a tap. Eos has no speaker.
+FOCUS_PULSES = 3
+FOCUS_PULSE_S = 1.2
 
 
 # What the options page changed, on Eos only: desk.yml in the checkout holds
@@ -2166,6 +2242,15 @@ class App:
         self.power_error = ""
         self.preview: tuple[float, float] | None = None   # level shown until
         self.saved_at = -math.inf
+        # Focus timer, a tap on the clock in ACTIVE by day. Not persisted: a
+        # client restart (also a deploy) drops a running one.
+        self.focus_durations = [parse_duration(value) for value in
+                                config.get("focus.durations") or ("15m", "25m", "50m")]
+        if not 1 <= len(self.focus_durations) <= 4 or min(self.focus_durations) <= 0:
+            raise ValueError("focus.durations: one to four durations above 0")
+        self.focus: tuple[float, float] | None = None     # monotonic start, end
+        # Ended by day: (monotonic end, duration, wall clock at the end) until a tap.
+        self.focus_done: tuple[float, float, datetime] | None = None
         # Left on the panel when the client stops (unless switched off):
         # systemd-backlight restores it at boot, for Plymouth's splash.
         self.splash_level = float(config.get("brightness.splash", 0.15))
@@ -2372,6 +2457,12 @@ class App:
     # -- input --------------------------------------------------------------
 
     def tap(self, now: float, pos: tuple[int, int] | None = None) -> None:
+        if self.focus_done:
+            # Closes the "Focus done" panel; on STANDBY it wakes as well,
+            # in ACTIVE it does nothing else (no button under the panel).
+            self.focus_done = None
+            if self.mode == ACTIVE:
+                return
         if self.mode == DARK:
             # Back to the automatic mode, then woken by this tap as usual:
             # ACTIVE in the day, NIGHT_PEEK at night.
@@ -2394,7 +2485,7 @@ class App:
             if rect.collidepoint(pos):
                 self.act(action, now)
                 return
-        if self.overlay in (*DETAILS, "power", "confirm", "failed"):
+        if self.overlay in (*DETAILS, "power", "confirm", "failed", "focus"):
             self.open_overlay(None, now)
 
     def open_overlay(self, overlay: str | None, now: float) -> None:
@@ -2404,7 +2495,7 @@ class App:
             # animation.open for a page opening (growing out of the tapped
             # card was too restless, 2026-11-25), animation.close otherwise.
             # The surface still holds the last frame: the one to leave.
-            if overlay == "power" and self.overlay is None:
+            if overlay in ("power", "focus") and self.overlay is None:
                 style, span = "dialog", self.dialog_s
             elif overlay in (*DETAILS, "options"):
                 style, span = "fade", self.open_s
@@ -2444,6 +2535,36 @@ class App:
         elif kind == "confirm":
             self.open_overlay("busy", now)
             self.power_request = self.power_action
+        elif kind == "focus":
+            self.focus = (now, now + action[1])
+            LOG.info("focus timer: %s started", duration_label(action[1]))
+            self.open_overlay(None, now)
+        elif kind == "focus_stop":
+            LOG.info("focus timer: stopped with %s left",
+                     duration_label(self.focus[1] - now) if self.focus else "nothing")
+            self.focus = None
+            self.open_overlay(None, now)
+
+    def update_focus(self, now: float, wall: datetime) -> None:
+        """End a focus timer that ran out. By day the backlight pulses and
+        "Focus done" holds until a tap; at night (also an ACTIVE opened from
+        the peek) and while DARK it ends without light."""
+        quiet = self.night or self.mode in (NIGHT, NIGHT_PEEK, DARK)
+        if self.focus and now >= self.focus[1]:
+            start, end = self.focus
+            self.focus = None
+            LOG.info("focus timer: %s done%s", duration_label(end - start),
+                     ", quietly (night or dark)" if quiet else "")
+            if not quiet:
+                self.focus_done = (now, end - start, wall)
+                if self.overlay and self.overlay != "busy":
+                    self.open_overlay(None, now)   # the panel shows over the page
+        if quiet:
+            self.focus_done = None        # the night began before anyone tapped
+
+    def focus_pulsing(self, now: float) -> bool:
+        return (self.focus_done is not None and self.mode in (STANDBY, ACTIVE)
+                and now - self.focus_done[0] < FOCUS_PULSES * FOCUS_PULSE_S)
 
     def change_settings(self, values: dict, now: float) -> None:
         self.settings.update(values)
@@ -2452,8 +2573,9 @@ class App:
         self.saved_at = now
 
     def expire_overlay(self, now: float) -> None:
-        """The power dialog cancels itself after 10 s without a tap."""
-        if self.overlay in ("power", "confirm", "failed") and now - self.overlay_at > 10.0:
+        """The power and focus dialogs cancel themselves after 10 s without a tap."""
+        if (self.overlay in ("power", "confirm", "failed", "focus")
+                and now - self.overlay_at > 10.0):
             self.open_overlay(None, now)
 
     def run_power(self, action: str) -> None:
@@ -2481,6 +2603,9 @@ class App:
         self.open_overlay("failed", time.monotonic())
 
     def swipe(self, direction: int, now: float) -> None:
+        if self.mode == ACTIVE and self.focus_done:
+            self.focus_done = None        # closes "Focus done", like a tap
+            return
         if self.mode == ACTIVE and self.overlay:
             return                        # no paging under the options or a dialog
         if self.mode == NIGHT_PEEK:
@@ -2647,6 +2772,9 @@ class App:
             night=(self.night_start, self.night_end),
             feed_read_at=self.feed_read_at,
             feed_new_after=self.feed_new_after,
+            focus=(self.focus[1] - now, self.focus[1] - self.focus[0]) if self.focus else None,
+            clock_tap=(self.mode == ACTIVE and not self.overlay and not self.night
+                       and not self.focus_done),
         )
         p = self.painter
         p.hits.clear()                    # this frame's tap targets, see press()
@@ -2703,7 +2831,7 @@ class App:
                 self.compose_page(now, state, frame, top, page)
             else:
                 getattr(p, page)(state, frame, top)
-            icons = self.mode == ACTIVE and not self.overlay
+            icons = self.mode == ACTIVE and not self.overlay and not self.focus_done
             p.footer(state, frame, icons=icons)
             if critical:
                 p.banner(critical)
@@ -2713,6 +2841,12 @@ class App:
                 p.footer_icons()
             if self.mode == ACTIVE and self.overlay in ("power", "confirm", "failed"):
                 p.power_dialog(self.overlay, self.power_action or "", self.power_error)
+            if self.mode == ACTIVE and self.overlay == "focus":
+                left = self.focus[1] - now if self.focus else None
+                p.focus_dialog(self.focus_durations, left,
+                               frame.wall + timedelta(seconds=left or 0))
+            if self.focus_done:
+                p.focus_done(self.focus_done[1], self.focus_done[2])
         if self.reveal:
             self.compose_reveal(now)      # under the touch glow, which stays put
         if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE):
@@ -2827,6 +2961,16 @@ class App:
             self.preview = None
         if self.preview:
             target = self.preview[0]      # a brightness just set on the options page
+        if self.focus_pulsing(now):
+            # A focus timer just ended: pulses away from the mode's level and
+            # back, up to the active level on STANDBY, down to the standby
+            # level in ACTIVE (already at full brightness).
+            other = (self.levels[ACTIVE] if target < self.levels[ACTIVE] / 2
+                     else self.levels[STANDBY])
+            phase = (now - self.focus_done[0]) / FOCUS_PULSE_S
+            self.level = target + (other - target) * math.sin(math.pi * phase) ** 2
+            self.level_at = now
+            return self.level
         if self.mode == BOOT:
             # The panel comes up from dark (eos/udev/) with the intro.
             rise_s = self.boot_intro_s or self.boot_reveal_s or 0.5
@@ -2865,6 +3009,7 @@ class App:
         """Something besides the drifting glow moves: animation_fps."""
         return (self.painter.flip.animating(now)
                 or self.overlay == "busy"     # the glow while Eos shuts down
+                or self.focus_pulsing(now)
                 or self.slide is not None
                 or self.reveal is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
@@ -2891,6 +3036,7 @@ class App:
                 touched = self.handle_events(now)
                 self.source.poll(now)
                 self.transition(self.resolve(now, wall), now)
+                self.update_focus(now, wall)
                 self.expire_overlay(now)
                 moving = self.animating(now)
                 key = (self.mode, self.page, self.overlay,
@@ -3064,6 +3210,24 @@ def snapshot(app: App, out_dir: Path) -> int:
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)
+    # Focus timer: 25 min with 16.5 left on standby, the dialog without and
+    # with a running timer, and "Focus done" after the pulses.
+    running = (now - 510.0, now + 990.0)
+    for name, mode, overlay, focus, done in (
+            ("standby-focus", STANDBY, None, running, None),
+            ("focus-choose", ACTIVE, "focus", None, None),
+            ("focus-running", ACTIVE, "focus", running, None),
+            ("standby-focus-done", STANDBY, None, None, (now - 60.0, 1500.0, day))):
+        app.mode, app.page, app.level = mode, 0, None
+        app.overlay, app.focus, app.focus_done = overlay, focus, done
+        app.source.state.data = fresh(base, day)
+        app.source.state.fetched_at = now
+        flip.shown, flip.prev = None, ""
+        app.render(now, day)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    app.focus = app.focus_done = None
     # The light theme of ACTIVE (options page), not saved: pages, details,
     # options and the critical banner, plus standby to show it stays dark.
     app.settings["theme"] = "light"
@@ -3080,7 +3244,8 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-notifications", ACTIVE, 0, "notifications", None, day,
              critical(fresh(base, day))),
             ("options", ACTIVE, 0, "options", None, day, fresh(base, day)),
-            ("power-confirm", ACTIVE, 0, "confirm", "shutdown", day, fresh(base, day))):
+            ("power-confirm", ACTIVE, 0, "confirm", "shutdown", day, fresh(base, day)),
+            ("focus-choose", ACTIVE, 0, "focus", None, day, fresh(base, day))):
         app.mode, app.page, app.level = mode, page, None
         app.overlay, app.power_action = overlay, action
         app.source.state.data = data

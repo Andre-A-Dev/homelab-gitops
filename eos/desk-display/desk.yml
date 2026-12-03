@@ -106,6 +106,13 @@ timeouts:
   active: 60s       # ACTIVE -> STANDBY after the last touch
   peek: 15s         # NIGHT_PEEK -> NIGHT
 
+focus:
+  # Focus timer: a tap on the clock in ACTIVE (by day) offers one to four
+  # durations. By day its end pulses the backlight and holds "Focus done"
+  # until a tap; at night and while DARK it ends without light. Not kept
+  # across a client restart.
+  durations: [15m, 25m, 50m]
+
 night:
   # Backlight off, no alerts. Quote the times: unquoted 23:00 is a base-60
   # integer in YAML 1.1.
