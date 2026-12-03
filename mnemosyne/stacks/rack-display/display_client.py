@@ -66,6 +66,15 @@ SYSTEM_PAGE = "system"
 AWAKE_CHOICES = ((1800.0, "30 min"), (3600.0, "60 min"))
 # A dialog nobody answers cancels itself.
 DIALOG_TIMEOUT = 10.0
+# A finger moving sideways by PAGE_SLOP_PX, clearly more than up or down,
+# drags the page in DASHBOARD; let go, it goes on to the neighbour after a
+# flick of FLICK_PX_S that way or past a third of the width, else back.
+# Smaller than input.swipe_px: the page follows before a swipe would count.
+PAGE_SLOP_PX = 24
+FLICK_PX_S = 400.0
+# A finger still down keeps input polled at display.fps; should its lift
+# get lost, the panel drops back to its rest rate after this long.
+TOUCH_LOST_S = 10.0
 # Allowed for the group rack-power by mnemosyne/polkit/50-rack-power.rules.
 # "client" has no command: the process ends and Restart=always starts it again.
 POWER_COMMANDS = {"restart": ["systemctl", "reboot"],
@@ -894,6 +903,20 @@ class App:
         self.last_touch = 0.0
         self.touch_start: tuple[tuple[int, int], float] | None = None
         self.swipe_px = int(config.get("input.swipe_px", 80))
+        # The finger (or mouse) the current touch belongs to, see _pointer:
+        # only its motion drags the page.
+        self.pointer: tuple | None = None
+        # A finger dragging the page (see drag_page): its x where the drag
+        # began, how far it has moved the page, and its x over the last
+        # 0.1 s for a flick. Both pages are drawn once into their buffers
+        # and then only moved: drawing them anew every frame would cost the
+        # panel code twice per frame for as long as the finger is down.
+        self.drag_from: int | None = None
+        self.drag_dx = 0
+        self.drag_track: list[tuple[float, int]] = []
+        self.drag_out = self.screen.copy()
+        self.drag_in = self.screen.copy()
+        self.drag_in_index: int | None = None
 
         self.anim = bool(config.get("animation.enabled", True))
         self.slide_ms = parse_duration(config.get("animation.slide"), 0.22)
@@ -905,6 +928,8 @@ class App:
         self.trans_kind: str | None = None
         self.trans_start = 0.0
         self.trans_dir = 1
+        # Share of the way a slide starts at: above 0 when it finishes a drag.
+        self.trans_from = 0.0
         self.ring: tuple[tuple[int, int], float] | None = None
         self.pager_until = 0.0
 
@@ -1027,14 +1052,24 @@ class App:
                 if now - self.last_touch < self.touch_debounce:
                     continue
                 self.last_touch = now
+                if self.drag_from is not None:
+                    self.release_drag(None, now)   # the last finger's lift got lost
+                self.pointer = self._pointer(event)
                 self.touch_start = (self._event_pos(event), now)
                 if self.anim:
                     self.ring = (self.touch_start[0], now)
+            elif event.type in (pygame.MOUSEMOTION, pygame.FINGERMOTION):
+                if self.touch_start is not None and self._pointer(event) == self.pointer:
+                    self.drag_page(self._event_pos(event), now)
             elif event.type in (pygame.MOUSEBUTTONUP, pygame.FINGERUP):
                 if self.touch_start is None:
                     continue
                 start, _ = self.touch_start
                 self.touch_start = None
+                if self.drag_from is not None:
+                    # A drag ends with the page, never as a swipe or tap.
+                    self.release_drag(self._event_pos(event), now)
+                    continue
                 dx = self._event_pos(event)[0] - start[0]
                 if abs(dx) >= self.swipe_px:
                     # Swipe left means "forward", so the incoming page follows
@@ -1057,6 +1092,107 @@ class App:
             return event.pos
         return (int(getattr(event, "x", 0.5) * self.screen.get_width()),
                 int(getattr(event, "y", 0.5) * self.screen.get_height()))
+
+    @staticmethod
+    def _pointer(event) -> tuple:
+        """The finger or mouse an input event belongs to. The debounce keeps
+        whichever of the digitizer's two streams pressed first; the other
+        one's motion is not followed on top."""
+        if event.type in (pygame.FINGERDOWN, pygame.FINGERMOTION, pygame.FINGERUP):
+            return ("finger", event.touch_id, event.finger_id)
+        return ("mouse",)
+
+    # -- dragging pages -----------------------------------------------------
+
+    def drag_page(self, pos: tuple[int, int], now: float) -> None:
+        """A finger moving sideways on the dashboard drags the page, the
+        neighbour it uncovers coming in beside it (pages wrap around). Not
+        under a dialog and not while a slide still runs: that swipe ends as
+        before (swipe)."""
+        (x0, y0), _ = self.touch_start
+        dx, dy = pos[0] - x0, pos[1] - y0
+        if self.drag_from is None:
+            if (abs(dx) < PAGE_SLOP_PX or abs(dx) < 1.5 * abs(dy)
+                    or self.screen_state != DASHBOARD or self.dialog is not None
+                    or self.trans_kind is not None):
+                return
+            self.drag_from = x0
+            self.drag_track = []
+            self.drag_in_index = None
+            self.ring = None              # the page moves, the finger shows where
+            self.render_page(self.drag_out, self.page_index, now)
+        width = self.screen.get_width()
+        self.drag_dx = max(-width, min(width, pos[0] - self.drag_from))
+        self.drag_track = [p for p in self.drag_track if now - p[0] < 0.1]
+        self.drag_track.append((now, pos[0]))
+
+    def render_page(self, surface: pygame.Surface, index: int, now: float) -> None:
+        """Draw page index onto surface, off the panel."""
+        self.renderer.retarget(surface)
+        state = self.source.state
+        if self.pages[index] == SYSTEM_PAGE:
+            self.draw_system(state, now)  # its tap areas: none during a drag
+        else:
+            self.renderer.dashboard(state, now, self.pages[index])
+        self.renderer.retarget(self.screen)
+
+    def drag_neighbour(self, dx: int, now: float) -> tuple[int, int]:
+        """(direction, index) of the page a drag by dx uncovers, drawn into
+        drag_in once per side. Swipe left means "forward", as in swipe."""
+        direction = -1 if dx > 0 else 1
+        index = (self.page_index + direction) % len(self.pages)
+        if index != self.drag_in_index:
+            self.render_page(self.drag_in, index, now)
+            self.drag_in_index = index
+        return direction, index
+
+    def compose_drag(self, now: float) -> None:
+        self.screen.blit(self.drag_out, (self.drag_dx, 0))
+        if self.drag_dx != 0:
+            direction, _ = self.drag_neighbour(self.drag_dx, now)
+            self.screen.blit(self.drag_in,
+                             (self.drag_dx + direction * self.screen.get_width(), 0))
+
+    def release_drag(self, pos: tuple[int, int] | None, now: float) -> None:
+        """The finger lifts (pos None: its lift got lost): on to the
+        neighbour after a flick that way or past a third of the width,
+        else back; the rest of the way slides as a swipe would."""
+        if pos is not None:
+            self.drag_track.append((now, pos[0]))
+        (t0, x0), (t1, x1) = self.drag_track[0], self.drag_track[-1]
+        speed = (x1 - x0) / (t1 - t0) if t1 - t0 > 0.01 else 0.0
+        dx = self.drag_dx
+        self.drag_from, self.drag_dx = None, 0
+        self.entered_at = now             # using the page restarts its timeout
+        if dx == 0:
+            return
+        share = abs(dx) / self.screen.get_width()
+        if abs(speed) >= FLICK_PX_S:
+            onward = (speed > 0) == (dx > 0)
+        else:
+            onward = share >= 1 / 3
+        direction, index = self.drag_neighbour(dx, now)
+        if onward:
+            self.page_index = index
+            self.pager_until = now + self.pager_ms
+            LOG.info("page -> %s", self.pages[index])
+            self.slide_from(self.drag_out, direction, share, now)
+        else:
+            # Back: the neighbour leaves the way it came, the page returns.
+            self.slide_from(self.drag_in, -direction, 1 - share, now)
+
+    def slide_from(self, outgoing: pygame.Surface, direction: int, done: float,
+                   now: float) -> None:
+        """The rest of the way as a slide: outgoing leaves, the current page
+        comes in, from done of the way on. The buffer is not copied: no new
+        drag starts while the slide runs (drag_page)."""
+        if not self.anim:
+            return
+        self.prev_frame = outgoing
+        self.trans_kind = "slide"
+        self.trans_start = now
+        self.trans_dir = direction
+        self.trans_from = done
 
     def boot_checks(self) -> list[tuple[str, str, bool]]:
         """Only things the client can actually verify. No invented steps."""
@@ -1084,11 +1220,13 @@ class App:
         self.trans_kind = kind
         self.trans_start = now
         self.trans_dir = direction
+        self.trans_from = 0.0
 
     def trans_progress(self, now: float) -> float | None:
         if self.trans_kind is None:
             return None
         duration = self.slide_ms if self.trans_kind == "slide" else self.fade_ms
+        duration *= 1 - self.trans_from   # after a drag only the rest of the way
         elapsed = now - self.trans_start
         if elapsed >= duration:
             self.trans_kind = None
@@ -1097,7 +1235,7 @@ class App:
         return elapsed / duration
 
     def compose_transition(self, progress: float) -> None:
-        eased = 1 - (1 - progress) ** 3
+        eased = self.trans_from + (1 - self.trans_from) * (1 - (1 - progress) ** 3)
         if self.trans_kind == "slide":
             offset = int(self.screen.get_width() * (1 - eased)) * self.trans_dir
             if self.prev_frame is not None:
@@ -1308,6 +1446,11 @@ class App:
                     or self.current_page != SYSTEM_PAGE
                     or now - self.dialog_at >= DIALOG_TIMEOUT):
                 self.open_dialog(None, now)
+            # An alert takeover or the timeout takes the page from under the
+            # finger: the drag is over, its lift no longer pages.
+            if self.drag_from is not None and self.screen_state != DASHBOARD:
+                self.drag_from, self.drag_dx = None, 0
+                self.touch_start = None
             self.hits = []
 
             progress = self.trans_progress(now)
@@ -1337,6 +1480,8 @@ class App:
                 self.renderer.dim(now)
             elif self.screen_state == ALERT:
                 self.renderer.alert(state, now, stale)
+            elif self.drag_from is not None:
+                self.compose_drag(now)
             elif self.current_page == SYSTEM_PAGE:
                 self.hits = self.draw_system(state, now)
             else:
@@ -1368,7 +1513,7 @@ class App:
 
             # Snapshot before the flip, and only when a browser is waiting.
             if (self.mirror is not None and self.trans_kind is None
-                    and self.mirror.wants_frame(now)):
+                    and self.drag_from is None and self.mirror.wants_frame(now)):
                 label = self.screen_state
                 if self.screen_state == BOOT and self.preview_started is not None:
                     label = "boot (preview)"   # the header must not lie
@@ -1386,8 +1531,12 @@ class App:
             # looking different. DASHBOARD at rest moves only its breathing
             # dots (2.2-2.6 s periods, alerts and failures only), so 12 fps
             # as on ALERT; not lower, input is polled at the same rate.
+            # A finger down on the dashboard may start a drag, which has to
+            # follow it at display.fps from its first pixel on.
             busy = (self.trans_kind is not None or self.ring is not None
-                    or now < self.pager_until)
+                    or now < self.pager_until
+                    or (self.touch_start is not None and self.screen_state == DASHBOARD
+                        and now - self.touch_start[1] < TOUCH_LOST_S))
             self.clock.tick(self.fps if busy else
                             {DIM: 4, IDLE: 8, ALERT: 12, BOOT: 20, DASHBOARD: 12}.get(
                                 self.screen_state, self.fps))
