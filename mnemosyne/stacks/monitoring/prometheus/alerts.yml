@@ -433,19 +433,21 @@ groups:
   # Coverage guard. Compares each host against its own fixed expected disk
   # count. A rolling maximum would resolve by itself once a disk stays gone,
   # so adding or removing a disk is a deliberate change of the number here.
+  # "!=" instead of "<": an added disk fires too, otherwise a forgotten
+  # count stays too low and the next real drop goes unnoticed.
   # The last branch fires for a smartctl instance without an expected count:
   # a new host gets its line in the same change.
   - alert: SmartctlCoverageDropped
     expr: |
-      smartctl_devices{instance="mnemosyne"} < 3
-      or smartctl_devices{instance="daidalos"} < 2
+      smartctl_devices{instance="mnemosyne"} != 3
+      or smartctl_devices{instance="daidalos"} != 2
       or (smartctl_devices unless smartctl_devices{instance=~"mnemosyne|daidalos"})
     for: 15m
     labels:
       severity: warning
     annotations:
-      summary: "{{ $labels.instance }}: SMART coverage dropped to {{ $value }} device(s)"
-      description: "A disk disappeared from the scan, or this instance has no expected count in the rule yet. Check permissions, cabling, power."
+      summary: "{{ $labels.instance }}: {{ $value }} SMART device(s), not the expected count"
+      description: "A disk disappeared from or was added to the scan, or this instance has no expected count in the rule yet. Disk added or removed on purpose: update its count in alerts.yml. Otherwise check permissions, cabling, power."
 
   # Added 2026-10-18 after the two NVMe-in-USB enclosures on mnemosyne went
   # unmonitored for days: the auto-scan found them, but used "-d sat", and
