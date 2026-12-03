@@ -36,6 +36,7 @@
 
 BACKUP_DIR="/mnt/backup"           # Must match backup-services.sh
 LOG="/var/log/backup-services.log" # Log file written by backup-services.sh
+MAX_SKIP_DAYS=12                   # Must match backup-services.sh (RETENTION_DAYS - 2)
 
 # Disk usage thresholds (percentage)
 # Percentage thresholds still apply to the Codex data SSD (458 GB), where a
@@ -290,16 +291,20 @@ check_archive() {
     elif [ "$ref_entries" -lt "$MIN_ARCHIVE_ENTRIES" ]; then
       fail "$label — skipped, but referenced archive is empty: $ref_date (${ref_bytes} bytes)"
     else
-      # How close is this skip chain to the retention cliff? backup-services.sh
-      # bounds it via MAX_SKIP_DAYS, but if that guard is ever bypassed the
-      # reference gets pruned and the chain points at nothing.
+      # Has the skip chain outlived its limit? backup-services.sh forces a full
+      # backup once the reference is MAX_SKIP_DAYS old, so a skip of a younger
+      # reference is normal. An older one means that guard was bypassed and the
+      # reference is about to be pruned, leaving the chain pointing at nothing.
+      # Age relative to the checked backup, not to now, so a manual run of an
+      # older --date gives the same answer. -u: midnight UTC on both sides,
+      # whole days across DST changes.
       local ref_age_days=0
       local ref_epoch
-      ref_epoch=$(date -d "$ref_date" +%s 2>/dev/null)
-      [ -n "$ref_epoch" ] && ref_age_days=$(( ( $(date +%s) - ref_epoch ) / 86400 ))
+      ref_epoch=$(date -u -d "$ref_date" +%s 2>/dev/null)
+      [ -n "$ref_epoch" ] && ref_age_days=$(( ( $(date -u -d "$DATE" +%s) - ref_epoch ) / 86400 ))
 
-      if [ "$ref_age_days" -ge 6 ]; then
-        warn "$label — skipped, reference is ${ref_age_days}d old and near the retention cliff: $ref_date"
+      if [ "$ref_age_days" -ge "$MAX_SKIP_DAYS" ]; then
+        warn "$label — skipped, reference is ${ref_age_days}d old, beyond the ${MAX_SKIP_DAYS}d skip limit (full-backup guard bypassed?): $ref_date"
       else
         skipped "$label — no changes, last backup: $ref_date (${ref_size})"
       fi
