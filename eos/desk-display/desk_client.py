@@ -12,7 +12,7 @@ Screens:
                 on "Next" opens the week, any tap closes it
     NIGHT       black, backlight 0, no alerts (ntfy covers the night)
     NIGHT_PEEK  touch during NIGHT: amber clock, moon and climate, the
-                morning's first event, then NIGHT
+                morning's first event, then NIGHT; a swipe opens ACTIVE
     DARK        moon in the ACTIVE footer: black, backlight 0, until the
                 next tap, which wakes as from STANDBY or NIGHT
 

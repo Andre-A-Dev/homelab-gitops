@@ -54,7 +54,7 @@ Screens:
 | Screen       | When                                | Brightness |
 |--------------|-------------------------------------|------------|
 | `STANDBY`    | daytime, after `timeouts.active`    | 15 %       |
-| `ACTIVE`     | touch; pages `home`, `homelab`, `heating` (heating season) | 100 % |
+| `ACTIVE`     | touch; pages `home`, `homelab`, `heating` (heating season); at night a swipe in the peek, until `timeouts.active`, then `NIGHT` | 100 %, at night the standby level |
 | `NIGHT`      | `night.start` to `night.end`        | 0          |
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
 | `DARK`       | moon in the `ACTIVE` footer, until the next tap | 0 |
@@ -75,7 +75,8 @@ whatever is there and logs what was missing. A deploy restart skips it; on
 a workstation `DESK_DISPLAY_BOOT=1` forces it. Runs at 30 fps.
 `boot_intro: 0` starts straight with the skeleton.
 
-A critical alert shows as a banner on `STANDBY` and `ACTIVE`, never at night.
+A critical alert shows as a banner on `STANDBY` and `ACTIVE`, never at night
+unless `ACTIVE` was opened from the peek on purpose.
 The clock on `STANDBY`/`ACTIVE` is a split-flap display: a changed digit
 flips. `NIGHT_PEEK` keeps a plain clock: no lit card surfaces at night.
 
@@ -533,7 +534,13 @@ Still open:
 ### Options and power
 
 In `ACTIVE` the footer carries a moon (`DARK`), a gear (options page) and
-a power symbol (power dialog) on its right, never on `STANDBY` or at night.
+a power symbol (power dialog) on its right, never on `STANDBY` or in the
+night peek. At night a swipe in the peek opens `ACTIVE` (a tap only keeps
+the peek lit), so night times set by mistake can be undone on the panel:
+dark theme, standby brightness, no touch or page glow, back to `NIGHT`
+`timeouts.active` after the last touch. Before that (until 2026-11-25) the
+options page was out of reach until the night ended. Swipe and its
+timeout also hold an `ACTIVE` that was in use when the night began.
 Tap targets are at least 96 px (~11.6 mm) wherever the drawn control is
 smaller.
 
