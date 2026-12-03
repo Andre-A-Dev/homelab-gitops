@@ -17,6 +17,7 @@ Prometheus scrapes metrics from all hosts and exporters. Grafana visualises them
 | Nextcloud Exporter | Nextcloud metrics | `9205` |
 | Netatmo Exporter | Weather station | `9210` |
 | Fritz Exporter | FritzBox home network | `9787` |
+| Fritz Exporter Lua | FritzBox DECT + CPU/temp via Lua | `9042` |
 | Tado Exporter | Tado heating | `9100` |
 | Shelly Exporter | Shelly smart plugs | `9117` |
 | Prusa Exporter | Pygmalion (MK4S) status | `9118` |
@@ -36,6 +37,7 @@ Prometheus (Mnemosyne :9090)
 │   ├── nextcloud-exporter :9205
 │   ├── netatmo-exporter :9210
 │   ├── fritz-exporter :9787
+│   ├── fritz-exporter-lua :9042
 │   ├── tado-exporter :9100
 │   ├── blackbox-exporter :9115
 │   ├── shelly-exporter :9117

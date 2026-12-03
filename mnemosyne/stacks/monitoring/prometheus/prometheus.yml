@@ -211,11 +211,10 @@ scrape_configs:
     labels:
       instance: "fritzbox-remote-lua"
       location: "remote"
-  # Uncomment once deployed on Mnemosyne (same FritzBox as job "fritzbox"):
-  # - targets: ["fritz-exporter-lua:9042"]
-  #   labels:
-  #     instance: "fritzbox-home-lua"
-  #     location: "home"
+  - targets: [ "fritz-exporter-lua:9042" ]
+    labels:
+      instance: "fritzbox-home-lua"
+      location: "home"
 
 
   # -- Gitea -------------------------------------------------------------------

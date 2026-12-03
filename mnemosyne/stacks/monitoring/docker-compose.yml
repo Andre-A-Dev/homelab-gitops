@@ -243,6 +243,39 @@ services:
     networks:
       - monitoring
 
+  # DECT + system metrics via Lua/TR-064 (sberk42 fork), same as on Zephyros.
+  # Scraped as job "fritzbox-lua", instance "fritzbox-home-lua".
+  fritz-exporter-lua:
+    image: ghcr.io/sberk42/fritzbox_exporter/fritzbox_exporter:latest
+    container_name: fritz-exporter-lua
+    labels:
+      homelab.update-class: "B"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9042:9042"
+    environment:
+      - USERNAME=${FRITZ_USERNAME:?FRITZ_USERNAME missing in .env}
+      - PASSWORD=${FRITZ_PASSWORD:?FRITZ_PASSWORD missing in .env}
+      - LISTEN_ADDRESS=0.0.0.0:9042
+      # Fixed IPv4: fritz.box also resolves to the box's ULA, see the
+      # Zephyros compose file for the IPv6 timeout this avoids.
+      - GATEWAY_URL=http://192.168.1.x:49000
+      - GATEWAY_LUAURL=http://192.168.1.x
+    volumes:
+      # Copy of zephyros/monitoring/fritz-exporter-lua/metrics-lua.json
+      # (upstream minus page=usbOv, broken since FRITZ!OS 8.51); keep both
+      # in sync. Single-file mount: after editing this file alone, recreate
+      # the container.
+      - ./fritz-exporter-lua/metrics-lua.json:/app/metrics-lua.json:ro
+    networks:
+      - monitoring
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "-T", "5", "http://localhost:9042/metrics"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s   # reads device capabilities first, ~20 s until ready
+
   # -- Hue ------------------------------------------------------------------------
 
   #hue-exporter:

@@ -17,6 +17,7 @@ metrics from all nodes and services across the network.
 | `netatmo-exporter` | `xperimental/netatmo-exporter` | 9210 | Netatmo weather station |
 | `tado-exporter` | `adventuresintech/tado-prometheus-exporter` | 9100 | Tado thermostat |
 | `fritz-exporter` | `pdreker/fritz_exporter` | 9787 | FritzBox TR-064 (home) |
+| `fritz-exporter-lua` | `sberk42/fritzbox_exporter` | 9042 | FritzBox DECT + CPU/temp via Lua (home) |
 | `meross-exporter` | local build | 9114 | Meross smart plugs |
 | `shelly-exporter` | local build | 9117 | Shelly plugs + H&T sensors |
 | `midea-exporter` | local build | 9116 | Midea air conditioner |
@@ -41,7 +42,7 @@ Grafana, Prometheus, and Alertmanager are on both the `monitoring` and
 | `blackbox-internal` | vault/git/grafana/… .home | 15s | TLS via Caddy internal CA |
 | `windows` | Astraeus (LAN), desktop (LAN) :9182 | 15s | windows_exporter |
 | `fritzbox` | fritz-exporter:9787 (home), Zephyros:9787 (remote) | 60s | TR-064 |
-| `fritzbox-lua` | Zephyros:9042 (remote) | 60s | DECT + CPU/temp via Lua |
+| `fritzbox-lua` | fritz-exporter-lua:9042 (home), Zephyros:9042 (remote) | 60s | DECT + CPU/temp via Lua |
 | `gitea` | gitea:3000 | 15s | |
 | `meross` | meross-exporter:9114 | 30s | |
 | `shelly` | shelly-exporter:9117 | 30s | |

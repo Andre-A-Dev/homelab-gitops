@@ -45,6 +45,7 @@ All internal `.home` domains require the Caddy root certificate to be imported o
 | Alertmanager | `9093` | Alert routing → ntfy |
 | Netatmo Exporter | `9210` | Weather station |
 | Fritz Exporter (home) | `9787` | FritzBox home network |
+| Fritz Exporter Lua (home) | `9042` | FritzBox DECT + system metrics via Lua API |
 | Tado Exporter | `9100` | Heating metrics |
 | Nextcloud Exporter | `9205` | Nextcloud metrics |
 | cAdvisor | `8080` | Container metrics |
@@ -54,7 +55,7 @@ All internal `.home` domains require the Caddy root certificate to be imported o
 | Prusa Exporter | `9118` | PrusaLink: temps, state, job progress (Pygmalion MK4S) |
 
 > Prometheus (`9090`) and all exporters are internal only. Never expose these ports externally.
-> Prometheus, Alertmanager and the Node, Blackbox, Fritz and Shelly exporters publish their ports on `127.0.0.1` only (host-side `curl` for debugging); Prometheus scrapes them by container name. The Midea and Meross exporters still publish on all interfaces when their profile is active.
+> Prometheus, Alertmanager and the Node, Blackbox, Fritz, Fritz Lua and Shelly exporters publish their ports on `127.0.0.1` only (host-side `curl` for debugging); Prometheus scrapes them by container name. The Midea and Meross exporters still publish on all interfaces when their profile is active.
 > `prometheus.home` answers write requests to the lifecycle API (`/-/*`) with `403` for every client.
 > `alertmanager.home` is read-only for every client: anything but `GET`/`HEAD` gets `403`, so silences need an SSH tunnel or `amtool` (RUNBOOK "Silence an alert").
 
