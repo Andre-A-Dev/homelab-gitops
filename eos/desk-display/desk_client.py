@@ -549,6 +549,7 @@ class Painter:
         # Tap targets of the frame just drawn: (rect, action) for App.press.
         self.hits: list[tuple[pygame.Rect, tuple]] = []
         self._icons: dict[tuple, pygame.Surface] = {}
+        self._mids: dict[str, int] = {}
         self.width, self.height = surface.get_size()
         # Cards end here; the footer below starts with a hairline.
         self.content_bottom = self.height - 108
@@ -564,6 +565,18 @@ class Painter:
         rect = image.get_rect(**{anchor: pos})
         self.s.blit(image, rect)
         return rect
+
+    def text_mid(self, font: str) -> int:
+        """Optical middle of a line of text below its top, for dots and icons
+        beside it: halfway between the middle of a capital and of a lowercase
+        letter. The line box's middle sits lower (descender room) and a
+        fixed 16 px for the 28 px label sat 3-6 px too high (2026-11-25)."""
+        if font not in self._mids:
+            face = self.t.fonts[font]
+            middles = [face.render(c, True, (255, 255, 255)).get_bounding_rect().centery
+                       for c in ("H", "x")]
+            self._mids[font] = round(sum(middles) / len(middles))
+        return self._mids[font]
 
     def dot(self, colour, center, radius: int = 9) -> None:
         pygame.draw.circle(self.s, colour, center, radius)
@@ -792,7 +805,7 @@ class Painter:
         pygame.draw.line(self.s, self.t.hairline, (64, y - 20),
                          (self.width - 64, y - 20))
         if not state.ever_fetched:
-            self.dot(self.t.muted, (74, y + 16))
+            self.dot(self.t.muted, (74, y + self.text_mid("label")))
             self.text("label", "Waiting for data", self.t.muted, (96, y))
             return
         alerts = state.alerts
@@ -803,7 +816,7 @@ class Painter:
                 summary += f" · {critical} critical"
         else:
             summary = "All systems ok"
-        self.dot(self.t.status(state.overall), (74, y + 16))
+        self.dot(self.t.status(state.overall), (74, y + self.text_mid("label")))
         left = self.text("label", summary, self.t.muted, (96, y))
         # Data health on the right: the homelab part, then each calendar
         # that failed for longer than calendar_stale_after or never loaded.
@@ -903,7 +916,7 @@ class Painter:
             elif part == "footer":
                 y = self.height - 72 - rect.y
                 pygame.draw.line(layer, t.hairline, (64, y - 20), (self.width - 64, y - 20))
-                self.dot(t.muted, (74, y + 16))
+                self.dot(t.muted, (74, y + self.text_mid("label")))
                 self.text("label", "Waiting for data", t.muted, (96, y))
             else:
                 title = {"calendar": "Next", "climate0": "Indoor", "climate1": "CO₂",
@@ -976,7 +989,7 @@ class Painter:
 
     def footer_icons(self) -> None:
         """Gear (options) and power (dialog) on the footer's text line."""
-        y = self.height - 72 + 16
+        y = self.height - 72 + self.text_mid("label")   # middle of the status line
         for kind, cx, target in (("gear", self.width - 64 - 20 - 96, "options"),
                                  ("power", self.width - 64 - 20, "power")):
             image = self.icon(kind, 40, self.t.muted)
