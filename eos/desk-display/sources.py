@@ -159,22 +159,26 @@ def _unix_time(value: str | None) -> float | None:
 def fetch_alerts(alertmanager: str) -> tuple[list[dict], bool]:
     """Alertmanager rather than Prometheus ALERTS, so silences are respected,
     and so are mute time intervals (Nextcloud's ServiceDown in the backup
-    window): /alerts has no filter for those, its status.mutedBy names them.
+    window). Those are per route, so only the alert groups know them: /alerts
+    always reports an empty status.mutedBy (its handler passes none).
+    /alerts/groups computes the mute at query time and drops muted groups
+    with muted=false. Same query as the rack panel's collector.
     Info alerts are included; the caller keeps them out of the alert list.
 
     Also whether the watchdog fires: without it Alertmanager answers, but
     nothing proves Prometheus still evaluates rules, and "no alerts" would
     claim more than is known."""
-    raw = _get(f"{alertmanager}/api/v2/alerts"
-               "?active=true&silenced=false&inhibited=false")
+    groups = _get(f"{alertmanager}/api/v2/alerts/groups"
+                  "?active=true&silenced=false&inhibited=false&muted=false")
+    # A route with continue: true puts one alert into several groups.
+    raw = {item["fingerprint"]: item
+           for group in groups for item in group.get("alerts", [])}
     alerts, watchdog = [], False
-    for item in raw:
+    for item in raw.values():
         labels = item.get("labels", {})
         name = labels.get("alertname", "unknown")
         if name == WATCHDOG_ALERT:
             watchdog = True
-            continue
-        if (item.get("status") or {}).get("mutedBy"):
             continue
         alerts.append({
             "name": name,

@@ -448,7 +448,9 @@ The feed holds what the phone gets from ntfy, without ntfy: no topic names
 (write access to the phone) on Eos, no internet. Alerts come from
 Alertmanager, not Prometheus' `ALERTS`, which knows neither silences nor
 mute intervals (Nextcloud's `ServiceDown` fires every night in the
-`backup-window`, `status.mutedBy` drops it) and carries no summary.
+`backup-window`; the query of the alert groups with `muted=false` drops it,
+`/alerts` cannot: its `status.mutedBy` is always empty) and carries no
+summary.
 Alertmanager keeps no history, so the client records firings in
 `~/.local/state/desk-display/feed.json` (written safe against a power cut,
 kept `feed.days`). Gap: a firing that starts and ends while Eos is off is

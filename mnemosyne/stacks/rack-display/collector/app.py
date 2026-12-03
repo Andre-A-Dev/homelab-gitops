@@ -117,31 +117,34 @@ def scalar(promql: str) -> float | None:
 
 def fetch_alerts() -> tuple[list[dict], dict]:
     """Alertmanager rather than Prometheus ALERTS, so silences are respected,
-    and so are mute time intervals: /alerts has no filter for those, its
-    status.mutedBy names them. Without that check Nextcloud's ServiceDown in
-    the backup window raised the takeover every night at 02:03.
+    and so are mute time intervals. Those are per route, so only the alert
+    groups know them: /alerts always reports an empty status.mutedBy (its
+    handler passes none), and filtering on it let Nextcloud's ServiceDown in
+    the backup window raise the takeover every night at 02:03. /alerts/groups
+    computes the mute at query time and drops muted groups with muted=false.
 
     Returns the alerts worth showing plus the health of the alerting pipeline
     itself, which the watchdog reports by its presence.
     """
-    url = (f"{ALERTMANAGER}/api/v2/alerts"
-           "?active=true&silenced=false&inhibited=false")
+    url = (f"{ALERTMANAGER}/api/v2/alerts/groups"
+           "?active=true&silenced=false&inhibited=false&muted=false")
     try:
-        raw = _get(url)
+        groups = _get(url)
     except Exception as exc:
         LOG.warning("alertmanager unreachable: %s", exc)
         return [], {"reachable": False, "watchdog": False}
 
+    # A route with continue: true puts one alert into several groups.
+    raw = {item["fingerprint"]: item
+           for group in groups for item in group.get("alerts", [])}
     alerts, watchdog = [], False
-    for item in raw:
+    for item in raw.values():
         labels = item.get("labels", {})
         name = labels.get("alertname", "unknown")
         if name == WATCHDOG_ALERT:
             watchdog = True
             continue
         if labels.get("severity") == INFO_SEVERITY:
-            continue
-        if (item.get("status") or {}).get("mutedBy"):
             continue
         alerts.append({
             "name": name,
