@@ -433,7 +433,10 @@ hairline progress line (Plymouth's estimate from the last boot) and one
 status line. systemd reports every unit it starts to Plymouth;
 `eos.script` maps a few to steps ("Checking storage", "Starting network",
 "Connecting to WLAN", "Starting Tailscale", "Starting display"), so a hang
-shows where it hangs. Esc with a keyboard switches to the full boot log.
+shows where it hangs. Going down (`Plymouth.GetMode()` is `shutdown` or
+`reboot`) the splash shows a fixed "Shutting down…" or "Restarting…"
+instead, without the progress line. Esc with a keyboard switches to the full
+boot log.
 
 Hand-over (drop-in in `eos/systemd/plymouth-quit.service.d/`): the client
 loads everything that does not need the panel first (imports, fonts, data
