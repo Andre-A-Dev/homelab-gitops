@@ -26,12 +26,13 @@ background thread of the client, so a slow network never stalls the clock:
 
 | Data             | Source                                                  | Every |
 |------------------|---------------------------------------------------------|-------|
-| hosts, `overall` | Prometheus `up`, host list in `desk.yml`                | 15 s  |
+| hosts, `overall` | Prometheus `up`, CPU, RAM, temperature, root disk; host list in `desk.yml` | 15 s  |
 | alerts, `watchdog` | Alertmanager API (silences and mute intervals respected; no info; the watchdog only as present or not) | 15 s  |
 | feed             | alerts as above (info included) plus Prometheus: backups, system updates, deploys | 15 s / 5 min |
 | climate          | Prometheus, Netatmo Exporter                            | 15 s  |
 | climate_history  | Prometheus range query, Netatmo Exporter, last 24 h     | 5 min |
 | system_history   | Prometheus range queries, Eos's Node Exporter, last 24 h | 5 min |
+| host_history     | Prometheus range queries, one host's Node Exporter, last 24 h | on a tap, kept 5 min |
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
 | rooms            | Prometheus, Tado Exporter (scraped every minute)        | 15 s  |
 | calendar         | Nextcloud, CalDAV `REPORT`, two calendars               | 15 min |
@@ -49,7 +50,7 @@ gone Prometheus cannot see Eos either, so the panel says why: a struck-out
 WLAN icon in amber beside the status dot, from the moment the interface is
 down, not only once the data is old. Only then: Eos has one link, a
 standing "connected" icon would say nothing. Past `source.stale_after` hosts and alerts count as unknown, not as
-their last state: grey rings instead of status dots, "Hosts · 7 min old" and
+their last state: grey rings instead of status dots, no host figures, "Hosts · 7 min old" and
 "Alerts · 7 min old" as card titles, "Status unknown" in the footer, and no
 critical banner (ntfy carries alerts). Climate and heating keep their last
 values and judge the age of their own readings. Each calendar keeps its
@@ -277,7 +278,8 @@ Needs `pygame`, `pyyaml`, `fc-match` (fontconfig) and IBM Plex Sans/Mono
 
 `mock_state.json` shows the format `sources.py` builds. `hosts` carries
 `name` and `state` (`up`, `off` for a missing host with `ephemeral="true"`,
-`down` otherwise; same rule as the rack panel). `alerts` and `overall` follow
+`down` otherwise; same rule as the rack panel), an `up` host also `cpu`,
+`mem`, `temp` and `disk` (see the homelab page below). `alerts` and `overall` follow
 the rack panel's `state.json`; each alert also carries `since` (see the
 notification centre below). `watchdog` is `true` while Alertmanager lists
 the `Watchdog` alert, `false` when it answers without it; a document
@@ -450,6 +452,46 @@ start at 0 %, so a slow climb (a leak) is not blown up to the full
 height; CPU and temperature name their peak. One line per plot, in
 `accent`. Both overlays share the drawing (`Painter.trend_axes`,
 `trend_lines`).
+
+The homelab page lists each host with its CPU, RAM and temperature in
+columns headed on the card's title line, from the source that answers
+(AstraeusNX in Windows: CPU only). The rack panel's queries, so both panels
+show the same numbers, plus the root filesystem as in `DiskSpaceWarning`;
+verified 2026-12-01:
+
+| Field  | PromQL (by `instance`)                                                          |
+|--------|---------------------------------------------------------------------------------|
+| `cpu`  | `100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)`, `or` the same over `windows_cpu_time_total` |
+| `mem`  | `100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)`       |
+| `temp` | `max by (instance) (node_hwmon_temp_celsius)`: the hottest sensor; thermal zone 0 is `acpitz` on Daidalos and missing on AstraeusNX |
+| `disk` | `100 * (1 - node_filesystem_avail_bytes / node_filesystem_size_bytes)`, `{fstype!="tmpfs",mountpoint="/"}` |
+
+The figures stay in `muted`: a spike is no news, the alerts carry load that
+lasts. A disk column appears only while a root filesystem is 70 % full,
+before `DiskSpaceWarning`, and colours from its thresholds on (80 %
+warning, 90 % critical); a data drive (AstraeusNX's NTFS games disk) does
+not count. Without fresh data there are no figures. Each alert names how
+long it has fired ("40 min", "6 h", "3 d") on its name's line.
+
+A tap on a host row opens its last 24 h (`host` overlay): CPU, RAM and the
+hottest sensor drawn like the system trends. The collector fetches them at
+once (`Collector.request_host_history`), the panel says "Loading …" until
+then, and keeps the copy for `source.history_refresh`; a failed fetch shows
+"No history" and is asked again on the next tap. `host_history` is
+`{"host": name}` plus `start`, `step`, `cpu_pct`, `ram_pct`, `temp_c`, from
+the instance of the host's `node-exporter` source in `desk.yml`:
+
+| Field     | PromQL, all with `{job="node-exporter",instance="<host>"}`        |
+|-----------|-------------------------------------------------------------------|
+| `cpu_pct` | `100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)` |
+| `ram_pct` | `100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)` |
+| `temp_c`  | `max(node_hwmon_temp_celsius)`                                    |
+
+Unlike the system trends, iowait counts as busy here, as on the rack panel,
+so the line ends where the row's figure stands. A workstation's plot has
+gaps where it was off or in Windows. Snapshots `active-homelab-disk`,
+`active-host` (the mock's Eos history standing in for Mnemosyne's) and
+`active-host-loading`.
 
 The notification centre is a shade over the page, like on a phone: a
 finger landing in the top 100 px and moving down pulls it, on `STANDBY`

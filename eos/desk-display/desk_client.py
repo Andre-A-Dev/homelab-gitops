@@ -89,10 +89,10 @@ HEATING_MODE_NAMES = {0: "Hot water only", 1: "Permanently reduced",
 HEATING_MODES = (1, 2, 3)
 # Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
 # page, on a climate card, on the pill or banner, on the options
-# page's system figures) and closed by the close icon top right, as on the
-# options page (Painter.close_icon); the notification centre, a shade like
-# on a phone, by any tap or a push up instead.
-DETAILS = ("week", "rooms", "trends", "notifications", "system")
+# page's system figures, on a host row) and closed by the close icon top
+# right, as on the options page (Painter.close_icon); the notification
+# centre, a shade like on a phone, by any tap or a push up instead.
+DETAILS = ("week", "rooms", "trends", "notifications", "system", "host")
 # The week's sync button says "Syncing…" at least this long: a fetch takes
 # well under a second, and a flash of text reads as nothing happening.
 SYNC_SHOWN_S = 1.0
@@ -221,6 +221,11 @@ class State:
     @property
     def system_history(self) -> dict:
         return self.data.get("system_history") or {}
+
+    @property
+    def host_history(self) -> dict:
+        """The host trends overlay's history, {"host": name, ...}."""
+        return self.data.get("host_history") or {}
 
     @property
     def heating(self) -> dict:
@@ -365,6 +370,9 @@ class StateSource:
         """The week's sync button: the document again on the next poll."""
         self._next_poll = 0.0
 
+    def request_host_history(self, name: str) -> None:
+        """Nothing to ask: a mock document carries its host_history."""
+
 
 class LiveSource:
     """Live data from the background Collector (sources.py). Polling only
@@ -387,6 +395,10 @@ class LiveSource:
     def sync_calendars(self) -> None:
         """The week's sync button: the calendars now, not on their refresh."""
         self.collector.request_calendars()
+
+    def request_host_history(self, name: str) -> None:
+        """A tap on a host row: its last 24 h now."""
+        self.collector.request_host_history(name)
 
 
 # --------------------------------------------------------------------------
@@ -682,6 +694,11 @@ def age_text(seconds: float) -> str:
     return f"{minutes} min" if minutes < 120 else f"{minutes // 60} h"
 
 
+def since_text(seconds: float) -> str:
+    """How long an alert fires: age_text, from two days on in days."""
+    return age_text(seconds) if seconds < 48 * 3600 else f"{int(seconds // 86400)} d"
+
+
 def duration_label(seconds: float) -> str:
     """A focus duration: "25 min"; under a minute (a test on the panel) "30 s"."""
     return f"{round(seconds / 60)} min" if seconds >= 60 else f"{round(seconds)} s"
@@ -883,6 +900,8 @@ class Painter:
         self._mids: dict[str, int] = {}
         # Trend lines per overlay: name -> (history, key, layers), see trend_lines().
         self._trends: dict[str, tuple] = {}
+        # The host whose trends the host overlay shows (a tap on its row).
+        self.detail_host: str | None = None
         # (days, palette, surface) of the contribution grid, see contribution_grid().
         self._grid: tuple | None = None
         self.width, self.height = surface.get_size()
@@ -1193,6 +1212,12 @@ class Painter:
         self.text("agenda", event.get("title", "?"), self.t.muted if done else self.t.text,
                   (x, y + 19), "midleft", max_width=col.right - x)
 
+    HOST_ROW = 56                # host row pitch, less when they would not fit
+    HOST_COLUMN = 72             # figure columns, right edge to right edge
+    # Disk column: shown from DISK_SHOWN % of a root filesystem on, so it
+    # comes before the alert; coloured as DiskSpaceWarning/Critical (alerts.yml).
+    DISK_SHOWN, DISK_WARNING, DISK_CRITICAL = 70, 80, 90
+
     def homelab(self, state: State, f: Frame, top: int) -> None:
         half = (self.width - 128 - 32) // 2
         # Without fresh data the last states are unknown, not still true:
@@ -1200,16 +1225,48 @@ class Painter:
         note, title_colour = "", None
         if f.stale:
             note, title_colour = f" · {age_text(f.state_age)} old", self.t.warning
-        box = self.card(pygame.Rect(64, top, half, self.content_bottom - top),
-                        "Hosts" + note, title_colour)
-        rows = max(1, box.h // 56)
-        for i, host in enumerate(state.hosts):
-            column, row = divmod(i, rows)
-            x, y = box.x + column * (box.w // 2), box.y + row * 56
+        card = pygame.Rect(64, top, half, self.content_bottom - top)
+        box = self.card(card, "Hosts" + note, title_colour)
+        hosts = state.hosts
+        pitch = min(self.HOST_ROW, box.h // max(1, len(hosts)))
+        # The figures right-aligned in columns, headed on the title line,
+        # all in muted: a spike is no news, alerts carry what lasts. Disk
+        # only while a root filesystem is DISK_SHOWN full, coloured from the
+        # alert thresholds on. Old data shows none: they would pass as now.
+        columns = [("CPU", "cpu"), ("RAM", "mem"), ("°C", "temp")]
+        if any((reading(h, "disk") or 0) >= self.DISK_SHOWN for h in hosts):
+            columns.append(("Disk", "disk"))
+        if f.stale:
+            columns = []
+        label = self.t.fonts["label"]
+        rights = [box.right - (len(columns) - 1 - i) * self.HOST_COLUMN
+                  for i in range(len(columns))]
+        for (head, _), right in zip(columns, rights):
+            self.text("label", head, self.t.muted, (right, card.y + 16), "topright")
+        names_end = (rights[0] - label.size("100")[0] - 16) if columns else box.right
+        # Figures share the name's baseline.
+        drop = self.t.fonts["host"].get_ascent() - label.get_ascent()
+        for i, host in enumerate(hosts):
+            y = box.y + i * pitch
+            name = host.get("name", "?")
             colour = self.t.muted if f.stale else self.t.status(host.get("state", ""))
-            self.dot(colour, (x + 10, y + 20), ring=f.stale)
-            self.text("host", host.get("name", "?"), self.t.text, (x + 34, y),
-                      max_width=box.w // 2 - 44)
+            self.dot(colour, (box.x + 10, y + 20), ring=f.stale)
+            self.text("host", name, self.t.text, (box.x + 34, y),
+                      max_width=names_end - box.x - 34)
+            self.hit(pygame.Rect(box.x, y, box.w, pitch), ("host", name))
+            if host.get("state") != "up":
+                continue
+            for (_, key), right in zip(columns, rights):
+                value = reading(host, key)
+                if key == "disk":
+                    if value is None or value < self.DISK_SHOWN:
+                        continue
+                    tone = (self.t.critical if value >= self.DISK_CRITICAL else
+                            self.t.warning if value >= self.DISK_WARNING else self.t.muted)
+                else:
+                    tone = self.t.muted
+                self.text("label", "–" if value is None else f"{value:.0f}", tone,
+                          (right, y + drop), "topright")
 
         box = self.card(pygame.Rect(96 + half, top, half, self.content_bottom - top),
                         "Alerts" + note, title_colour)
@@ -1226,8 +1283,16 @@ class Painter:
             y = box.y + i * 92
             colour = self.t.muted if f.stale else self.t.status(alert.get("severity", ""))
             self.dot(colour, (box.x + 10, y + 22), ring=f.stale)
+            # How long it fires, on the name's baseline: new or standing.
+            end = box.right
+            since = reading(alert, "since")
+            if since is not None:
+                drop = self.t.fonts["host"].get_ascent() - self.t.fonts["label"].get_ascent()
+                age = self.text("label", since_text(max(0.0, f.wall.timestamp() - since)),
+                                self.t.muted, (box.right, y + drop), "topright")
+                end = age.left - 16
             self.text("host", alert.get("name", "?"), self.t.text, (box.x + 34, y),
-                      max_width=box.w - 34)
+                      max_width=end - box.x - 34)
             self.text("label", alert.get("summary") or alert.get("instance", ""),
                       self.t.muted, (box.x + 34, y + 46), max_width=box.w - 34)
 
@@ -1539,25 +1604,44 @@ class Painter:
         band; opened by a tap on the figures on the options page, its close
         icon goes back there. CPU and RAM start at 0, so a slow climb (a
         leak) is not blown up to the full height."""
-        history = state.system_history
+        self.system_trends(state.system_history, f, top, "system", "CPU · % · last 24 h",
+                         "SoC temperature", "No system history")
+
+    def host(self, state: State, f: Frame, top: int) -> None:
+        """The last 24 h of one host's CPU, RAM and hottest temperature
+        sensor (sources.HOST_HISTORY_QUERIES), as the system trends; opened
+        by a tap on its row on the homelab page, fetched then."""
+        name = self.detail_host or "?"
+        history = state.host_history
+        if history.get("host") != name:
+            self.text("event", f"Loading {name} …", self.t.muted,
+                      (self.width // 2, (top + self.content_bottom) // 2), "center")
+            return
+        self.system_trends(history, f, top, "host", f"{name} · CPU · % · last 24 h",
+                         "Temperature · hottest sensor", f"No history for {name}")
+
+    def system_trends(self, history: dict, f: Frame, top: int, name: str,
+                    cpu_title: str, temp_title: str, empty: str) -> None:
+        """CPU, RAM and temperature of a system history on one time axis
+        (system, host); name keys the line cache."""
         t = self.t
         t0, t1 = self.trend_window(f)
         cpu, ram, temp = (self.trend_points(history, t0, t1, key)
                           for key in ("cpu_pct", "ram_pct", "temp_c"))
         if not any(v is not None for _, v in cpu + ram + temp):
-            self.text("event", "No system history", t.muted,
+            self.text("event", empty, t.muted,
                       (self.width // 2, (top + self.content_bottom) // 2), "center")
             return
         charts = [
-            TrendChart("CPU · % · last 24 h", [(cpu, t.accent)], 10, 3, "{:g}%", "{:.0f} %",
+            TrendChart(cpu_title, [(cpu, t.accent)], 10, 3, "{:g}%", "{:.0f} %",
                        share=1 / 3, floor=0, peak="max {:.0f} %"),
             TrendChart("RAM · %", [(ram, t.accent)], 10, 3, "{:g}%", "{:.0f} %",
                        share=1 / 3, floor=0),
-            TrendChart("SoC temperature", [(temp, t.accent)], 5, 3, "{:g}°", "{:.0f}°",
+            TrendChart(temp_title, [(temp, t.accent)], 5, 3, "{:g}°", "{:.0f}°",
                        peak="max {:.0f}°"),
         ]
         axes = self.trend_axes(f, top, t0, t1, charts)
-        self.trend_lines(axes, charts, "system", history)
+        self.trend_lines(axes, charts, name, history)
 
     def trend_window(self, f: Frame) -> tuple[float, float]:
         """TREND_SPAN up to now, in whole minutes, so the lines are drawn
@@ -3819,6 +3903,10 @@ class App:
         kind = action[0]
         if kind == "open":
             self.open_overlay(action[1], now)
+        elif kind == "host":
+            self.painter.detail_host = action[1]
+            self.source.request_host_history(action[1])
+            self.open_overlay("host", now)
         elif kind == "close":
             self.open_overlay(None, now)
         elif kind == "sync":
@@ -4761,6 +4849,12 @@ def snapshot(app: App, out_dir: Path) -> int:
         data["alerts"], data["overall"] = [], "ok"
         return data
 
+    def disk_full(data: dict) -> dict:
+        """Two root filesystems past DISK_SHOWN, one past the warning."""
+        hosts = {host["name"]: host for host in data["hosts"]}
+        hosts["Mnemosyne"]["disk"], hosts["Zephyros"]["disk"] = 73.4, 84.2
+        return data
+
     def gitea_stale(data: dict) -> dict:
         """Gitea unreachable for 2 h; nothing in progress, nothing due."""
         data["gitea"]["updated"] = day.timestamp() - 2 * 3600
@@ -4792,6 +4886,7 @@ def snapshot(app: App, out_dir: Path) -> int:
         # No homelab data for 7 min while a critical alert was firing: no
         # banner, grey rings, card titles with the age.
         ("active-homelab-stale", ACTIVE, 1, day, critical(fresh(base, day)), 420, None),
+        ("active-homelab-disk", ACTIVE, 1, day, disk_full(fresh(base, day)), 0, None),
         ("active-homelab-watchdog-silent", ACTIVE, 1, day,
          watchdog_silent(fresh(base, day)), 0, None),
         ("flip-early", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.5)),
@@ -4829,6 +4924,7 @@ def snapshot(app: App, out_dir: Path) -> int:
     # 2026-11-24/25, moved to end at 15:35 that day); the system trends the
     # same (Eos, 2026-11-25/26, its own 15:30).
     afternoon = datetime(2026, 11, 16, 15, 37)
+    app.painter.detail_host = "Mnemosyne"         # as if its row was tapped
     for name, overlay, action, wall, data in (
             ("active-week", "week", None, day, fresh(base, day)),
             ("active-week-syncing", "week", None, day,
@@ -4839,6 +4935,11 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-rooms", "rooms", None, day, fresh(base, day)),
             ("active-trends", "trends", None, afternoon, fresh(base, afternoon)),
             ("active-system", "system", None, afternoon, fresh(base, afternoon)),
+            # The mock's Eos history standing in for Mnemosyne's.
+            ("active-host", "host", None, afternoon,
+             dict(fresh(base, afternoon),
+                  host_history={"host": "Mnemosyne", **base["system_history"]})),
+            ("active-host-loading", "host", None, afternoon, fresh(base, afternoon)),
             ("active-notifications", "notifications", None, day,
              critical(fresh(base, day))),
             ("options", "options", None, day, fresh(base, day)),

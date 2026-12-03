@@ -6,7 +6,7 @@ background thread of the client (Collector), so a slow or dead network never
 stalls the render loop.
 
 Builds the document mock_state.json shows: overall, hosts, alerts, climate,
-climate_history, system_history, heating, rooms, calendar, gitea. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
+climate_history, system_history, host_history, heating, rooms, calendar, gitea. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
 calendars from Nextcloud over CalDAV with Eos's own app password; board and
 contributions from the Gitea API with Eos's own read-only token.
 
@@ -94,6 +94,37 @@ SYSTEM_QUERIES = {
     "temp_c": 'node_thermal_zone_temp{{hostname="{host}",zone="0"}}',
 }
 
+# The homelab page's figures per host, by instance: the rack panel's queries
+# (collector/app.py), so both panels show the same numbers; CPU also from
+# the Windows exporter (AstraeusNX booted into Windows). Temperature is the
+# hottest hwmon sensor: thermal zone 0 is no CPU sensor everywhere (acpitz
+# on Daidalos) and missing on AstraeusNX. Disk is the root filesystem, as in
+# DiskSpaceWarning/Critical: a data drive (AstraeusNX's NTFS games disk,
+# 87 %) is nobody's problem here. Verified against Prometheus 2026-12-01.
+HOST_FIGURES = {
+    "cpu": ('100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)'
+            ' or 100 - (avg by (instance) (rate(windows_cpu_time_total{mode="idle"}[5m]))'
+            ' * 100)'),
+    "mem": '100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)',
+    "temp": "max by (instance) (node_hwmon_temp_celsius)",
+    "disk": ('100 * (1 - node_filesystem_avail_bytes{fstype!="tmpfs",mountpoint="/"}'
+             ' / node_filesystem_size_bytes{fstype!="tmpfs",mountpoint="/"})'),
+}
+
+# The same three for the host trends overlay (a tap on a host row), on the
+# system history's grid; {host} is the instance of the host's node-exporter
+# source in desk.yml. Unlike SYSTEM_QUERIES the rack panel's CPU (iowait
+# counts as busy), so the plot ends where the row's figure stands.
+# Verified against Prometheus 2026-12-01.
+HOST_HISTORY_QUERIES = {
+    "cpu_pct": ('100 - (avg(rate(node_cpu_seconds_total{{job="node-exporter",'
+                'instance="{host}",mode="idle"}}[5m])) * 100)'),
+    "ram_pct": ('100 * (1 - node_memory_MemAvailable_bytes{{job="node-exporter",'
+                'instance="{host}"}} / node_memory_MemTotal_bytes{{job="node-exporter",'
+                'instance="{host}"}})'),
+    "temp_c": 'max(node_hwmon_temp_celsius{{job="node-exporter",instance="{host}"}})',
+}
+
 
 def _get(url: str, timeout: float = 5.0) -> Any:
     with urllib.request.urlopen(url, timeout=timeout) as response:
@@ -126,7 +157,9 @@ def query_range(base: str, promql: str, start: float, end: float,
 def fetch_hosts(prometheus: str, hosts: list[dict]) -> list[dict]:
     """Up if any source has up == 1. Otherwise off (grey) when a source is
     marked ephemeral="true" in Prometheus, down (red) when not, so the
-    expectation cannot disagree with prometheus.yml."""
+    expectation cannot disagree with prometheus.yml. An up host also
+    carries its HOST_FIGURES (cpu, mem, temp, disk in % and °C) from the
+    source that answers; a figure without a series is left out."""
     up, ephemeral = {}, set()
     for series in query(prometheus, "up"):
         metric = series["metric"]
@@ -136,12 +169,20 @@ def fetch_hosts(prometheus: str, hosts: list[dict]) -> list[dict]:
         up[(job, instance)] = float(series["value"][1]) > 0
         if metric.get("ephemeral") == "true":
             ephemeral.add(instance)
+    figures = {key: {series["metric"].get("instance"): float(series["value"][1])
+                     for series in query(prometheus, promql)}
+               for key, promql in HOST_FIGURES.items()}
     result = []
     for entry in hosts:
         sources = entry.get("sources", [])
-        if any(up.get((s.get("job"), s.get("instance"))) for s in sources):
-            state = "up"
-        elif any(s.get("instance") in ephemeral for s in sources):
+        live = next((s for s in sources if up.get((s.get("job"), s.get("instance")))), None)
+        if live is not None:
+            row = {"name": entry["name"], "state": "up"}
+            row.update({key: values[live["instance"]] for key, values in figures.items()
+                        if live.get("instance") in values})
+            result.append(row)
+            continue
+        if any(s.get("instance") in ephemeral for s in sources):
             state = "off"
         else:
             state = "down"
@@ -241,16 +282,18 @@ def fetch_climate_history(prometheus: str, now: float) -> dict:
     return history
 
 
-def fetch_system_history(prometheus: str, host: str, now: float) -> dict:
+def fetch_system_history(prometheus: str, host: str, now: float,
+                         queries: dict[str, str] = SYSTEM_QUERIES) -> dict:
     """The last HISTORY_SPAN of one host's CPU, RAM and temperature
-    (SYSTEM_QUERIES), one range query each, on the climate history's grid:
+    (SYSTEM_QUERIES, or HOST_HISTORY_QUERIES), one range query each, on the
+    climate history's grid:
     {"start", "step", "cpu_pct": [...], "ram_pct": [...], "temp_c": [...]}.
     A query without a series (host off the whole time) gives all None."""
     end = now - now % HISTORY_STEP
     start = end - HISTORY_SPAN
     count = HISTORY_SPAN // HISTORY_STEP + 1
     history: dict[str, Any] = {"start": start, "step": HISTORY_STEP}
-    for field, promql in SYSTEM_QUERIES.items():
+    for field, promql in queries.items():
         result = query_range(prometheus, promql.format(host=host), start, end, HISTORY_STEP)
         history[field] = on_grid(result[0], start, count) if result else [None] * count
     return history
@@ -766,7 +809,8 @@ class Collector:
     the feed's backups, updates and deploys every `feed_refresh`, and with
     `gitea` (url, repo, project, token) the Gitea page every
     `gitea_refresh`, each keeping its last good copy on failure. Alerts
-    enter the feed log (`feed_path`) with every homelab refresh."""
+    enter the feed log (`feed_path`) with every homelab refresh. One
+    host's history only when asked for (request_host_history)."""
 
     def __init__(self, prometheus: str, alertmanager: str, hosts: list[dict],
                  calendars: dict[str, str], refresh: float,
@@ -791,6 +835,11 @@ class Collector:
         self.history: dict | None = None
         self.system_host = system_host
         self.system_history: dict | None = None
+        # The host trends overlay: the host asked for by a tap and not yet
+        # fetched, the last history fetched ({"host": name, ...}) and when.
+        self.host_wanted: str | None = None
+        self.host_history: dict | None = None
+        self.host_history_at: float | None = None
         self.feed_span, self.feed_refresh = feed_span, feed_refresh
         self.feed_hide_stacks = feed_hide_stacks
         self.alert_log = AlertLog(feed_path, feed_span) if feed_path else None
@@ -835,6 +884,18 @@ class Collector:
             self.calendar_requested = True
         self._wake.set()
 
+    def request_host_history(self, name: str) -> None:
+        """The last 24 h of the host `name` (desk.yml) for its trends overlay,
+        fetched at once. A copy of the same host younger than
+        history_refresh is kept: tapping back and forth asks nothing new."""
+        with self.lock:
+            if (self.host_history and self.host_history.get("host") == name
+                    and self.host_history_at is not None
+                    and time.monotonic() - self.host_history_at < self.history_refresh):
+                return
+            self.host_wanted = name
+        self._wake.set()
+
     def snapshot(self) -> tuple[dict, float]:
         """The current document and when homelab data last arrived (0: never).
 
@@ -854,6 +915,8 @@ class Collector:
                 document["climate_history"] = self.history
             if self.system_history is not None:
                 document["system_history"] = self.system_history
+            if self.host_history is not None:
+                document["host_history"] = self.host_history
             if self.feed is not None:
                 document["feed"] = self.feed
             if self.gitea is not None:
@@ -866,6 +929,9 @@ class Collector:
             # A dead thread would freeze the panel on old data, so nothing
             # may end this loop but stop().
             try:
+                # First: someone is looking at the overlay, waiting for it.
+                if self.host_wanted:
+                    self.refresh_host_history()
                 if self.calendar_urls and (self.calendar_requested
                                            or time.monotonic() >= next_calendar):
                     next_calendar = time.monotonic() + self.calendar_refresh
@@ -971,6 +1037,29 @@ class Collector:
         with self.lock:
             self.history, self.system_history = history, system
         return True
+
+    def refresh_host_history(self) -> None:
+        """HOST_HISTORY_QUERIES for the host asked for, from the instance of
+        its node-exporter source. A host without one, or a failed fetch,
+        gives {"host": name} alone ("No history"); a failure is not kept,
+        the next tap asks again."""
+        with self.lock:
+            name, self.host_wanted = self.host_wanted, None
+        entry = next((e for e in self.hosts if e.get("name") == name), {})
+        instance = next((s.get("instance") for s in entry.get("sources", [])
+                         if s.get("job") == "node-exporter"), None)
+        history: dict[str, Any] = {"host": name}
+        fetched = False
+        if instance:
+            try:
+                history.update(fetch_system_history(self.prometheus, instance, time.time(),
+                                                    HOST_HISTORY_QUERIES))
+                fetched = True
+            except Exception as exc:  # noqa: BLE001 - shown as no history
+                LOG.warning("host history %s failed: %s", name, exc)
+        with self.lock:
+            self.host_history = history
+            self.host_history_at = time.monotonic() if fetched else None
 
     def refresh_gitea(self) -> None:
         url, repo, project, token = self.gitea_source

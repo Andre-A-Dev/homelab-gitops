@@ -5,23 +5,43 @@
   "hosts": [
     {
       "name": "Mnemosyne",
-      "state": "up"
+      "state": "up",
+      "cpu": 11.1,
+      "mem": 44.5,
+      "temp": 59.0,
+      "disk": 16.0
     },
     {
       "name": "Boreas",
-      "state": "up"
+      "state": "up",
+      "cpu": 2.0,
+      "mem": 32.5,
+      "temp": 34.9,
+      "disk": 5.5
     },
     {
       "name": "Hephaestus",
-      "state": "up"
+      "state": "up",
+      "cpu": 3.4,
+      "mem": 20.6,
+      "temp": 45.6,
+      "disk": 14.1
     },
     {
       "name": "Zephyros",
-      "state": "up"
+      "state": "up",
+      "cpu": 2.5,
+      "mem": 36.4,
+      "temp": 45.6,
+      "disk": 35.1
     },
     {
       "name": "Daidalos",
-      "state": "up"
+      "state": "up",
+      "cpu": 3.8,
+      "mem": 9.4,
+      "temp": 34.0,
+      "disk": 7.5
     },
     {
       "name": "AstraeusNX",
