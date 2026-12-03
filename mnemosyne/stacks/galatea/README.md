@@ -87,14 +87,17 @@ Code changes (`app/`, `Dockerfile`, `requirements.txt`) need a manual
 
 ### Caddy
 
-1. Add `GALATEA_API_TOKEN` (same value as in Galatea's `.env`) to the Caddy
-   stack's environment.
-2. Hash a password interactively: `docker exec -it caddy caddy hash-password`
-3. Add the block from `snippets/Caddyfile.snippet`. Check the directive name
-   against `docker exec caddy caddy version` (`basic_auth` from 2.8 on).
-4. Recreate Caddy with `docker compose up -d --force-recreate caddy`, not
-   `restart`: step 1 changed its environment, which `restart` does not apply.
-5. Pi-hole: local DNS record `galatea.home` → Mnemosyne.
+The `galatea.home` block is in `mnemosyne/stacks/caddy/Caddyfile`. It needs
+three values in the Caddy stack's `.env` (keys in its `.env.example`):
+
+1. `GALATEA_API_TOKEN`, the same value as in Galatea's `.env`.
+2. `GALATEA_BASIC_USER` and `GALATEA_BASIC_HASH`. Hash a password
+   interactively with `docker exec -it caddy caddy hash-password` and write
+   every `$` in the hash as `$$`.
+3. Recreate Caddy with `docker compose up -d --force-recreate caddy`, not
+   `restart`: steps 1 and 2 changed its environment, which `restart` does
+   not apply.
+4. Pi-hole: local DNS record `galatea.home` → Mnemosyne.
 
 Confirm the token layer holds — a request that bypasses Caddy must fail:
 
@@ -105,14 +108,9 @@ docker run --rm --network caddy_proxy curlimages/curl:latest \
 
 ### Metrics
 
-Add `snippets/prometheus.snippet.yml` to the scrape config. Prometheus must
-share a network with Galatea:
-
-```bash
-docker inspect prometheus --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'
-```
-
-If `caddy_proxy` is not listed, uncomment `monitoring_monitoring` in
+Prometheus scrapes job `galatea` (`galatea:8000`, every 30 s, in
+`prometheus.yml`) over `caddy_proxy`, which both containers join. Should
+Prometheus ever leave `caddy_proxy`, uncomment `monitoring_monitoring` in
 `docker-compose.yml` — Galatea then depends on the monitoring stack being up
 first.
 
@@ -162,4 +160,3 @@ ever contacts real hardware.
 | `app/db.py` | SQLite schema, action log |
 | `app/templates/`, `app/static/` | UI, no external resources |
 | `tests/` | pytest suite |
-| `snippets/` | Caddy and Prometheus config to paste |
