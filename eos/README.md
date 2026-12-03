@@ -52,6 +52,16 @@ Screens:
 | `ACTIVE`     | touch; pages `home`, `week`, `homelab` | 100 %   |
 | `NIGHT`      | `night.start` to `night.end`        | 0          |
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
+| `BOOT`       | client start within `boot.within` of a system boot, not at night | 0 → 40 % |
+
+`BOOT` is the dawn: the sky scrolls from night to gold over `animation.dawn`
+while the backlight comes up from dark with it, the sun's glow climbs to the
+horizon and the wordmark fades in. It then holds until the first data and an
+NTP-synced clock are in (`timedatectl`'s `NTPSynchronized`, polled once a
+second; the note under the wordmark says which is missing), at most
+`boot.timeout`, and fades into `STANDBY`. A deploy restart skips it; on a
+workstation `DESK_DISPLAY_BOOT=1` forces it. Colours: `theme.dawn_*` (a teal
+variant is in `desk.yml`).
 
 A critical alert shows as a banner on `STANDBY` and `ACTIVE`, never at night.
 The clock on `STANDBY`/`ACTIVE` is a split-flap display: a changed digit
@@ -321,12 +331,21 @@ Still open:
 - Time zone: `timedatectl` must say `Europe/Berlin`; Raspberry Pi OS does
   not set it on its own (on Eos it does, set in the Imager; 2026-11-20). Night mode and every calendar time (`to_local`)
   follow the system zone.
-- Clock before NTP: the Pi 4 has no RTC, so after a power cut the time is
-  the last saved one (`fake-hwclock`) until NTP syncs, and night mode can
-  pick the wrong side. The user unit starts at once: a user manager cannot
-  order itself after the system's `time-sync.target`. Check after a power
-  cut how long the wrong clock shows; if it matters, the client could wait
-  for `timedatectl`'s `NTPSynchronized=yes` before leaving a boot screen.
+- Clock before NTP: the Pi 4 has no RTC and Raspberry Pi OS 13 has no
+  `fake-hwclock`; `systemd-timesyncd` starts the clock at its last sync
+  (mtime of `/var/lib/systemd/timesync/clock`), so after a power cut it runs
+  behind by the downtime plus up to ~34 min (its longest poll interval) until
+  NTP syncs over WLAN. The boot screen holds until then. Left: night mode
+  decides on the unsynced clock, so a boot in the morning can start dark and
+  only light up once the clock jumps. Check after the next power cut.
+- Power cut or unplugging: root is ext4 on the SD card (`noatime`,
+  `fsck.repair=yes` on the cmdline, so the boot repairs it unasked). The
+  client keeps no state; the backlight stays dark through it (see above).
+  Writes are few (journal, git pulls, logs), but an SD card cut mid-write
+  can still lose or corrupt a file, worst during `system-update` (kernel and
+  firmware on the FAT boot partition). Prefer `sudo poweroff` and unplug
+  once the green LED stays off; a shutdown button belongs on the options
+  page.
 
 Settled: the panel ships with DSI cables for Pi 1–4 and for Pi 5, a GPIO
 power cable and screws (product data; Berrybase lists it as "Portrait", same

@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import copy
 import gc
+import itertools
 import json
 import logging
 import math
@@ -59,6 +60,7 @@ HERE = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("DESK_DISPLAY_CONFIG", HERE / "desk.yml"))
 
 STANDBY, ACTIVE, NIGHT, NIGHT_PEEK = "standby", "active", "night", "night_peek"
+BOOT = "boot"                       # dawn screen after a system boot
 PAGES = ("home", "week", "homelab")
 
 
@@ -335,6 +337,9 @@ class Theme:
         "ok": "#4E9A6A", "warning": "#E0A32E", "critical": "#E04F4F",
         "cal_private": "#3FA7A0", "cal_work": "#8C9BD0",
         "flip_top": "#262A31", "flip_bottom": "#1F2228",
+        # Boot screen: a dawn sky from night at the top to gold at the horizon.
+        "dawn_night": "#0A0D18", "dawn_sky": "#283058", "dawn_rose": "#C8707E",
+        "dawn_gold": "#F2B45E", "dawn_sun": "#FFE3A3", "dawn_text": "#FFF3E2",
     }
 
     def __init__(self, config: Config):
@@ -362,6 +367,7 @@ class Theme:
             "agenda_day": self._font(sans, 28, bold=True),
             "agenda_time": self._font(mono, 26),
             "banner": self._font(sans, 32, bold=True),
+            "wordmark": self._font(sans, 132),
         }
 
     @staticmethod
@@ -515,6 +521,8 @@ class Painter:
         self.t = theme
         self.flip = FlipClock(theme, flip_duration)
         self._glow: pygame.Surface | None = None
+        self._sky: pygame.Surface | None = None
+        self._sun: pygame.Surface | None = None
         self.width, self.height = surface.get_size()
         # Cards end here; the footer below starts with a hairline.
         self.content_bottom = self.height - 108
@@ -797,6 +805,58 @@ class Painter:
         self.text("date", line, self.t.muted,
                   (self.width // 2, rect.bottom + 20), "midtop")
 
+    def dawn(self, rise: float, note: str = "") -> None:
+        """Boot screen: the sky brightens from night to dawn over rise
+        (0..1), the sun's glow climbs to the horizon, the wordmark fades in.
+        Held at rise 1 until Eos is ready; note says what it waits for."""
+        e = 1 - (1 - rise) ** 3                         # ease-out
+        sky = self._dawn_sky()
+        offset = int(e * (sky.get_height() - self.height))
+        self.s.blit(sky, (0, 0), pygame.Rect(0, offset, self.width, self.height))
+        sun = self._dawn_sun()
+        r = sun.get_width() // 2
+        # From just below the bottom edge up until its glow fills the horizon.
+        self.s.blit(sun, sun.get_rect(center=(self.width // 2,
+                                              self.height + r - int(e * (r - 110)))))
+        mark = self.t.fonts["wordmark"].render("Eos", True, self.t.dawn_text)
+        mark.set_alpha(int(255 * min(1.0, max(0.0, (rise - 0.25) / 0.6))))
+        rect = self.s.blit(mark, mark.get_rect(center=(self.width // 2,
+                                                       int(self.height * 0.4))))
+        if note:
+            self.text("label", note, self.t.dawn_text,
+                      (self.width // 2, rect.bottom + 28), "midtop")
+
+    def _dawn_sky(self) -> pygame.Surface:
+        """Twice the screen's height, night at the top, gold at the bottom;
+        dawn() scrolls from the top half to the bottom half. Drawn once."""
+        if self._sky is None:
+            t = self.t
+            stops = [(0.0, t.dawn_night), (0.4, t.dawn_night), (0.62, t.dawn_sky),
+                     (0.85, t.dawn_rose), (1.0, t.dawn_gold)]
+            height = 2 * self.height
+            sky = pygame.Surface((self.width, height))
+            for y in range(height):
+                f = y / (height - 1)
+                for (f0, c0), (f1, c1) in itertools.pairwise(stops):
+                    if f <= f1:
+                        k = (f - f0) / (f1 - f0)
+                        break
+                colour = tuple(round(a + (b - a) * k) for a, b in zip(c0, c1))
+                pygame.draw.line(sky, colour, (0, y), (self.width, y))
+            self._sky = sky
+        return self._sky
+
+    def _dawn_sun(self) -> pygame.Surface:
+        """A wide soft glow in dawn_sun, like the glow sprite. Drawn once."""
+        if self._sun is None:
+            r = 320
+            sun = pygame.Surface((2 * r, 2 * r), pygame.SRCALPHA)
+            for i in range(r, 0, -2):
+                pygame.draw.circle(sun, (*self.t.dawn_sun, int(235 * (1 - i / r) ** 2)),
+                                   (r, r), i)
+            self._sun = sun
+        return self._sun
+
     GLOW_RADIUS = 72
 
     def _glow_sprite(self) -> pygame.Surface:
@@ -843,6 +903,14 @@ class Painter:
 # drawing ten a second only to wait for touches took a third of a core.
 IDLE_FRAME_S = 1.0
 IDLE_POLL_HZ = 20
+
+
+def system_uptime() -> float:
+    """Seconds since the system booted; infinite where /proc is missing."""
+    try:
+        return float(Path("/proc/uptime").read_text().split()[0])
+    except (OSError, ValueError, IndexError):
+        return math.inf
 
 
 def shift_offset(minute: int, px: int) -> tuple[int, int]:
@@ -1002,6 +1070,7 @@ class App:
             ACTIVE: float(config.get("brightness.active", 1.0)),
             NIGHT: 0.0,
             NIGHT_PEEK: float(config.get("brightness.night_peek", 0.05)),
+            BOOT: float(config.get("brightness.boot", 0.4)),
         }
         self.backlight = Backlight(
             find_backlight(config.get("backlight.device", "auto"))
@@ -1032,6 +1101,24 @@ class App:
         self.page = 0
         self.forced: str | None = None
 
+        # Boot screen: only when the system booted moments ago (a deploy
+        # restart skips it), never at night (resolve). It rises over
+        # animation.dawn, then holds until the first data and an NTP-synced
+        # clock are in (the Pi has no RTC: after a power cut the clock starts
+        # at the last sync), or boot.timeout, and fades into STANDBY.
+        self.dawn_s = parse_duration(config.get("animation.dawn"), 3.0)
+        self.dawn_fade_s = parse_duration(config.get("animation.dawn_fade"), 0.8)
+        self.boot_timeout = parse_duration(config.get("boot.timeout"), 30.0)
+        self.boot_note = ""
+        self.dawn_end: float | None = None   # BOOT left: the dawn fades out
+        self.dawn_buffer: pygame.Surface | None = None
+        self._synced = False
+        self._synced_checked = -math.inf
+        if self.dawn_s > 0 and (
+                os.environ.get("DESK_DISPLAY_BOOT") == "1"
+                or system_uptime() < parse_duration(config.get("boot.within"), 120.0)):
+            self.mode = BOOT
+
         signal.signal(signal.SIGTERM, lambda *_: self.stop())
         signal.signal(signal.SIGINT, lambda *_: self.stop())
 
@@ -1049,12 +1136,48 @@ class App:
     def transition(self, target: str, now: float) -> None:
         if target != self.mode:
             LOG.info("%s -> %s", self.mode, target)
+            if self.mode == BOOT:
+                # The surface still holds the last dawn frame: fade it out
+                # over the first frames of the new screen.
+                self.dawn_end = now
+                self.dawn_buffer = self.surface.copy()
             self.mode = target
             self.entered_at = now
+            # The brightness ramp to the new level starts now. At rest the
+            # last frame may be a second old, and ramp_level would cover that
+            # second in one step: a jump instead of a dim.
+            self.level_at = now
+
+    def clock_synced(self, now: float) -> bool:
+        """NTP sync as timedated reports it (kernel flag, any NTP client).
+        Asked at most once a second and only while the boot screen holds."""
+        if not self._synced and now - self._synced_checked >= 1.0:
+            self._synced_checked = now
+            try:
+                answer = subprocess.run(
+                    ["timedatectl", "show", "-p", "NTPSynchronized", "--value"],
+                    capture_output=True, text=True, timeout=2, check=False).stdout.strip()
+            except (OSError, subprocess.SubprocessError):
+                answer = "yes"            # no timedated: do not wait for it
+            self._synced = answer == "yes"
+        return self._synced
 
     def resolve(self, now: float, wall: datetime) -> str:
         if self.forced:
             return self.forced
+        if self.mode == BOOT and not self.is_night(wall):
+            held = now - self.entered_at
+            if held < self.dawn_s:
+                return BOOT
+            data, clock = self.source.state.ever_fetched, self.clock_synced(now)
+            if data and clock:
+                return STANDBY
+            if held >= self.boot_timeout:
+                LOG.warning("boot screen timed out after %.0f s (data %s, clock "
+                            "synced %s)", held, data, clock)
+                return STANDBY
+            self.boot_note = ("Waiting for the clock" if data else "Waiting for data")
+            return BOOT
         if self.is_night(wall):
             if self.mode == NIGHT_PEEK and now - self.entered_at < self.peek_timeout:
                 return NIGHT_PEEK
@@ -1187,7 +1310,9 @@ class App:
         self.surface.fill(p.t.bg if self.mode != NIGHT else (0, 0, 0))
         if self.slide and (self.mode != ACTIVE or now - self.slide[0] >= self.slide_s):
             self.slide = None
-        if self.mode == NIGHT_PEEK:
+        if self.mode == BOOT:
+            p.dawn(min(1.0, (now - self.entered_at) / self.dawn_s), self.boot_note)
+        elif self.mode == NIGHT_PEEK:
             p.peek(state, frame)
         elif self.mode != NIGHT:
             critical = state.first_critical()
@@ -1213,6 +1338,13 @@ class App:
             if self.glow_at and self.touch_s > 0:
                 (x, y), start = self.glow_at
                 p.glow((x, y), (now - start) / self.touch_s)
+        if self.dawn_end is not None:
+            fade = (now - self.dawn_end) / self.dawn_fade_s if self.dawn_fade_s > 0 else 1.0
+            if fade >= 1.0:
+                self.dawn_end = self.dawn_buffer = None
+            else:
+                self.dawn_buffer.set_alpha(int(255 * (1 - fade)))
+                self.surface.blit(self.dawn_buffer, (0, 0))
         level = self.ramp_level(now)
         if self.backlight.emulated:
             p.shade(level)
@@ -1233,6 +1365,11 @@ class App:
         """Brightness moves towards the mode's level instead of jumping:
         up over animation.wake, down over animation.dim (full range)."""
         target = self.levels[self.mode]
+        if self.mode == BOOT:
+            # The panel comes up from dark (eos/udev/) with the dawn.
+            rise = min(1.0, (now - self.entered_at) / self.dawn_s)
+            self.level, self.level_at = target * (1 - (1 - rise) ** 3), now
+            return self.level
         if self.level is None:
             self.level = target
         else:
@@ -1248,6 +1385,8 @@ class App:
 
     def animating(self, now: float) -> bool:
         return (self.painter.flip.animating(now)
+                or (self.mode == BOOT and now - self.entered_at < self.dawn_s)
+                or self.dawn_end is not None
                 or self.slide is not None
                 or (self.glow_at is not None and now - self.glow_at[1] < self.touch_s)
                 or self.level != self.levels[self.mode])
@@ -1376,6 +1515,15 @@ def snapshot(app: App, out_dir: Path) -> int:
             flip.shown, flip.prev = f"{wall:%H%M}", previous
             flip.started = now - share * flip.duration
         app.render(now, wall)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    # Boot screen halfway through the dawn, and held, waiting for the clock.
+    for name, share, note in (("boot-rising", 0.5, ""),
+                              ("boot-waiting", 1.0, "Waiting for the clock")):
+        app.mode, app.entered_at, app.boot_note = BOOT, now - share * app.dawn_s, note
+        app.level, app.dawn_end = None, None
+        app.render(now, day)
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)

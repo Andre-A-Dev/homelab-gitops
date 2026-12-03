@@ -85,6 +85,16 @@ brightness:
   standby: 0.15
   active: 1.0
   night_peek: 0.05
+  # Boot screen, reached at the end of the dawn.
+  boot: 0.4
+
+boot:
+  # The boot screen shows only if the client starts within this time of the
+  # system boot (a deploy restart later skips it; DESK_DISPLAY_BOOT=1 forces
+  # it, e.g. on a workstation), and never at night. It holds until the first
+  # data and an NTP-synced clock are in, at most this long.
+  within: 2m
+  timeout: 30s
 
 backlight:
   # sysfs device directory, or "auto" for the first one under
@@ -127,10 +137,21 @@ theme:
   # Flip clock cards: the top half a shade lighter, as if lit from above.
   flip_top: "#262A31"
   flip_bottom: "#1F2228"
+  # Boot screen (dawn): sky from top to horizon, the sun's glow, the wordmark.
+  # Eos is the dawn; warm by default. Teal instead: dawn_sky "#10303A",
+  # dawn_rose "#1F6E6A", dawn_gold "#3FA7A0", dawn_sun "#9FE3D9",
+  # dawn_text "#EAF7F5". Preview: --snapshot writes boot-rising/boot-waiting.
+  dawn_night: "#0A0D18"
+  dawn_sky: "#283058"
+  dawn_rose: "#C8707E"
+  dawn_gold: "#F2B45E"
+  dawn_sun: "#FFE3A3"
+  dawn_text: "#FFF3E2"
 
 animation:
   # Every value: duration, 0 switches that animation off. The loop runs at
-  # 30 fps only while one of them moves. Glow and slide never run at night.
+  # display.animation_fps only while one of them moves. Glow and slide never
+  # run at night.
   # One flip of the clock.
   flip: 600ms
   # Touch feedback: a soft accent glow where the finger lands, blooming and
@@ -142,6 +163,10 @@ animation:
   # (also to the 5 % of a night peek), down when dimming. Full-range times.
   wake: 250ms
   dim: 1.5s
+  # Boot screen: the dawn rises (backlight 0 to brightness.boot with it),
+  # and later fades into the standby screen. dawn 0 skips the boot screen.
+  dawn: 3s
+  dawn_fade: 800ms
 
 typography:
   sans: IBM Plex Sans
