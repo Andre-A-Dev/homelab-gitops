@@ -77,9 +77,13 @@ Prometheus scrapes
 `:9666` with a 30 s interval and 25 s timeout (set in Mnemosyne's
 `prometheus.yml`).
 
-Alerts defined in `mnemosyne/stacks/monitoring/prometheus/alerts.yml`:
-- `PiholeDown` — exporter unreachable
+Alerts defined in `mnemosyne/stacks/monitoring/prometheus/alerts.yml`, group
+`pihole`:
+- `PiholeExporterNoData` — no query data from Boreas or Zephyros for 15 min
 - `PiholeHighBlockRate` — block rate > 50 % (possible DNS hijack or misconfigured list)
+
+An unreachable exporter raises the generic `ExporterDown`; if the whole host is
+down, `NodeDown` fires and suppresses it.
 
 ### `caddy/` — standby reverse proxy
 

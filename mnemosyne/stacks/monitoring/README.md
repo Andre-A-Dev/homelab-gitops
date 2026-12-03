@@ -3,86 +3,58 @@
 Central observability stack for the homelab. Runs on Mnemosyne and scrapes
 metrics from all nodes and services across the network.
 
+This README covers the stack itself: containers, volumes, config mechanics and
+startup. Scrape jobs, textfile metrics, alert rules, Alertmanager routing and
+dashboards are documented in
+[`wiki/Monitoring.md`](../../../wiki/Monitoring.md).
+
 ## Services
 
 | Container | Image | Port | Role |
 |---|---|---|---|
-| `prometheus` | `prom/prometheus` | 9090 | TSDB, alerting engine |
-| `alertmanager` | `prom/alertmanager` | 9093 | Alert routing → ntfy.sh |
+| `prometheus` | `prom/prometheus` | 9090 (`127.0.0.1`) | TSDB, rule evaluation |
+| `alertmanager` | `prom/alertmanager` | 9093 (`127.0.0.1`) | Alert routing → ntfy.sh, Healthchecks.io |
 | `grafana` | `grafana/grafana` | 3000 | Dashboards |
-| `node-exporter` | `prom/node-exporter` | 9100 | Mnemosyne host metrics + textfile |
-| `cadvisor` | `ghcr.io/google/cadvisor` | — | Docker container metrics |
-| `blackbox-exporter` | `prom/blackbox-exporter` | 9115 | HTTP uptime probes |
+| `loki` | `grafana/loki` | 3100 | Log storage |
+| `alloy` | `grafana/alloy` | 12345 | Ships container logs and the journal to Loki |
+| `node-exporter` | `prom/node-exporter` | 9100 (`127.0.0.1`) | Mnemosyne host metrics + textfile |
+| `cadvisor` | `ghcr.io/google/cadvisor` | 8080 | Docker container metrics |
+| `blackbox-exporter` | `prom/blackbox-exporter` | 9115 (`127.0.0.1`) | HTTP uptime probes |
 | `nextcloud-exporter` | `xperimental/nextcloud-exporter` | 9205 | Nextcloud metrics |
-| `netatmo-exporter` | `xperimental/netatmo-exporter` | 9210 | Netatmo weather station |
+| `netatmo-exporter` | `ghcr.io/xperimental/netatmo-exporter` | 9210 | Netatmo weather station |
 | `tado-exporter` | `adventuresintech/tado-prometheus-exporter` | 9100 | Tado thermostat |
-| `fritz-exporter` | `pdreker/fritz_exporter` | 9787 | FritzBox TR-064 (home) |
-| `fritz-exporter-lua` | `sberk42/fritzbox_exporter` | 9042 | FritzBox DECT + CPU/temp via Lua (home) |
-| `meross-exporter` | local build | 9114 | Meross smart plugs |
-| `shelly-exporter` | local build | 9117 | Shelly plugs + H&T sensors |
-| `midea-exporter` | local build | 9116 | Midea air conditioner |
+| `fritz-exporter` | `pdreker/fritz_exporter` | 9787 (`127.0.0.1`) | FritzBox TR-064 (home) |
+| `fritz-exporter-lua` | `sberk42/fritzbox_exporter` | 9042 (`127.0.0.1`) | FritzBox DECT + CPU/temp via Lua (home) |
+| `shelly-exporter` | local build | 9117 (`127.0.0.1`) | Shelly plugs + H&T sensors |
+| `prusa-exporter` | local build | 9118 | Prusa MK4S (Pygmalion) via PrusaLink |
+| `meross-exporter` | local build | 9114 (all interfaces) | Meross smart plugs; `inactive` profile |
+| `midea-exporter` | local build | 9116 (all interfaces) | Midea air conditioner; `seasonal` profile |
+
+Ports marked `127.0.0.1` are published on the host's loopback for `curl`
+while debugging; the others are reachable only inside the Docker networks.
+Prometheus scrapes every container by name.
 
 `hue-exporter` is present in the compose file but commented out.
 
-Grafana, Prometheus, and Alertmanager are on both the `monitoring` and
-`caddy_proxy` networks so Caddy can reverse-proxy them at `*.home`.
+Prometheus, Alertmanager, Grafana, Alloy and the Nextcloud exporter are on both
+the `monitoring` and `caddy_proxy` networks so Caddy can reverse-proxy them at
+`*.home`.
 
-## Prometheus scrape targets
-
-| Job | Target(s) | Interval | Notes |
-|---|---|---|---|
-| `prometheus` | localhost:9090 | 15s | Self-scrape |
-| `node-exporter` | Mnemosyne, Boreas (LAN), Hephaestus (LAN), Zephyros (Tailscale) | 15s | |
-| `cadvisor` | cadvisor:8080 | 15s | |
-| `nextcloud` | nextcloud-exporter:9205 | 15s | |
-| `netatmo` | netatmo-exporter:9210 | 5m | Netatmo API is rate-limited |
-| `tado` | tado-exporter:9100 | 1m | |
-| `pihole` | Boreas (LAN), Zephyros (Tailscale) :9666 | 30s | 25s timeout |
-| `blackbox-external` | cloud.yourdomain.dedyn.io | 15s | TLS via Let's Encrypt |
-| `blackbox-internal` | vault/git/grafana/… .home | 15s | TLS via Caddy internal CA |
-| `windows` | Astraeus (LAN), desktop (LAN) :9182 | 15s | windows_exporter |
-| `fritzbox` | fritz-exporter:9787 (home), Zephyros:9787 (remote) | 60s | TR-064 |
-| `fritzbox-lua` | fritz-exporter-lua:9042 (home), Zephyros:9042 (remote) | 60s | DECT + CPU/temp via Lua |
-| `gitea` | gitea:3000 | 15s | |
-| `meross` | meross-exporter:9114 | 30s | |
-| `shelly` | shelly-exporter:9117 | 30s | |
-| `wakapi` | wakapi:3000 `/api/metrics` | 15s | Bearer auth, base64 API key from a `credentials_file` |
-| `midea` | midea-exporter:9116 | 30s | |
-
-Remote nodes (Boreas, Hephaestus, Zephyros) are scraped directly by IP.
-Zephyros targets use the Tailscale IP (`100.y.y.y`). There is no service
-discovery — adding a new target requires editing `prometheus/prometheus.yml`.
-
-## Alertmanager
+## Alertmanager config
 
 `alertmanager.yml.tmpl` is a template, not valid YAML on its own. The
-container entrypoint runs `sed` to substitute four `NTFY_*_TOPIC` placeholders
-with the actual ntfy.sh topic names from the environment, then writes the result
-to `/tmp/alertmanager.yml` before starting the daemon. Topic names are secrets
-— they live in `.env` and are never committed.
+container entrypoint runs `sed` to substitute five `NTFY_*_TOPIC` placeholders
+(ntfy.sh topics) and two `HC_*_UUID` placeholders (Healthchecks.io checks)
+with the values from the environment, then writes the result to
+`/tmp/alertmanager.yml` before starting the daemon. Topic names and check
+UUIDs are secrets — they live in `.env` and are never committed.
 
-### Alert routing
+## Alert rule files
 
-All alerts → ntfy.sh via webhook. Four channels:
-
-| Receiver | Trigger | Repeat |
-|---|---|---|
-| `mnemosyne-warning` | default (anything not matched below) | 4h |
-| `mnemosyne-critical` | `severity=critical` | 1h |
-| `pump-warning` | `device=pump` | 4h |
-| `pump-critical` | `device=pump` + `severity=critical` | 1h |
-
-Inhibition rules:
-- `critical` suppresses `warning` for the same `alertname`
-- `NodeDown` suppresses `PiholeDown` for the same `instance` (avoids double-alerting when a Pi-hole host goes offline)
-
-**Backup mute window:** `ServiceDown` for Nextcloud is silenced on Sundays
-03:45–05:30 because `restore-services.sh` stops the Nextcloud container during
-the weekly backup.
-
-### Alert rule files
-
-- `prometheus/alerts.yml` — committed, covers all standard alerts (node, Pi-hole, backup, services, etc.)
+- `prometheus/alerts.yml`, `prometheus/backup-alerts.yml`,
+  `prometheus/appliance-alerts.yml` — committed, each bind-mounted as a single
+  file. A change needs a recreate of `prometheus`, which the deploy handler
+  does; `/-/reload` would read the old inode.
 - `pump-alerts.yml` — **managed externally, not in this repo**. Deployed by
   `mnemosyne/scripts/pump-alerts-deploy.sh` from a separate private Gitea repo
   (`pump_alerts`) to `/mnt/codex/prometheus-rules/`, mounted as
@@ -97,8 +69,10 @@ the weekly backup.
 Grafana depends on Prometheus via `condition: service_healthy` — it will not
 start until Prometheus passes its health check.
 
-Dashboards are provisioned from `grafana/dashboards/*.json` via
-`grafana/provisioning/`. To export the live dashboards back to the repo:
+Only datasources are provisioned (`grafana/provisioning/datasources/`: Loki
+and Alertmanager). Dashboards live in Grafana's database;
+`grafana/dashboards/*.json` are exports. To export the live dashboards back to
+the repo:
 
 ```bash
 ~/homelab-infra/mnemosyne/scripts/export-grafana-dashboards.sh
@@ -111,9 +85,11 @@ recreates).
 
 | Container | Host path | Contents |
 |---|---|---|
-| `prometheus` | `/mnt/codex/prometheus` | TSDB (30-day retention) |
+| `prometheus` | `/mnt/codex/prometheus` | TSDB (Prometheus default retention, 15 days) |
 | `alertmanager` | `/mnt/codex/alertmanager` | Alert state |
 | `grafana` | `/mnt/codex/grafana` | Dashboards, users, datasource config |
+| `loki` | `/mnt/codex/loki` | Log store |
+| `alloy` | `/mnt/codex/alloy` | Alloy data directory |
 | `netatmo-exporter` | `/mnt/codex/netatmo-exporter` | OAuth token cache |
 | `tado-exporter` | `/mnt/codex/tado-exporter` | Auth token cache |
 | `midea-exporter` | `/mnt/codex/midea-exporter` | Device credentials cache |
@@ -122,9 +98,12 @@ recreates).
 
 Each has its own subdirectory and README:
 
-- [`meross_exporter/`](meross_exporter/README.md) — Meross smart plugs (cloud API)
 - [`shelly_exporter/`](shelly_exporter/README.md) — Shelly plugs, H&T Gen3, BLU H&T
-- [`midea_exporter/`](midea_exporter/README.md) — Midea/Comfee air conditioner (LAN)
+- [`prusa_exporter/`](prusa_exporter/README.md) — Prusa MK4S via PrusaLink
+- [`midea_exporter/`](midea_exporter/README.md) — Midea/Comfee air
+  conditioner (LAN); `seasonal` profile
+- [`meross_exporter/`](meross_exporter/README.md) — Meross smart plugs (cloud
+  API); `inactive` profile
 
 ## Startup
 
@@ -133,5 +112,6 @@ cd mnemosyne/stacks/monitoring
 docker compose up -d
 ```
 
-Grafana will not serve until Prometheus is healthy (~15 s). The meross-exporter
-health check has a 60 s start period to allow device discovery to complete.
+Grafana will not serve until Prometheus is healthy. When its profile is
+active, the meross-exporter health check has a 60 s start period to allow
+device discovery to complete.

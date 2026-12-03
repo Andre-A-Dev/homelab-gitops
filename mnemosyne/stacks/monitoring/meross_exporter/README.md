@@ -4,6 +4,11 @@ Prometheus exporter for Meross smart plugs. Polls the Meross cloud API and
 exposes per-device electricity metrics. Part of the monitoring stack —
 built by `docker compose` and scraped by Prometheus at `meross-exporter:9114`.
 
+**Inactive since 2026-09:** the Meross devices are no longer in use. The
+service sits behind the `inactive` profile and its `meross` job is commented
+out in `prometheus.yml`. Re-enable both together, or the scrape fails silently
+with zero samples and `up=1`.
+
 ## Metrics
 
 | Metric | Labels | Description |

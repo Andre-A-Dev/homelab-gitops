@@ -128,7 +128,7 @@ Prometheus on Mnemosyne scrapes all hosts and services, Grafana runs at `https:/
 | Container logs + journal | Alloy → Loki | Mnemosyne |
 | Pi-hole v6 | pihole6-exporter | Boreas, Zephyros |
 | HTTP uptime + TLS | Blackbox Exporter | Mnemosyne |
-| FritzBox (home) | fritz-exporter | Mnemosyne |
+| FritzBox (home) | fritz-exporter, fritzbox-lua exporter | Mnemosyne |
 | FritzBox (remote) | fritz-exporter, fritzbox-lua exporter | Zephyros |
 | Netatmo weather | netatmo-exporter | Mnemosyne |
 | Tado heating | tado-exporter | Mnemosyne |
@@ -137,11 +137,14 @@ Prometheus on Mnemosyne scrapes all hosts and services, Grafana runs at `https:/
 | Gitea | built-in `/metrics` | Mnemosyne |
 | Wakapi coding stats | built-in `/api/metrics` | Mnemosyne |
 | Prusa MK4S (Pygmalion) | prusa-exporter | Mnemosyne |
-| Windows (AstraeusNX, Windows boot) | Windows Exporter | AstraeusNX |
+| Galatea (printer control) | built-in `/metrics` | Mnemosyne |
+| Windows PCs (AstraeusNX's Windows boot, a second PC) | Windows Exporter | each PC |
 | Viessmann heating | textfile collector | Hephaestus |
-| Fan level, Tailscale, image updates, backup runs, rack display heartbeat | textfile collector | Mnemosyne |
+| Fan level, Tailscale, image updates, backup runs, deploys, rack display heartbeat | textfile collector | Mnemosyne |
+| System update runs | textfile collector | each server |
+| Desk display client | textfile collector | Eos |
 
-Grafana dashboard JSON exports are kept under `mnemosyne/stacks/monitoring/grafana/dashboards/` as a backup; the live Grafana instance is authoritative.
+Grafana dashboard JSON exports are kept under `mnemosyne/stacks/monitoring/grafana/dashboards/` as a backup; the live Grafana instance is authoritative. Scrape jobs, textfile metrics, alert rules and routing: [`wiki/Monitoring.md`](wiki/Monitoring.md).
 
 ---
 

@@ -1,70 +1,50 @@
 # Monitoring
 
-Prometheus scrapes metrics from all hosts and exporters. Grafana visualises them. Alertmanager routes firing alerts to ntfy. Everything runs in the `monitoring` stack on Mnemosyne.
+Prometheus scrapes metrics from all hosts and exporters, Grafana visualizes them, Alloy ships logs to Loki, and Alertmanager routes firing alerts to ntfy and to the dead man's switch on Healthchecks.io. The central components run in the `monitoring` stack on Mnemosyne. This page is the reference for scrape jobs, textfile metrics, alert rules, routing and dashboards; containers, volumes and startup of the stack are in `mnemosyne/stacks/monitoring/README.md`.
 
 ---
 
-## Stack components
+## Components
 
-| Component | Role | Port |
+| Component | Role | Access |
 |---|---|---|
-| Prometheus | Metrics storage + alerting engine | `9090` |
-| Grafana | Dashboards + visualisation | `3000` (internal), `grafana.home` |
-| Alertmanager | Alert routing → ntfy | `9093`, `alertmanager.home` |
-| Node Exporter | System metrics (Mnemosyne) | `9100` |
-| cAdvisor | Container metrics | `8080` |
-| Blackbox Exporter | HTTP uptime probes | `9115` |
-| Nextcloud Exporter | Nextcloud metrics | `9205` |
-| Netatmo Exporter | Weather station | `9210` |
-| Fritz Exporter | FritzBox home network | `9787` |
-| Fritz Exporter Lua | FritzBox DECT + CPU/temp via Lua | `9042` |
-| Tado Exporter | Tado heating | `9100` |
-| Shelly Exporter | Shelly smart plugs | `9117` |
-| Prusa Exporter | Pygmalion (MK4S) status | `9118` |
+| Prometheus | Metrics storage, rule evaluation | `prometheus.home` (read-only), `127.0.0.1:9090` |
+| Alertmanager | Routes alerts to ntfy and Healthchecks.io | `alertmanager.home` (read-only), `127.0.0.1:9093` |
+| Grafana | Dashboards | `grafana.home` |
+| Loki | Log storage | internal only (`loki:3100`) |
+| Alloy | Ships container logs and the systemd journal to Loki | `alloy.home` |
 
-All components share the `monitoring` internal Docker network. Prometheus, Grafana, and Alertmanager additionally join `caddy_proxy` to be reachable via Caddy.
+All containers of the stack share the `monitoring` network. Prometheus, Alertmanager, Grafana, Alloy and the Nextcloud exporter also join `caddy_proxy`.
 
 ---
 
-## Scrape topology
+## Scrape jobs
 
-```
-Prometheus (Mnemosyne :9090)
-│
-├── Mnemosyne (local)
-│   ├── node-exporter :9100  (+ textfile collector)
-│   ├── cadvisor :8080
-│   ├── nextcloud-exporter :9205
-│   ├── netatmo-exporter :9210
-│   ├── fritz-exporter :9787
-│   ├── fritz-exporter-lua :9042
-│   ├── tado-exporter :9100
-│   ├── blackbox-exporter :9115
-│   ├── shelly-exporter :9117
-│   ├── prusa-exporter :9118
-│   ├── gitea :3000  (/metrics)
-│   └── wakapi :3000  (/api/metrics)
-│
-├── Boreas (via LAN)
-│   ├── node-exporter :9100
-│   └── pihole6-exporter :9666
-│
-├── Zephyros (via Tailscale)
-│   ├── node-exporter :9100
-│   ├── pihole6-exporter :9666
-│   ├── fritz-exporter :9787
-│   └── fritz-exporter-lua :9042
-│
-├── Hephaestus (via LAN)
-│   └── node-exporter :9100  (+ textfile collector: Viessmann)
-│
-└── Astraeus (via LAN)
-    ├── windows-exporter :9182
-    └── nvidia-exporter
+Source: `mnemosyne/stacks/monitoring/prometheus/prometheus.yml`. Default interval 15 s. Host targets carry a `hostname` label that becomes `instance`.
 
-Prometheus --[alerts]--> Alertmanager --[webhook]--> ntfy
-Grafana --> Prometheus
-```
+| Job | Targets | Interval | Notes |
+|---|---|---|---|
+| `prometheus` | `localhost:9090` | 15 s | Self-scrape |
+| `alertmanager` | `alertmanager:9093` | 15 s | |
+| `node-exporter` | Mnemosyne (container), Boreas, Hephaestus, Daidalos, Eos, AstraeusNX, Proteus (LAN), Zephyros (Tailscale) | 15 s | Node Exporter, plus the textfile metrics below |
+| `smartctl` | Mnemosyne (native service, via the Docker gateway), Daidalos | 60 s | Disk health |
+| `cadvisor` | `cadvisor:8080` | 15 s | Container metrics |
+| `nextcloud` | `nextcloud-exporter:9205` | 15 s | |
+| `netatmo` | `netatmo-exporter:9210` | 1 min | Netatmo API is rate-limited |
+| `tado` | `tado-exporter:9100` | 1 min | |
+| `pihole` | Boreas (LAN), Zephyros (Tailscale), port `9666` | 30 s | pihole6-exporter, systemd on both hosts |
+| `blackbox-external` | `https://cloud.<domain>` | 15 s | TLS via Let's Encrypt |
+| `blackbox-internal` | vault, git, grafana, prometheus, calibre, kosync, syncthing, immich `.home` | 15 s | TLS via the Caddy internal CA |
+| `windows` | AstraeusNX (Windows boot), a second Windows PC (`DESKTOP-6T07J1G`), port `9182` | 15 s | windows_exporter |
+| `fritzbox` | `fritz-exporter:9787` (home), Zephyros `:9787` (remote) | 60 s | TR-064 |
+| `fritzbox-lua` | `fritz-exporter-lua:9042` (home), Zephyros `:9042` (remote) | 60 s | DECT and system metrics via the Lua API |
+| `gitea` | `gitea:3000` | 15 s | Built-in `/metrics` |
+| `shelly` | `shelly-exporter:9117` | 30 s | Plugs, H&T and BLU sensors |
+| `wakapi` | `wakapi:3000`, path `/api/metrics` | 15 s | Bearer auth from a `credentials_file` |
+| `prusa` | `prusa-exporter:9118` | 30 s | Pygmalion via PrusaLink |
+| `galatea` | `galatea:8000` | 30 s | Galatea's own counters |
+
+Commented out in `prometheus.yml`: `meross` (exporter under the `inactive` profile) and `midea` (exporter under the `seasonal` profile). There is no service discovery; a new target is a new job, see [Adding a new scrape target](#adding-a-new-scrape-target).
 
 ---
 
@@ -74,13 +54,25 @@ For metrics that cannot be scraped live, shell scripts write `.prom` files to `/
 
 All scripts write atomically: output goes to a `.tmp` file first, then `mv` replaces the target in one operation so Node Exporter never reads a partially written file.
 
-| Source | Script | Trigger | Output file | Interval |
-|---|---|---|---|---|
-| Pi 5 fan level + CPU temp | `fan-metrics.sh` | systemd timer | `fan.prom` | 30s |
-| Tailscale status | `tailscale-metrics.sh` | cron | `tailscale.prom` | -- |
-| Container image update status | `container-update-metrics.sh` | systemd timer | `container_updates.prom` | 24h |
-| Backup results | `backup-services.sh` | cron (daily 02:00) | `backup.prom` | daily |
-| Viessmann heating | `viessmann-exporter.sh` (Hephaestus) | cron (every minute) | `viessmann.prom` | 60s |
+| File | Host | Writer | Trigger |
+|---|---|---|---|
+| `backup.prom` | Mnemosyne | `backup-services.sh` | `backup-services.timer`, 02:00 |
+| `backup_services_unit.prom` | Mnemosyne | `restic-unit-metrics.sh` (`ExecStopPost=` of `backup-services.service`) | After each run |
+| `backup_verify.prom` | Mnemosyne | `verify-backup.sh` | `verify-backup.timer`, 04:00 |
+| `restic_offsite.prom` | Mnemosyne | `restic-offsite.sh` | After a clean local backup, fallback timer 06:00 |
+| `restic_maintenance.prom` | Mnemosyne | `restic-maintenance.sh` | Sundays 05:00 |
+| `restic_offsite_unit.prom`, `restic_maintenance_unit.prom` | Mnemosyne | `restic-unit-metrics.sh` (`ExecStopPost=`) | After each run |
+| `container_updates.prom` | Mnemosyne | `container-update-metrics.sh` | systemd timer, every 24 h |
+| `deploy.prom` | Mnemosyne | `deploy-handler.sh` | Each deploy (not a noop) |
+| `fan.prom` | Mnemosyne | `fan-metrics.sh` | systemd timer, every 30 s |
+| `rack_display.prom` | Mnemosyne | Rack display client (`rack-display-client.service`) | While the client runs |
+| `tailscale.prom` | Mnemosyne | `tailscale-metrics.sh` | Root cron, every 30 s |
+| `system_update.prom` | Every server | `system-update` | Each run (monthly window) |
+| `viessmann.prom` | Hephaestus | `viessmann-exporter.sh` | Root cron, every minute |
+| `desk_display.prom` | Eos | Desk client | Every 60 s |
+| `network_quality.prom` | The host running the test | `network-quality.sh` | By hand |
+
+Daidalos and Eos run the Debian `prometheus-node-exporter` package, which reads `/var/lib/prometheus/node-exporter` instead.
 
 ### Container update metrics
 
@@ -149,26 +141,25 @@ Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashb
 
 | File | Dashboard |
 |---|---|
+| `01_01_Backup_Offsite` | Local backup, verification and restic offsite runs |
 | `01_01_Homelab_Overview` | Overview of all hosts and services |
-| `01_02_Windows_PCs` | Windows system metrics (AstraeusNX) |
+| `01_02_Windows_PCs` | Windows system metrics (AstraeusNX, second Windows PC) |
 | `01_03_Node_Exporter` | Per-host system metrics |
 | `01_04_Pi_hole` | Pi-hole DNS stats (Boreas + Zephyros) |
 | `01_05_Prometheus` | Prometheus self-monitoring |
 | `01_06_Tailscale` | Tailscale connection status |
 | `01_07_FritzExporter` | FritzBox network metrics |
 | `01_08_Gitea` | Gitea repository metrics |
-| `01_10_Shelly` | Shelly smart plug power metrics |
-| `01_10_Shelly_Devices` | Shelly devices |
-| `01_11_Midea_Portasplit` | Midea Portasplit |
+| `01_09_Meross` | Meross plugs; the exporter is inactive, so it shows no data |
+| `01_10_Shelly` | Shelly plugs and sensors |
+| `01_11_Midea_Portasplit` | Midea Portasplit air conditioner (seasonal) |
 | `01_12_Prusa_MK4S` | Prusa MK4S: state, temps, job progress |
 | `02_01_KlimaHeizung` | Combined climate + heating overview |
 | `02_02_Tado` | Tado heating |
 | `02_03_Netatmo` | Netatmo weather station |
-| `02_04_Heizung` | Viessmann boiler (+ control panels) |
+| `02_04_Heizung` | Viessmann boiler; its control panels need the Viessmann API, which is disabled |
 | `02_05_Pumpe_Keller` | Cellar drainage pump power + alerts |
 | `03_01_Netatmo_Ext` | Netatmo extended view |
-
-> `01_09_Meross.json` is a stale dashboard left from before the Shelly migration -- safe to delete from Grafana.
 
 ### Exporting dashboards
 
@@ -178,85 +169,93 @@ Run after making changes in the Grafana UI:
 ~/homelab-infra/mnemosyne/scripts/export-grafana-dashboards.sh
 ```
 
-The script fetches all dashboards via the Grafana API (reads `GF_SECURITY_ADMIN_PASSWORD` from the monitoring `.env`) and writes them as JSON to the dashboards directory. Commit and push from Windows.
+The script fetches all dashboards via the Grafana API (reads `GF_SECURITY_ADMIN_PASSWORD` from the monitoring `.env`) and writes them as JSON into the dashboards directory of the checkout it runs from.
 
-> Grafana provisioning is not yet configured -- dashboards are not auto-loaded from the JSON files on stack start. Changes must be exported manually after editing in the UI.
+> Dashboards are not provisioned: Grafana provisions only the Loki and Alertmanager datasources (`grafana/provisioning/datasources/`). The live Grafana is authoritative; the JSON files are exports.
 
 ---
 
 ## Alert rules
 
-### System alerts (`alerts.yml`)
+72 rules in 12 groups, all evaluated by Prometheus. The rule names, expressions and thresholds live only in the rule files.
 
-| Alert | Condition | Severity |
-|---|---|---|
-| `DiskSpaceWarning` | Root partition > 80% for 5 min | warning |
-| `DiskSpaceCritical` | Root partition > 90% for 2 min | critical |
-| `DataDiskWarning` | `/mnt/codex` or `/mnt/vault` > 75% for 5 min | warning |
-| `DataDiskCritical` | `/mnt/codex` or `/mnt/vault` > 90% for 2 min | critical |
-| `HighMemoryUsage` | RAM > 90% for 5 min | warning |
-| `HighCpuLoad` | CPU > 80% for 15 min | warning |
-| `NodeDown` | Node Exporter unreachable for 2 min | critical |
-| `ServiceDown` | Blackbox HTTP probe fails for 2 min | critical |
-| `ServiceSlowResponse` | HTTP response > 2s for 5 min | warning |
-| `PiholeDown` | Pi-hole exporter unreachable for 2 min | critical |
-| `PiholeHighBlockRate` | Block rate > 50% for 10 min | warning |
+| File | Group | Covers | Rules |
+|---|---|---|---|
+| `alerts.yml` | `meta` | `Watchdog` (dead man's switch), failing Alertmanager notifications | 2 |
+| `alerts.yml` | `system` | Disk space (root, `/mnt/codex`, `/mnt/vault`), memory, CPU, `NodeDown`, `ExporterDown`, missing data mounts | 9 |
+| `alerts.yml` | `system-update` | Update overdue or failed, failed units, reboot pending, `UpdateWindowToday` reminder | 5 |
+| `alerts.yml` | `uptime` | Blackbox probes: `ServiceDown`, slow responses | 2 |
+| `alerts.yml` | `pihole` | Pi-hole exporter without data, high block rate | 2 |
+| `alerts.yml` | `netatmo` | Netatmo exporter without data | 1 |
+| `alerts.yml` | `disk-health` | SMART and NVMe health, disk temperatures, smartctl exporter and coverage | 18 |
+| `alerts.yml` | `rack-display` | Rack display client down or stale | 2 |
+| `backup-alerts.yml` | `backup` | Local backup, verification, restic offsite and maintenance, their units, backup disk space | 22 |
+| `backup-alerts.yml` | `textfile` | Stale `.prom` files, textfile collector errors | 2 |
+| `appliance-alerts.yml` | `appliance` | Washing machine or dryer finished (household push) | 2 |
+| `external/pump-alerts.yml` | `pump` | Cellar drainage pump on its Shelly plug | 5 |
 
-### Pump alerts (`pump-alerts.yml`)
+`NodeDown` covers the `node-exporter` and `windows` jobs, `ExporterDown` every other job except `smartctl`, which has its own `SmartctlExporterDown`. Targets labelled `ephemeral="true"` are excluded from both.
 
-Monitors the cellar drainage pump via a Shelly smart plug (`device="Pumpe-Keller"`).
-The rules live in the separate `pump_alerts` repo and are deployed by
-`pump-alerts-deploy.sh` to `/mnt/codex/prometheus-rules/` (loaded as
-`external/*.yml`), not from this repo. State on 2026-11-08:
+Check that every rule loaded and evaluates:
 
-| Alert | Condition | Severity |
-|---|---|---|
-| `PumpBlocked` | Power draw > 350 W for 5 min | critical |
-| `PumpSwitchedOff` | Plug switched off for 5 min | critical |
-| `PumpPlugOffline` | Shelly device unreachable for 5 min | critical |
-| `PumpInactive` | Power draw < 1 W for 2 h | warning |
-| `PumpMonitoringDown` | No pump data for 10 min | warning |
+```bash
+curl -s localhost:9090/api/v1/rules | python3 -c "import sys,json; [print(g['name'], r['name'], r['health']) for g in json.load(sys.stdin)['data']['groups'] for r in g['rules']]"
+```
+
+### Pump alerts
+
+The pump rules live in the separate `pump_alerts` repo, so the household can change them without touching this one. `pump-alerts-deploy.sh` validates and deploys them to `/mnt/codex/prometheus-rules/`, which Prometheus mounts as a directory and loads as `external/*.yml`. They query the Shelly metrics of the plug `device="Pumpe-Keller"` and carry the label `device="pump"`, which routes them to the pump topics.
 
 ---
 
 ## Alertmanager
 
+Source: `mnemosyne/stacks/monitoring/alertmanager/alertmanager.yml.tmpl`.
+
 ### Routing
+
+The first matching route wins. Default: `mnemosyne-warning`, grouped by `alertname`, repeat 4 h.
 
 ```
 Alert fires
 │
-├── device="pump" → pump-warning (repeat 4h)
-│   └── severity="critical" → pump-critical (repeat 1h)
-│
-├── severity="critical" → mnemosyne-critical (repeat 1h)
-│
-└── everything else → mnemosyne-warning (repeat 4h)
+├── alertname="Watchdog"             → deadmans-switch (Healthchecks.io), every minute; must stay the first route
+├── NodeDown | ExporterDown          → mnemosyne-warning, repeat 7 d
+│   └── severity="critical"          → mnemosyne-critical
+├── SystemUpdate.* | RebootPending   → mnemosyne-warning, repeat 24 h
+├── ServiceDown for Nextcloud        → mnemosyne-critical, muted in the backup window
+├── device="pump"                    → pump-warning, repeat 4 h
+│   └── severity="critical"          → pump-critical, repeat 1 h
+├── UpdateWindowToday                → mnemosyne-reminder, repeat 24 h, no resolved message
+├── notify="appliance"               → appliance, grouped per device
+├── severity="critical"              → mnemosyne-critical, repeat 1 h
+└── everything else                  → mnemosyne-warning, repeat 4 h
 ```
 
-### ntfy topics
+### Receivers
 
-Four ntfy topics cover the two dimensions (infrastructure vs. pump) × (warning vs. critical):
-
-| Variable | Receiver | Used for |
+| Receiver | Target | Variable in `.env` |
 |---|---|---|
-| `NTFY_PUMP_CRITICAL` | `pump-critical` | PumpBlocked, PumpPlugOffline |
-| `NTFY_PUMP_WARNING` | `pump-warning` | PumpInactive, PumpLowDailyConsumption |
-| `NTFY_MNEMOSYNE_CRITICAL` | `mnemosyne-critical` | NodeDown, ServiceDown, disk critical |
-| `NTFY_MNEMOSYNE_WARNING` | `mnemosyne-warning` | disk warning, high CPU/RAM, slow response |
+| `deadmans-switch` | Healthchecks.io: one check for the homelab, one for the household (notifies the pump topic) | `HC_MNEMOSYNE`, `HC_PUMP` |
+| `mnemosyne-critical` | ntfy | `NTFY_MNEMOSYNE_CRITICAL` |
+| `mnemosyne-warning` | ntfy | `NTFY_MNEMOSYNE_WARNING` |
+| `mnemosyne-reminder` | ntfy, same topic as `mnemosyne-warning`, no resolved message | `NTFY_MNEMOSYNE_WARNING` |
+| `pump-critical` | ntfy (household) | `NTFY_PUMP_CRITICAL` |
+| `pump-warning` | ntfy (household) | `NTFY_PUMP_WARNING` |
+| `appliance` | ntfy (household), summary as title | `NTFY_APPLIANCE` |
 
-Topic names are injected via environment variables at container startup -- `sed` rewrites the template into `/tmp/alertmanager.yml`. The actual topic names never appear in the committed file.
+Topic names and check UUIDs are injected at container startup: `sed` rewrites the template into `/tmp/alertmanager.yml`. They never appear in the committed file.
 
 ### Inhibition rules
 
-- **Critical suppresses warning** for the same `alertname` -- avoids double notifications at different severities
-- **NodeDown suppresses PiholeDown** for the same `instance` -- when a Pi-hole host goes offline entirely, the Pi-hole alert is redundant
+- **Critical suppresses warning** for the same `alertname` — avoids double notifications at different severities.
+- **`NodeDown` suppresses `ExporterDown` and `SmartctlExporterDown`** for the same `instance` — a dead host is reported once, not once per exporter. `ServiceDown` is not included: its `instance` is a URL.
 
 ### Mute windows
 
 | Window | Schedule | Suppresses |
 |---|---|---|
-| Backup window | Sunday 03:45–05:30 | `ServiceDown` for Nextcloud (Nextcloud is stopped during backup) |
+| `backup-window` | Daily 02:00–03:30, Europe/Berlin | `ServiceDown` for Nextcloud (maintenance mode during the nightly backup) |
 
 ---
 

@@ -161,7 +161,7 @@ Netdata was the initial monitoring solution. It was replaced for two reasons.
 
 First, Prometheus + Grafana is the industry standard stack for infrastructure monitoring. Familiarity with it has direct professional value in a way that Netdata does not.
 
-Second, the pull-based model of Prometheus scales naturally. Adding a new scrape target (a new host, a custom exporter) requires one config block in `prometheus.yml`. The custom exporters in this setup — for Pi-hole v6, for Netatmo weather, for Shelly smart plugs — were built specifically because the pull model makes it straightforward to expose any metric from any source.
+Second, the pull-based model of Prometheus scales naturally. Adding a new scrape target (a new host, a custom exporter) requires one config block in `prometheus.yml`. The custom exporters in this setup — for Shelly devices, the Prusa printer and the Midea air conditioner — were built specifically because the pull model makes it straightforward to expose any metric from any source; Pi-hole v6 and Netatmo use third-party exporters.
 
 **Textfile collector pattern**
 
@@ -194,67 +194,7 @@ Prometheus routes firing alerts to Alertmanager (`alertmanager.home`, port `9093
 
 **Scrape topology**
 
-```mermaid
-graph TD
-    Prometheus["Prometheus
-Mnemosyne :9090"]
-    Alertmanager["Alertmanager
-Mnemosyne :9093"]
-
-    subgraph mnemosyne["Mnemosyne"]
-        NE_M["Node Exporter :9100
-+ textfile collector
-(fan, tailscale, backup)"]
-        Blackbox["Blackbox Exporter :9115"]
-        Netatmo["Netatmo Exporter :9210"]
-        Fritz_H["Fritz Exporter :9787
-home FritzBox"]
-        Tado["Tado Exporter"]
-        NC_Exp["Nextcloud Exporter :9205"]
-        cAdvisor["cAdvisor :8080"]
-        Shelly["Shelly Exporter :9117"]
-        Meross["Meross Exporter :9114"]
-        Midea["Midea Exporter :9116"]
-        Prusa["Prusa Exporter :9118"]
-        Wakapi["Wakapi :3000
-/api/metrics"]
-        Gitea_Exp["Gitea Exporter"]
-    end
-
-    subgraph boreas["Boreas (via LAN)"]
-        NE_B["Node Exporter :9100"]
-        PH_B["pihole6-exporter :9666"]
-    end
-
-    subgraph zephyros["Zephyros (via Tailscale)"]
-        NE_Z["Node Exporter :9100"]
-        PH_Z["pihole6-exporter :9666"]
-        Fritz_P["Fritz Exporter :9787
-remote FritzBox"]
-        Fritz_Lua["Fritz Exporter Lua :9042
-DECT + system metrics"]
-    end
-
-    subgraph hephaestus["Hephaestus (via LAN)"]
-        NE_H["Node Exporter :9100
-+ textfile collector
-(viessmann)"]
-    end
-
-    subgraph astraeus["Astraeus + desktop (via LAN)"]
-        Windows_E["windows_exporter :9182"]
-    end
-
-    Prometheus --> NE_M & Blackbox & Netatmo & Fritz_H & Tado & NC_Exp & cAdvisor & Shelly & Meross & Midea & Prusa & Wakapi & Gitea_Exp
-    Prometheus --> NE_B & PH_B
-    Prometheus --> NE_Z & PH_Z & Fritz_P & Fritz_Lua
-    Prometheus --> NE_H
-    Prometheus --> Windows_E
-    Prometheus -. "alerts" .-> Alertmanager
-
-    Grafana["Grafana
-Mnemosyne :3000"] --> Prometheus
-```
+Scrape jobs, textfile metrics, alert rules and Alertmanager routing are listed in [Monitoring](wiki/Monitoring.md); this document keeps only the reasoning behind them.
 
 ---
 

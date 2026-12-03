@@ -8,6 +8,10 @@ and exposes it as Prometheus metrics.
 After a one-time cloud handshake to fetch credentials, the exporter runs
 **fully local** — the device can be firewalled off the internet entirely.
 
+**Seasonal:** the Portasplit is dismantled in autumn and winter. Meanwhile the
+service sits behind the `seasonal` profile (remove it when the device is back)
+and its `midea` job in `prometheus.yml` is commented out as well.
+
 ## How it works
 
 Midea V3 devices need a `token` + `key` pair to authenticate locally. Two
