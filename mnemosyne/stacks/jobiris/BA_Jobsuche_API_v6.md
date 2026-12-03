@@ -1,16 +1,3 @@
----
-tags:
-  - api
-  - bundesagentur
-  - job-search
-  - unofficial-api
-  - python
-  - reference
-created: 2026-06-19
-updated: 2026-06-19
-status: Done
----
-
 # Bundesagentur für Arbeit (Federal Employment Agency) — Job Search API v6 (unofficial)
 
 > [!warning] Unofficial API
