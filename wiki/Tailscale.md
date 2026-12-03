@@ -9,10 +9,10 @@ Tailscale connects all devices into an encrypted WireGuard mesh network without 
 ```
 Tailnet (100.x.x.x)
 ├── Mnemosyne      ← Subnet Router for 192.168.1.10/32 (itself) and 192.168.1.11/32 (Boreas)
-├── Boreas
+├── Boreas, Hephaestus, Daidalos, Eos
 ├── Zephyros       (tag:remote, restricted, see Security considerations)
-├── Windows PC
-└── Android
+├── AstraeusNX, Proteus (workstations)
+└── Phone, tablet
 
 Reachable via Subnet Router by LAN IP:
 ├── Mnemosyne      (192.168.1.10)  ← .home names resolve here
@@ -25,7 +25,7 @@ Not routed: FritzBox, smart plugs, printer and every other LAN device.
 graph LR
     subgraph tailnet["Tailnet (WireGuard mesh)"]
         Android["Android"]
-        Win["Windows PC"]
+        Win["Workstations"]
     end
     subgraph home["Home network -- 192.168.1.0/24"]
         Mnemosyne["Mnemosyne\nSubnet Router"]
@@ -52,6 +52,7 @@ graph LR
 | Service | systemd (`tailscaled.service`) |
 | Subnet Router | `192.168.1.10/32`, `192.168.1.11/32` (advertised by Mnemosyne) |
 | Split DNS | `home` → Boreas' LAN IP (`192.168.1.11`), reached via the `/32` route |
+| Global nameservers | Boreas' Tailscale IP first, then Quad9 as fallback |
 | MagicDNS | Disabled -- Pi-hole handles DNS |
 | Free tier | Up to 100 devices, 3 users |
 
@@ -59,7 +60,7 @@ graph LR
 
 ## Installation
 
-### Linux (Mnemosyne, Boreas, Zephyros)
+### Linux servers
 
 ```bash
 curl -fsSL https://tailscale.com/install.sh | sh
@@ -92,7 +93,7 @@ sysctl net.ipv4.ip_forward
 # Subnet router (Mnemosyne)
 sudo tailscale up --advertise-routes=192.168.1.10/32,192.168.1.11/32
 
-# Regular node (Boreas, Zephyros)
+# Every other server
 sudo tailscale up
 ```
 
@@ -138,7 +139,7 @@ Tailscale Admin → DNS → Global nameservers → add Boreas' Tailscale IP
 
 This gives DNS filtering on all devices even when away from home, and `.home` domains resolve correctly everywhere in the Tailnet.
 
-Add a fallback nameserver (`1.1.1.1` or `9.9.9.9`) so DNS still works if Boreas is unreachable.
+The fallback is Quad9 (`9.9.9.9`, `149.112.112.112` and their IPv6 addresses), so DNS still works if Boreas is unreachable — then without filtering and without Unbound. Both settings apply at once: the global nameserver answers everything, split DNS sends `home` to Boreas' LAN IP.
 
 ---
 

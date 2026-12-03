@@ -6,7 +6,7 @@ Three tools handle this:
 
 - **Diun** -- monitors Docker images, sends a push notification when a new image is available
 - **apticron** -- monitors apt packages, sends an email (and, via ntfy's e-mail publishing, a push) when new system updates are available
-- **check-container-updates.sh** -- supplementary script that writes container update state as Prometheus metrics via the textfile collector, making update availability visible in Grafana alongside service health
+- **container-update-metrics.sh** -- supplementary script that writes container update state as Prometheus metrics via the textfile collector, making update availability visible in Grafana alongside service health. `check-container-updates` prints the pull and up commands per container for the update window
 
 Alertmanager handles a separate class of notifications: infrastructure alerts (disk space, service down, heating pump faults) routed from Prometheus to ntfy topics. These are operational alerts, not update notifications.
 
@@ -17,12 +17,12 @@ Alertmanager handles a separate class of notifications: infrastructure alerts (d
 ```
 Mnemosyne:
   new Docker image   ->  Diun  ->  ntfy (push)  ->  Android
-  container state    ->  check-container-updates.sh  ->  textfile collector  ->  Grafana
+  container state    ->  container-update-metrics.sh  ->  textfile collector  ->  Grafana
   apt packages       ->  apticron  ->  email + ntfy (e-mail publishing)
   firing alerts      ->  Prometheus  ->  Alertmanager  ->  ntfy (push)  ->  Android
 
-Boreas / Zephyros / Hephaestus:
-  apt packages       ->  apticron  ->  email
+Boreas / Zephyros / Hephaestus / Eos / Daidalos:
+  apt packages       ->  apticron  ->  email + ntfy (e-mail publishing)
   (their containers are not watched by Diun)
 ```
 
@@ -53,7 +53,7 @@ services:
       - DIUN_PROVIDERS_DOCKER=true
       - DIUN_PROVIDERS_DOCKER_WATCHBYDEFAULT=true
       - DIUN_NOTIF_NTFY_ENDPOINT=https://ntfy.sh
-      - DIUN_NOTIF_NTFY_TOPIC=${NTFY_DIUN_TOPIC}   # set in .env
+      - DIUN_NOTIF_NTFY_TOPIC=${DIUN_NTFY_TOPIC:?DIUN_NTFY_TOPIC missing in .env}
     restart: unless-stopped
 
 volumes:
@@ -129,7 +129,7 @@ EMAIL="your@email.com ntfy-<topic>@ntfy.sh"
 sudo bash -e -c '. /usr/lib/apticron/apticron.conf; [ -e /etc/apticron/apticron.conf ] && . /etc/apticron/apticron.conf; echo "apticron config test from $(hostname)" | mailx -s "[apticron] $(hostname): config test" $EMAIL'
 ```
 
-Tested on Mnemosyne 2026-10-24: mail and push both arrived. All four Pis and Daidalos use one shared topic; the host is in the title. ntfy cuts the mail body to 4096 bytes (`server/smtp_server.go`, no attachment for e-mail publishing), so the push carries the subject and the start of the package list; the full report with changelogs is in the mail. `IPADDRESSES="omitted"` in the shared config keeps the host's addresses (public IPv6, Tailscale) out of the report, which now passes through the public ntfy.sh server.
+Tested on Mnemosyne 2026-10-24: mail and push both arrived. All five Pis and Daidalos use one shared topic; the host is in the title. ntfy cuts the mail body to 4096 bytes (`server/smtp_server.go`, no attachment for e-mail publishing), so the push carries the subject and the start of the package list; the full report with changelogs is in the mail. `IPADDRESSES="omitted"` in the shared config keeps the host's addresses (public IPv6, Tailscale) out of the report, which now passes through the public ntfy.sh server.
 
 Set up once per host:
 
@@ -140,7 +140,7 @@ sudo chmod 600 /etc/apticron/apticron.local.conf
 sudo ln -sf ~/homelab-infra/shared/apticron/apticron.conf /etc/apticron/apticron.conf
 ```
 
-The shared file sets `NOTIFY_NO_UPDATES="0"`, `DIFF_ONLY="1"` (each pending package is reported once, not every day until the monthly window) and a subject that shows the total number of pending packages. The mail lists only packages not reported before, plus a line "N other packages previously reported to you pending an upgrade". `/etc/apticron/apticron.conf` is not a dpkg conffile, so package upgrades leave the symlink alone. CI runs shellcheck on the shared file: apticron sources it under `bash -e`, so an error would stop the mails on all four hosts.
+The shared file sets `NOTIFY_NO_UPDATES="0"`, `DIFF_ONLY="1"` (each pending package is reported once, not every day until the monthly window) and a subject that shows the total number of pending packages. The mail lists only packages not reported before, plus a line "N other packages previously reported to you pending an upgrade". `/etc/apticron/apticron.conf` is not a dpkg conffile, so package upgrades leave the symlink alone. CI runs shellcheck on the shared file: apticron sources it under `bash -e`, so an error would stop the mails on all six hosts.
 
 ### Reading the mail: security fix or monthly window?
 
@@ -210,7 +210,7 @@ See `RUNBOOK.md` in the repository root for the full update procedure per stack.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Diun sends no notification | Wrong topic name | Check `DIUN_NOTIF_NTFY_TOPIC` in `.env` |
+| Diun sends no notification | Wrong topic name | Check `DIUN_NTFY_TOPIC` in `.env` |
 | Diun finds no updates despite new image | `latest` tag cached | `docker exec diun diun image list` shows current state |
 | apticron sends no mail | No updates available | `apt list --upgradable` -- empty list is correct |
 | apticron sends no mail although updates are pending | `DIFF_ONLY`: already reported in an earlier mail | Expected; `system-update --dry-run` shows the full list |

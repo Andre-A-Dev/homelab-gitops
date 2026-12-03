@@ -9,7 +9,7 @@ This document explains the reasoning behind the key infrastructure choices in th
 - **Data sovereignty first.** No cloud dependency for anything that can reasonably run locally. Vaultwarden, Nextcloud, and Gitea exist specifically to replace cloud services with self-controlled alternatives.
 - **Low maintenance overhead.** Auto-updates are disabled across the board. Updates happen deliberately, after a Diun notification, not silently in the background. A broken update at 2 AM is not acceptable.
 - **No single points of failure in tooling.** Tools are chosen for longevity and simplicity. If a tool disappears tomorrow, the underlying data (files, SQLite DBs, plain configs) remains accessible.
-- **arm64 compatibility is a hard constraint.** Every image, every dependency, must run on Raspberry Pi hardware. This eliminates a significant number of otherwise attractive options.
+- **ARM compatibility is a hard constraint.** Every image and dependency for the Pis must run on Raspberry Pi hardware: arm64 on Mnemosyne, Zephyros and Eos, 32-bit armhf on Boreas and Hephaestus. This eliminates a significant number of otherwise attractive options. x86-only tooling belongs on AstraeusNX; Daidalos is x86_64 as well.
 
 ---
 
@@ -143,7 +143,7 @@ Credentials are stored in `.env` files, one per stack. These files are listed in
 
 For systemd services (Pi-hole exporter on Boreas and Zephyros), the equivalent is an `EnvironmentFile` with `chmod 600`. The service unit itself — which is committed — contains no credentials.
 
-This pattern mirrors the approach used in professional environments: committed code describes structure, runtime secrets are injected from remote version control.
+This pattern mirrors the approach used in professional environments: committed code describes structure, runtime secrets are kept outside version control.
 
 ---
 

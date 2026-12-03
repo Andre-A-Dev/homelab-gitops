@@ -130,8 +130,8 @@ old Caddyfile inode:
 cd ~/stacks/caddy && docker compose up -d --force-recreate caddy
 ```
 
-Then add the `weather.home` → `192.168.1.10` record in Pi-hole (**Local DNS →
-DNS Records**) if not already present.
+Then add the `weather.home` → `192.168.1.10` record in Pi-hole (**Settings →
+Local DNS Records**) if not already present.
 
 ---
 

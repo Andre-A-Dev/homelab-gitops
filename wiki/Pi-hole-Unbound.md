@@ -138,7 +138,7 @@ Add your domain (e.g. `yourdomain.dedyn.io`) to the DNS rebind exception list in
 
 ## Local DNS records
 
-Pi-hole can resolve internal hostnames and override public DNS. Add records under **Local DNS → DNS Records**:
+Pi-hole can resolve internal hostnames and override public DNS. Add records under **Settings → Local DNS Records** (Pi-hole v6; stored as `dns.hosts` in `/etc/pihole/pihole.toml`):
 
 | Domain | IP | Purpose |
 |---|---|---|
@@ -225,4 +225,4 @@ nslookup google.com
 | Router hostname not resolving | Missing local-zone entry | Add `local-zone` and `local-data` to Unbound config |
 | External domain points to router | DNS rebind protection active | Add domain exception in router settings |
 | IPv6 traffic bypasses Pi-hole | IPv6 DNS not configured | Set static IPv6 on Pi-hole host, configure router IPv6 DNS |
-| Local DNS records lost after restore | `custom.list` missing from backup | Re-add records manually in Pi-hole dashboard |
+| Local DNS records lost after restore | `pihole.toml` (`dns.hosts`) not restored | Restore it from the Pi configs backup (RUNBOOK "Pi configs (Boreas, Zephyros)") |

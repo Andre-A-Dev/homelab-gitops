@@ -144,7 +144,7 @@ services:
       - caddy_proxy
 ```
 
-3. **Add a DNS record** in Pi-hole: **Local DNS → DNS Records** → `service.home` → `192.168.1.10`
+3. **Add a DNS record** in Pi-hole: **Settings → Local DNS Records** → `service.home` → `192.168.1.10`
 
 4. **Apply the Caddyfile change:**
 

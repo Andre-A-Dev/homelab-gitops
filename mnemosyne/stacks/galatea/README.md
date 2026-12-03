@@ -1,8 +1,8 @@
 # Galatea
 
 Control plane for **Pygmalion** (Prusa MK4S): printer status and job control
-via PrusaLink, printer power via a Shelly Plug M Gen3, enclosure climate from a
-BLU H&T sensor, and a filament inventory.
+via PrusaLink, printer power via a Shelly Plug M Gen3, climate at the printer
+from a BLU H&T sensor, and a filament inventory.
 
 Galatea is the counterpart to the read-only exporters. Prometheus/Grafana keep
 history and alerts; Galatea does what they cannot — switch things.

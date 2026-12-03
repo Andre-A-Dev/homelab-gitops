@@ -81,7 +81,7 @@ homelab-infra/
 
 **No auto-updates.** Diun sends notifications; updates happen deliberately after changelog review. See [[Update-Strategy]].
 
-**arm64 everywhere.** All images and dependencies must run on Raspberry Pi hardware.
+**ARM on the Pis.** Images and dependencies for the Pis must run on Raspberry Pi hardware (arm64, and 32-bit armhf on Boreas and Hephaestus); x86-only tooling belongs on AstraeusNX.
 
 ---
 
