@@ -113,13 +113,13 @@ services:
   # -- Grafana -------------------------------------------------------------------
 
   grafana:
-    image: grafana/grafana:13.2
+    image: grafana/grafana:13.3
     container_name: grafana
     labels:
       homelab.update-class: "A"
       # Diun: new tags from the pinned one upward; move the lower bound with the tag.
       diun.watch_repo: "true"
-      diun.include_tags: '^(13\.[2-9]|1[4-9]\.[0-9]+)$$'
+      diun.include_tags: '^(13\.[3-9]|1[4-9]\.[0-9]+)$$'
     restart: unless-stopped
     depends_on:
       prometheus:

@@ -36,7 +36,7 @@ Every service carries its class as a label in `docker-compose.yml`:
 | Image | Tag | Reason |
 |---|---|---|
 | `grafana/alloy` | exact (`v1.21.2`) | Upstream publishes no floating tags. Bump deliberately. |
-| `grafana/grafana` | minor (`13.2`) | No major-only tag exists. Minor bumps are commits. Class A: dashboards live only in Grafana's database. |
+| `grafana/grafana` | minor (`13.3`) | No major-only tag exists. Minor bumps are commits. Class A: dashboards live only in Grafana's database. |
 | `prom/alertmanager`, `prom/blackbox-exporter` | `v0` | No minor tags exist; `v0` floats across all 0.x releases. Accepted for stateless exporters. |
 | `ghcr.io/google/cadvisor` | minor (`0.60`) | 0.x minors may change behaviour. Note: `gcr.io/cadvisor` stopped receiving releases after v0.55. |
 | `vaultwarden/server` | `latest` | `latest` is the newest stable release; fast security fixes matter more than pinning. |
