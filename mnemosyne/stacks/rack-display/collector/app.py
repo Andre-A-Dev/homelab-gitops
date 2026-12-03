@@ -631,9 +631,14 @@ def fetch_alert_history() -> dict:
     except Exception as exc:
         LOG.warning("silence lookup failed: %s", exc)
 
+    # max_over_time over exactly one step: a sample at t means "fired at some
+    # point in (t - step, t]". Plain ALERTS at a 5 min step only sees what
+    # fires at the step itself; an alert that resolves in between leaves a
+    # stale marker and vanishes (a 2 min ServiceDown at night).
     params = urllib.parse.urlencode({
-        "query": (f'ALERTS{{alertstate="firing",alertname!="{WATCHDOG_ALERT}",'
-                  f'severity!="{INFO_SEVERITY}"}}'),
+        "query": (f'max_over_time(ALERTS{{alertstate="firing",'
+                  f'alertname!="{WATCHDOG_ALERT}",'
+                  f'severity!="{INFO_SEVERITY}"}}[{ALERT_STEP_S}s])'),
         "start": start, "end": end, "step": ALERT_STEP_S,
     })
     try:
@@ -663,15 +668,17 @@ def fetch_alert_history() -> dict:
     result = []
     for row in rows.values():
         # Samples are one step apart while firing; a bigger gap is a new
-        # incident rather than one long one.
+        # incident rather than one long one. Each sample stands for the step
+        # before it, so a span runs from one step before its first sample.
         stamps = sorted(row["samples"])
         spans, span_start, previous = [], stamps[0], stamps[0]
         for stamp in stamps[1:]:
             if stamp - previous > ALERT_STEP_S * 2:
-                spans.append((span_start - start, previous - start + ALERT_STEP_S))
+                spans.append((max(0, span_start - ALERT_STEP_S - start),
+                              previous - start))
                 span_start = stamp
             previous = stamp
-        spans.append((span_start - start, previous - start + ALERT_STEP_S))
+        spans.append((max(0, span_start - ALERT_STEP_S - start), previous - start))
         result.append({
             "name": row["name"],
             "severity": row["severity"],
