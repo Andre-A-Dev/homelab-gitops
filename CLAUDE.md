@@ -258,8 +258,9 @@ Consequences:
 - Bash runs in the Claude Code sandbox (RUNBOOK "Harden a workstation for
   Claude Code"): no network, home directory hidden except the repo and the
   vault subtree, writes to
-  `~` land in a throwaway tmpfs. Only `ssh <host>-ro` and the read-only
-  `kubectl`/`flux` verbs run outside, and only as a single command: a pipe or
+  `~` land in a throwaway tmpfs. Only `ssh <host>-ro`, the read-only
+  `kubectl`/`flux` verbs and the Gitea CLI `gt` (issues) run outside, and
+  only as a single command: a pipe or
   `&&` puts the whole line back in the sandbox, where they fail. Plain
   `ssh -G` silently prints defaults there (`~/.ssh/config` is hidden), hence
   `-F`. `git status` inside the sandbox lists empty placeholders (`.bashrc`,

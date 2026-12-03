@@ -10,6 +10,35 @@
   "model": "opus",
   "permissions": {
     "blockReadsOutsideWorkingDirectories": true,
+    "allow": [
+      "Bash(gt issue list *)",
+      "Bash(gt issue view *)",
+      "Bash(gt issue timeline *)",
+      "Bash(gt issue comment list *)",
+      "Bash(gt label list *)",
+      "Bash(gt milestone list *)",
+      "Bash(gt milestone view *)",
+      "Bash(gt project list *)",
+      "Bash(gt project view *)",
+      "Bash(gt search issue *)"
+    ],
+    "ask": [
+      "Bash(gt issue create *)",
+      "Bash(gt issue edit *)",
+      "Bash(gt issue close *)",
+      "Bash(gt issue reopen *)",
+      "Bash(gt issue comment create *)",
+      "Bash(gt issue comment edit *)",
+      "Bash(gt label create *)",
+      "Bash(gt label edit *)",
+      "Bash(gt label import *)",
+      "Bash(gt milestone create *)",
+      "Bash(gt milestone edit *)",
+      "Bash(gt milestone close *)",
+      "Bash(gt project create *)",
+      "Bash(gt project edit *)",
+      "Bash(gt api *)"
+    ],
     "deny": [
       "Read(~/.ssh/**)",
       "Read(~/.gnupg/**)",
@@ -20,7 +49,12 @@
       "Read(~/.config/Bitwarden/**)",
       "Edit(~/.config/**)",
       "Edit(~/.local/**)",
-      "Edit(~/.ssh/**)"
+      "Edit(~/.ssh/**)",
+      "Bash(gt auth *)",
+      "Bash(gt issue delete *)",
+      "Bash(gt label delete *)",
+      "Bash(gt milestone delete *)",
+      "Bash(gt project delete *)"
     ]
   },
   "sandbox": {
@@ -42,7 +76,8 @@
       "kubectl logs *",
       "flux get *",
       "flux logs *",
-      "flux tree *"
+      "flux tree *",
+      "gt *"
     ]
   }
 }

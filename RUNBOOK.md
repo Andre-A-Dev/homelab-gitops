@@ -485,7 +485,7 @@ Shared part: `shared/workstations/dotfiles/claude/settings.json`, linked to `~/.
 
 - `sandbox.filesystem.denyRead` hides `~` and `/run/user` (session D-Bus, ssh-agent socket). The working directory stays readable and writable; writes elsewhere in `~` go to a throwaway tmpfs. Never add an `allowRead` for a parent of the repo (such as `~/Projects`): bubblewrap then mounts the working directory read-only and every command fails with `Read-only file system`.
 - No network; `allowUnsandboxedCommands: false` removes the unsandboxed retry.
-- `excludedCommands`: `ssh <host>-ro` and the read-only `kubectl`/`flux` verbs, which the hosts and the `claude-ro` RBAC limit. Matching is on the whole line, so a pipe after them runs sandboxed and fails.
+- `excludedCommands`: `ssh <host>-ro` and the read-only `kubectl`/`flux` verbs, which the hosts and the `claude-ro` RBAC limit, plus `gt` (see "Gitea CLI for issues" below). Matching is on the whole line, so a pipe after them runs sandboxed and fails.
 - `permissions.blockReadsOutsideWorkingDirectories`: the sandbox covers Bash only, so Claude's file tools (Read, Grep, Glob) get their own allowlist: the repo and the `additionalDirectories`, plus Claude Code's own files (memory, skills, tool output). Anything else needs `/add-dir` in the session. Removing the key takes a session restart.
 - `permissions.deny`: Edit rules for `~/.config`, `~/.local` and `~/.ssh`, plus Read rules for keys and credentials as a second layer.
 
@@ -508,6 +508,25 @@ The sandbox applies to every project. A checkout that reads this repo (the publi
 Project and local settings only count in a trusted workspace. After cloning or moving the repo, run `claude` once in it and accept the trust dialog.
 
 Verify in a new session: `/sandbox` shows the sandbox enabled, then let Claude run `test -r ~/.ssh/id_ed25519` (must fail), `curl -sI https://example.com` (must fail), `ssh mnemosyne-ro hostname` and `kubectl get ns` (must work), and a `test -d` on the vault folder (must work).
+
+### Gitea CLI for issues
+
+Claude reads and, after asking, writes the issues and the project board of this repo through the Gitea CLI `gt` (Arch package `gitea-cli`). It is in `excludedCommands`, so it runs outside the sandbox and the token scope is the hard limit.
+
+1. In Gitea (`https://git.home` → Settings → Applications) create one token per workstation, named `claude-<host>-issues`: repository access *All*, permissions `issue` Read and Write, `repository` Read, `user` Read (needed for the login), everything else No access. A Gitea token covers every repository of its user; none of these scopes can push.
+2. Store it in the keyring (KWallet via Secret Service) and map the SSH remote to the instance, so `gt` finds the repo from the checkout:
+
+```fish
+gt auth login --host https://git.home --with-token --credential-store keyring
+gt config set ssh_host git.home:2222 --host https://git.home
+gt auth status --verify
+```
+
+Don't make `gt` the git credential helper: git uses SSH.
+
+The permission rules in the shared settings: the read verbs (`list`, `view`, `timeline`, `search issue`) in `allow`; every write verb and `gt api` in `ask`, so Claude asks even in auto mode; `gt auth *` and the delete verbs in `deny`, because `gt auth token` prints the token into the session. The rules match the command line as written (a global flag before the subcommand slips past them), so they are a second layer behind the scope.
+
+Verify in a new session: Claude runs `gt label list` (no prompt), `gt auth status` (denied) and `gt issue create --dry-run ...` (asks, sends nothing).
 
 ---
 
