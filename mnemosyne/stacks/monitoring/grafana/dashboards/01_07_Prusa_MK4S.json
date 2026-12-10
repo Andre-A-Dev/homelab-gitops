@@ -1,12 +1,12 @@
 {
-  "apiVersion": "dashboard.grafana.app/v2",
   "kind": "Dashboard",
+  "apiVersion": "dashboard.grafana.app/v2",
   "metadata": {
     "name": "pygmalion-mk4s",
     "namespace": "default",
     "uid": "bd78b242-12c2-4931-80c1-8b37eba319a2",
-    "resourceVersion": "1784318431010989",
-    "generation": 5,
+    "resourceVersion": "1796940070358003",
+    "generation": 6,
     "creationTimestamp": "2026-07-12T17:45:57Z",
     "labels": {
       "grafana.app/deprecatedInternalID": "203012247334912"
@@ -14,11 +14,9 @@
     "annotations": {
       "grafana.app/createdBy": "user:dfh40qhm4ighse",
       "grafana.app/folder": "efi24cmtl3q4ge",
-      "grafana.app/saved-from-ui": "Grafana v13.1.0 (b309c9bb3b)",
+      "grafana.app/saved-from-ui": "Grafana v13.3.2 (bd75498687)",
       "grafana.app/updatedBy": "user:dfh40qhm4ighse",
-      "grafana.app/updatedTimestamp": "2026-07-17T20:00:30Z",
-      "grafana.app/folderTitle": "01_Homelab🔬",
-      "grafana.app/folderUrl": "/dashboards/f/efi24cmtl3q4ge/01-homelabf09f94ac"
+      "grafana.app/updatedTimestamp": "2026-12-10T22:01:10Z"
     }
   },
   "spec": {
@@ -83,7 +81,7 @@
           "vizConfig": {
             "kind": "VizConfig",
             "group": "stat",
-            "version": "13.1.0",
+            "version": "13.3.2",
             "spec": {
               "options": {
                 "colorMode": "background",
@@ -176,7 +174,7 @@
           "vizConfig": {
             "kind": "VizConfig",
             "group": "bargauge",
-            "version": "13.1.0",
+            "version": "13.3.2",
             "spec": {
               "options": {
                 "displayMode": "gradient",
@@ -201,6 +199,7 @@
                 },
                 "showUnfilled": true,
                 "sizing": "auto",
+                "textMode": "auto",
                 "valueMode": "color"
               },
               "fieldConfig": {
@@ -284,7 +283,7 @@
           "vizConfig": {
             "kind": "VizConfig",
             "group": "stat",
-            "version": "13.1.0",
+            "version": "13.3.2",
             "spec": {
               "options": {
                 "colorMode": "none",
@@ -367,7 +366,7 @@
           "vizConfig": {
             "kind": "VizConfig",
             "group": "stat",
-            "version": "13.1.0",
+            "version": "13.3.2",
             "spec": {
               "options": {
                 "colorMode": "none",
@@ -451,7 +450,7 @@
           "vizConfig": {
             "kind": "VizConfig",
             "group": "state-timeline",
-            "version": "13.1.0",
+            "version": "13.3.2",
             "spec": {
               "options": {
                 "alignValue": "left",
@@ -606,7 +605,7 @@
           "vizConfig": {
             "kind": "VizConfig",
             "group": "timeseries",
-            "version": "13.1.0",
+            "version": "13.3.2",
             "spec": {
               "options": {
                 "annotations": {
@@ -840,7 +839,7 @@
       "hideTimepicker": false,
       "fiscalYearStartMonth": 0
     },
-    "title": "01_12_Prusa_MK4S",
+    "title": "01_07_Prusa_MK4S",
     "variables": []
   }
 }

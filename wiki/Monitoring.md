@@ -140,29 +140,31 @@ for t in data['data']['activeTargets']:
 
 ## Dashboards
 
-Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashboards/`. The naming convention `NN_NN_Title` groups dashboards by category.
+Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashboards/`. The file name is the dashboard title, `NN_NN_Title`: the first number is the Grafana folder (01 Homelab, 02 Smart Home, 03 Collectors, 04 Remote), the second the position in it.
 
 | File | Dashboard |
 |---|---|
-| `01_01_Backup_Offsite` | Local backup, verification and restic offsite runs |
 | `01_01_Homelab_Overview` | Overview of all hosts and services |
-| `01_02_Windows_PCs` | Windows system metrics (AstraeusNX, second Windows PC) |
+| `01_02_Backup_Offsite` | Local backup, verification and restic offsite runs |
 | `01_03_Node_Exporter` | Per-host system metrics |
 | `01_04_Pi_hole` | Pi-hole DNS stats (Boreas + Zephyros) |
 | `01_05_Prometheus` | Prometheus self-monitoring |
 | `01_06_Tailscale` | Tailscale connection status |
-| `01_07_FritzExporter` | FritzBox network metrics |
+| `01_07_Prusa_MK4S` | Prusa MK4S: state, temps, job progress |
 | `01_08_Gitea` | Gitea repository metrics |
-| `01_09_Meross` | Meross plugs; the exporter is inactive, so it shows no data |
-| `01_10_Shelly` | Shelly plugs and sensors |
-| `01_11_Midea_Portasplit` | Midea Portasplit air conditioner (seasonal) |
-| `01_12_Prusa_MK4S` | Prusa MK4S: state, temps, job progress |
-| `02_01_KlimaHeizung` | Combined climate + heating overview |
+| `02_01_Heizung` | Combined climate + heating overview |
 | `02_02_Tado` | Tado heating |
 | `02_03_Netatmo` | Netatmo weather station |
-| `02_04_Heizung` | Viessmann boiler; its control panels need the Viessmann API, which is disabled |
+| `02_04_Viessmann` | Viessmann boiler; its control panels need the Viessmann API, which is disabled |
 | `02_05_Pumpe_Keller` | Cellar drainage pump power + alerts |
-| `03_01_Netatmo_Ext` | Netatmo extended view |
+| `03_01_Shelly_Devices` | Shelly plugs and sensors |
+| `03_02_Windows_PCs` | Windows system metrics (AstraeusNX, second Windows PC) |
+| `03_03_FritzExporter_-_Home` | FritzBox network metrics, home network |
+| `03_04_Midea_Portasplit` | Midea Portasplit air conditioner (seasonal) |
+| `03_XX_Meross` | Meross plugs; the exporter is inactive, so it shows no data |
+| `04_01_FritzExporter_-_Remote` | FritzBox network metrics, remote network |
+| `04_02_FritzBox_System__DECT_-_Remote` | FritzBox system, WLAN and DECT devices, remote network |
+| `04_03_Netatmo_Ext` | Netatmo extended view |
 
 ### Exporting dashboards
 

@@ -14,7 +14,7 @@ Monitoring and infrastructure integration for the Prusa MK4S (**Pygmalion**). Co
 | Control | Galatea (`galatea.home`), see below |
 | Exporter | `prusa-exporter` (monitoring stack), port `9118` |
 | Auth | HTTP Digest (`maker` + password) — see below |
-| Dashboard | `01_12_Prusa_MK4S` |
+| Dashboard | `01_07_Prusa_MK4S` |
 
 The exporter is read-only: it scrapes `GET /api/v1/status` and never sends control commands. Print done/fail notifications are handled by the Prusa mobile app, so ntfy is intentionally **not** wired for the printer.
 

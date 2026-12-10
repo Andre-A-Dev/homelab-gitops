@@ -1,0 +1,3414 @@
+{
+  "kind": "Dashboard",
+  "apiVersion": "dashboard.grafana.app/v2",
+  "metadata": {
+    "name": "viessmann-heating-01",
+    "namespace": "default",
+    "uid": "2cc2898e-5d8d-4c7e-bd7a-5c183a96c33d",
+    "resourceVersion": "1776932781179005",
+    "generation": 101,
+    "creationTimestamp": "2026-04-13T11:17:40Z",
+    "labels": {
+      "grafana.app/deprecatedInternalID": "3519184992231424"
+    },
+    "annotations": {
+      "grafana.app/createdBy": "user:dfh40qhm4ighse",
+      "grafana.app/folder": "efi24erwdb5z4d",
+      "grafana.app/saved-from-ui": "Grafana v12.4.2 (ebade4c739)",
+      "grafana.app/updatedBy": "user:dfh40qhm4ighse",
+      "grafana.app/updatedTimestamp": "2026-04-23T08:26:21Z"
+    },
+    "managedFields": [
+      {
+        "manager": "Mozilla",
+        "operation": "Update",
+        "apiVersion": "dashboard.grafana.app/v1beta1",
+        "time": "2026-04-23T08:26:21Z",
+        "fieldsType": "FieldsV1",
+        "fieldsV1": {
+          "f:metadata": {
+            "f:annotations": {
+              ".": {},
+              "f:grafana.app/folder": {},
+              "f:grafana.app/saved-from-ui": {},
+              "f:grafana.app/updatedTimestamp": {}
+            }
+          },
+          "f:spec": {
+            "f:annotations": {
+              ".": {},
+              "f:list": {}
+            },
+            "f:editable": {},
+            "f:fiscalYearStartMonth": {},
+            "f:graphTooltip": {},
+            "f:id": {},
+            "f:links": {},
+            "f:panels": {},
+            "f:refresh": {},
+            "f:schemaVersion": {},
+            "f:tags": {},
+            "f:templating": {
+              ".": {},
+              "f:list": {}
+            },
+            "f:time": {
+              ".": {},
+              "f:from": {},
+              "f:to": {}
+            },
+            "f:timepicker": {},
+            "f:timezone": {},
+            "f:title": {},
+            "f:uid": {},
+            "f:version": {},
+            "f:weekStart": {}
+          }
+        }
+      }
+    ]
+  },
+  "spec": {
+    "annotations": [
+      {
+        "kind": "AnnotationQuery",
+        "spec": {
+          "query": {
+            "kind": "DataQuery",
+            "group": "grafana",
+            "version": "v0",
+            "datasource": {
+              "name": "-- Grafana --"
+            },
+            "spec": {}
+          },
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "builtIn": true,
+          "legacyOptions": {
+            "type": "dashboard"
+          }
+        }
+      }
+    ],
+    "cursorSync": "Tooltip",
+    "editable": true,
+    "elements": {
+      "panel-101": {
+        "kind": "Panel",
+        "spec": {
+          "id": 101,
+          "title": "VT Ist",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_vt_soll_current_celsius{host=\"hephaestus\", band=\"min\"}",
+                        "legendFormat": "VT Soll",
+                        "range": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_vt_soll_current_celsius{host=\"hephaestus\", band=\"med\"}",
+                        "instant": false,
+                        "legendFormat": "VT Med",
+                        "range": true
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_vt_soll_current_celsius{band=\"max\"}",
+                        "instant": false,
+                        "legendFormat": "VT Max",
+                        "range": true
+                      }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": true,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "celsius",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "blue"
+                      },
+                      {
+                        "value": 30,
+                        "color": "green"
+                      },
+                      {
+                        "value": 70,
+                        "color": "orange"
+                      },
+                      {
+                        "value": 85,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-103": {
+        "kind": "Panel",
+        "spec": {
+          "id": 103,
+          "title": "Außentemperatur",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_temperature_outdoor_celsius",
+                        "legendFormat": "Außentemperatur",
+                        "range": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": true,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "celsius",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "blue"
+                      },
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 25,
+                        "color": "orange"
+                      },
+                      {
+                        "value": 35,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-104": {
+        "kind": "Panel",
+        "spec": {
+          "id": 104,
+          "title": "Störung",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_fault_active",
+                        "legendFormat": "Störung"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "decimals": 1,
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "OK",
+                          "color": "green",
+                          "index": 0
+                        },
+                        "1": {
+                          "text": "STÖRUNG",
+                          "color": "red",
+                          "index": 1
+                        }
+                      }
+                    }
+                  ],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 1,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-105": {
+        "kind": "Panel",
+        "spec": {
+          "id": 105,
+          "title": "Brenner",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_burner_active",
+                        "legendFormat": "Brenner"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "decimals": 1,
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "AUS",
+                          "color": "green",
+                          "index": 0
+                        },
+                        "1": {
+                          "text": "AN",
+                          "color": "orange",
+                          "index": 1
+                        }
+                      }
+                    }
+                  ],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 1,
+                        "color": "orange"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-106": {
+        "kind": "Panel",
+        "spec": {
+          "id": 106,
+          "title": "Betriebsmodus",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_operating_mode_m1",
+                        "legendFormat": "Betriebsmodus",
+                        "range": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "decimals": 1,
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "Nur Warmwasser",
+                          "color": "blue",
+                          "index": 0
+                        },
+                        "1": {
+                          "text": "Reduziert",
+                          "color": "purple",
+                          "index": 1
+                        },
+                        "2": {
+                          "text": "Normal",
+                          "color": "green",
+                          "index": 2
+                        },
+                        "3": {
+                          "text": "Heizen + Warmwasser",
+                          "color": "orange",
+                          "index": 3
+                        },
+                        "4": {
+                          "text": "Abschaltbetrieb",
+                          "color": "red",
+                          "index": 4
+                        }
+                      }
+                    }
+                  ],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "blue"
+                      },
+                      {
+                        "value": 1,
+                        "color": "green"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-201": {
+        "kind": "Panel",
+        "spec": {
+          "id": 201,
+          "title": "Temperaturen Verlauf",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_temperature_boiler_actual_celsius",
+                        "legendFormat": "Kessel Ist"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_temperature_boiler_target_celsius",
+                        "legendFormat": "Kessel Soll"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_temperature_outdoor_celsius",
+                        "legendFormat": "Außen"
+                      }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_temperature_hotwater_actual_celsius",
+                        "legendFormat": "Warmwasser Ist",
+                        "range": true
+                      }
+                    },
+                    "refId": "D",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_temperature_hotwater_target_celsius",
+                        "legendFormat": "Warmwasser Soll",
+                        "range": true
+                      }
+                    },
+                    "refId": "E",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_temperature_vorlauf_m2_celsius",
+                        "legendFormat": "Vorlauf M2"
+                      }
+                    },
+                    "refId": "F",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "last",
+                    "min",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "right",
+                  "showLegend": true,
+                  "sortBy": "Name",
+                  "sortDesc": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "celsius",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "gradientMode": "opacity",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "smooth",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-301": {
+        "kind": "Panel",
+        "spec": {
+          "id": 301,
+          "title": "Brenner Status",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_burner_active",
+                        "legendFormat": "Brenner aktiv"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_pump_heating_active",
+                        "legendFormat": "Pumpe M1"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "last",
+                    "min",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "right",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "gradientMode": "opacity",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "smooth",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-302": {
+        "kind": "Panel",
+        "spec": {
+          "id": 302,
+          "title": "Brennerstarts",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "exemplar": false,
+                        "expr": "viessmann_burner_starts_total",
+                        "instant": true,
+                        "legendFormat": "Starts gesamt",
+                        "range": false
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#e1ebdf"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-303": {
+        "kind": "Panel",
+        "spec": {
+          "id": 303,
+          "title": "Brennerstunden",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "exemplar": false,
+                        "expr": "viessmann_burner_hours_total",
+                        "instant": true,
+                        "legendFormat": "Stunden gesamt",
+                        "range": false
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "h",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#efefef"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-401": {
+        "kind": "Panel",
+        "spec": {
+          "id": 401,
+          "title": "Pumpen Status",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_pump_heating_active",
+                        "legendFormat": "Heizkreispumpe M1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_pump_storage_active",
+                        "legendFormat": "Speicherladepumpe"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_pump_circulation_active",
+                        "legendFormat": "Zirkulationspumpe"
+                      }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "last",
+                    "min",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "right",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "smooth",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-501": {
+        "kind": "Panel",
+        "spec": {
+          "id": 501,
+          "title": "Heizkurve M1",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_heating_curve_slope_m1",
+                        "legendFormat": "Neigung M1"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_heating_curve_level_m1",
+                        "legendFormat": "Niveau M1"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "last",
+                    "min",
+                    "max"
+                  ],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "gradientMode": "opacity",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "smooth",
+                    "lineStyle": {
+                      "fill": "solid"
+                    },
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-502": {
+        "kind": "Panel",
+        "spec": {
+          "id": 502,
+          "title": "Heizkennlinie – VT Soll vs. Kessel Ist",
+          "description": "Berechneter Vorlauftemperatur-Soll (VT Soll) verglichen mit dem tatsächlichen Kessel-Ist-Wert.\n\nFormel: VT Soll = RT Soll + Niveau − Neigung × DAR × (1,4347 + 0,021×DAR + 0,0002479×DAR²)\nDAR = Außentemperatur − RT Soll\n\nVT Soll Med = VT Soll + 10 | VT Soll Max = VT Soll + 20\n\nQuelle: Viessmann Community Forum",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_temperature_boiler_actual_celsius",
+                        "legendFormat": "Kessel Ist",
+                        "range": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_temperature_boiler_target_celsius",
+                        "legendFormat": "Kessel Soll",
+                        "range": true
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "(($rt_soll + viessmann_heating_curve_level_m1) - viessmann_heating_curve_slope_m1 * (viessmann_temperature_outdoor_celsius - $rt_soll) * (1.4347 + 0.021 * (viessmann_temperature_outdoor_celsius - $rt_soll) + 0.0002479 * (viessmann_temperature_outdoor_celsius - $rt_soll)^2))",
+                        "legendFormat": "VT Soll Min",
+                        "range": true
+                      }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "(($rt_soll + viessmann_heating_curve_level_m1) - viessmann_heating_curve_slope_m1 * (viessmann_temperature_outdoor_celsius - $rt_soll) * (1.4347 + 0.021 * (viessmann_temperature_outdoor_celsius - $rt_soll) + 0.0002479 * (viessmann_temperature_outdoor_celsius - $rt_soll)^2)) + 10",
+                        "legendFormat": "VT Soll Med",
+                        "range": true
+                      }
+                    },
+                    "refId": "D",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "(($rt_soll + viessmann_heating_curve_level_m1) - viessmann_heating_curve_slope_m1 * (viessmann_temperature_outdoor_celsius - $rt_soll) * (1.4347 + 0.021 * (viessmann_temperature_outdoor_celsius - $rt_soll) + 0.0002479 * (viessmann_temperature_outdoor_celsius - $rt_soll)^2)) + 20",
+                        "legendFormat": "VT Soll Max",
+                        "range": true
+                      }
+                    },
+                    "refId": "E",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "last",
+                    "min",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "right",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "celsius",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "gradientMode": "opacity",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "smooth",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "VT Soll Min"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "dash": [
+                            8,
+                            4
+                          ],
+                          "fill": "dash"
+                        }
+                      },
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 1
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "light-blue",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "VT Soll Med"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "dash": [
+                            10,
+                            10
+                          ],
+                          "fill": "dash"
+                        }
+                      },
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 1
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "green",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "VT Soll Max"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "dash": [
+                            10,
+                            10
+                          ],
+                          "fill": "dash"
+                        }
+                      },
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 1
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "dark-red",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Kessel Ist"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 2
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "dark-orange",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-503": {
+        "kind": "Panel",
+        "spec": {
+          "id": 503,
+          "title": "VT Soll – Berechnungstabelle",
+          "description": "VT Soll calculation table for outdoor temperatures -20°C to +20°C. Formula: VT Soll = RT_Soll + Niveau - Neigung × DAR × (1.4347 + 0.021×DAR + 0.0002479×DAR²). DAR = Außentemperatur − RT_Soll (20°C). Red: ≥ 60°C.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_vt_soll_celsius{band=\"min\"}",
+                        "format": "table",
+                        "instant": true,
+                        "legendFormat": ""
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": {
+                        "Time": true,
+                        "__name__": true,
+                        "band": true,
+                        "host": true,
+                        "instance": true,
+                        "job": true
+                      },
+                      "indexByName": {
+                        "Value": 3,
+                        "dar": 1,
+                        "dar2": 2,
+                        "outdoor_temp_c": 0
+                      },
+                      "renameByName": {
+                        "Value": "VT Soll",
+                        "dar": "DAR",
+                        "dar2": "DAR²",
+                        "outdoor_temp_c": "Außentemp (°C)"
+                      }
+                    }
+                  }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "convertFieldType",
+                  "spec": {
+                    "options": {
+                      "conversions": [
+                        {
+                          "destinationType": "number",
+                          "targetField": "Außentemp (°C)"
+                        },
+                        {
+                          "destinationType": "number",
+                          "targetField": "DAR"
+                        },
+                        {
+                          "destinationType": "number",
+                          "targetField": "DAR²"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "calculateField",
+                  "spec": {
+                    "options": {
+                      "alias": "VT Soll Med",
+                      "binary": {
+                        "left": "VT Soll",
+                        "operator": "+",
+                        "right": "10"
+                      },
+                      "mode": "binary"
+                    }
+                  }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "calculateField",
+                  "spec": {
+                    "options": {
+                      "alias": "VT Soll Max",
+                      "binary": {
+                        "left": "VT Soll",
+                        "operator": "+",
+                        "right": "20"
+                      },
+                      "mode": "binary"
+                    }
+                  }
+                },
+                {
+                  "kind": "Transformation",
+                  "group": "sortBy",
+                  "spec": {
+                    "options": {
+                      "fields": [
+                        {
+                          "desc": true,
+                          "displayName": "Außentemp (°C)"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "cellHeight": "sm",
+                "enablePagination": true,
+                "footer": {
+                  "countRows": false,
+                  "fields": "",
+                  "reducer": [
+                    "sum"
+                  ],
+                  "show": false
+                },
+                "frameIndex": 0,
+                "showHeader": true,
+                "sortBy": [
+                  {
+                    "desc": true,
+                    "displayName": "Außentemp (°C)"
+                  }
+                ]
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "decimals": 2,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "text"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "custom": {
+                    "align": "center",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "filterable": true,
+                    "footer": {
+                      "reducers": []
+                    },
+                    "inspect": false,
+                    "wrapHeaderText": false,
+                    "wrapText": false
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Außentemp (°C)"
+                    },
+                    "properties": [
+                      {
+                        "id": "decimals",
+                        "value": 0
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 130
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "DAR"
+                    },
+                    "properties": [
+                      {
+                        "id": "decimals",
+                        "value": 0
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "DAR²"
+                    },
+                    "properties": [
+                      {
+                        "id": "decimals",
+                        "value": 0
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "VT Soll"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "celsius"
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 100
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "color-background"
+                        }
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "text",
+                              "value": 0
+                            },
+                            {
+                              "color": "red",
+                              "value": 60
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "VT Soll Med"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "celsius"
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 110
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "color-background"
+                        }
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "text",
+                              "value": 0
+                            },
+                            {
+                              "color": "red",
+                              "value": 60
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "VT Soll Max"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "celsius"
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 110
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "mode": "gradient",
+                          "type": "color-background"
+                        }
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "text",
+                              "value": 0
+                            },
+                            {
+                              "color": "red",
+                              "value": 60
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "panel-601": {
+        "kind": "Panel",
+        "spec": {
+          "id": 601,
+          "title": "Betriebsmodus M1 Verlauf",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_operating_mode_m1",
+                        "legendFormat": "Modus (0=WW 1=RED 2=NORM 3=H+WW 4=ABSCHALT)",
+                        "range": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "last",
+                    "min",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "right",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "gradientMode": "opacity",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "smooth",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-602": {
+        "kind": "Panel",
+        "spec": {
+          "id": 602,
+          "title": "Außentemperatur",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_temperature_outdoor_celsius",
+                        "legendFormat": "Außentemperatur",
+                        "range": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "lastNotNull",
+                    "min",
+                    "max"
+                  ],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "celsius",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "blue"
+                      },
+                      {
+                        "value": 20,
+                        "color": "yellow"
+                      },
+                      {
+                        "value": 35,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 1,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "auto",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "line"
+                    }
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-603": {
+        "kind": "Panel",
+        "spec": {
+          "id": 603,
+          "title": "Warmwasser Ist",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_temperature_hotwater_actual_celsius",
+                        "legendFormat": "Warmwasser Ist",
+                        "range": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_temperature_hotwater_target_celsius",
+                        "instant": false,
+                        "legendFormat": "Warmwasser Soll",
+                        "range": true
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": true,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "celsius",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "blue"
+                      },
+                      {
+                        "value": 30,
+                        "color": "green"
+                      },
+                      {
+                        "value": 70,
+                        "color": "orange"
+                      },
+                      {
+                        "value": 85,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-605": {
+        "kind": "Panel",
+        "spec": {
+          "id": 605,
+          "title": "Steuerung – Heizkennlinie ",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "text",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "code": {
+                  "language": "plaintext",
+                  "showLineNumbers": false,
+                  "showMiniMap": false
+                },
+                "content": "<style>@keyframes hk-spin{to{transform:rotate(360deg)}}</style>\n\n<div style=\"padding: 16px; color: var(--text-primary);\">\n\n  <!-- Neigung -->\n  <div style=\"margin-bottom: 18px;\">\n    <label style=\"display:block;font-size:12px;font-weight:600;margin-bottom:2px;\">📈 Neigung M1</label>\n    <p style=\"margin:0 0 6px 0;font-size:10px;color:var(--text-secondary);line-height:1.4;\">Steilheit der Heizkennlinie. Höhere Neigung = höhere Vorlauftemperatur bei Kälte. Typisch: 0.8–1.6. Zu hoch = Überheizung, zu niedrig = Unterversorgung bei Frost.</p>\n    <div style=\"display:flex;gap:8px;align-items:center;\">\n      <input id=\"hk-neigung-input\" type=\"number\" min=\"0.2\" max=\"3.5\" step=\"0.1\"\n        style=\"width:80px;padding:6px 10px;border-radius:4px;border:1px solid #444;background:#1e2028;color:#e8e8e8;font-size:14px;\"\n        placeholder=\"0.2–3.5\">\n      <button onclick=\"_hk.confirm('neigung', this)\"\n        style=\"padding:6px 14px;border-radius:4px;border:none;background:#3b82f6;color:white;cursor:pointer;font-size:12px;font-weight:500;\">\n        Set\n      </button>\n      <span id=\"hk-neigung-status\" style=\"font-size:11px;\"></span>\n    </div>\n  </div>\n\n  <hr style=\"border:none;border-top:1px solid var(--border-weak);margin:14px 0;\">\n\n  <!-- Niveau -->\n  <div style=\"margin-bottom: 8px;\">\n    <label style=\"display:block;font-size:12px;font-weight:600;margin-bottom:2px;\">↕️ Niveau M1</label>\n    <p style=\"margin:0 0 6px 0;font-size:10px;color:var(--text-secondary);line-height:1.4;\">Parallelverschiebung der gesamten Kennlinie. Positiver Wert = wärmer, negativer = kühler. Feinjustierung ohne die Steilheit zu ändern. Typisch: 0–5.</p>\n    <div style=\"display:flex;gap:8px;align-items:center;\">\n      <input id=\"hk-niveau-input\" type=\"number\" min=\"-13\" max=\"13\" step=\"1\"\n        style=\"width:80px;padding:6px 10px;border-radius:4px;border:1px solid #444;background:#1e2028;color:#e8e8e8;font-size:14px;\"\n        placeholder=\"-13–13\">\n      <button onclick=\"_hk.confirm('niveau', this)\"\n        style=\"padding:6px 14px;border-radius:4px;border:none;background:#3b82f6;color:white;cursor:pointer;font-size:12px;font-weight:500;\">\n        Set\n      </button>\n      <span id=\"hk-niveau-status\" style=\"font-size:11px;\"></span>\n    </div>\n  </div>\n\n  <hr style=\"border:none;border-top:1px solid var(--border-weak);margin:14px 0;\">\n  <div id=\"hk-log\" style=\"font-size:11px;color:var(--text-secondary);min-height:18px;\"></div>\n</div>\n\n<script>\n(function () {\n  const BASE  = \"https://viessmann.home\";\n  const TOKEN = \"\";  // Injected by Caddy reverse proxy\n\n  const FIELDS = {\n    neigung: { inputId: \"hk-neigung-input\", statusId: \"hk-neigung-status\", endpoint: \"neigung\", label: \"Neigung M1\",  confirmExtra: \"Bereich: 0.2–3.5 · Höher = wärmer bei Kälte\" },\n    niveau:  { inputId: \"hk-niveau-input\",  statusId: \"hk-niveau-status\",  endpoint: \"niveau\",  label: \"Niveau M1\",   confirmExtra: \"Bereich: -13 bis +13 · Positiv = wärmer\" },\n  };\n\n  // Pre-fill inputs with current values from API\n  async function loadStatus() {\n    try {\n      var resp = await fetch(BASE + \"/status\", {\n        headers: { \"Authorization\": \"Bearer \" + TOKEN }\n      });\n      if (!resp.ok) return;\n      var data = await resp.json();\n      if (data.neigung) {\n        var el = document.getElementById(\"hk-neigung-input\");\n        el.value       = parseFloat(data.neigung).toFixed(1);\n        el.placeholder = parseFloat(data.neigung).toFixed(1);\n      }\n      if (data.niveau !== null && data.niveau !== undefined) {\n        var el = document.getElementById(\"hk-niveau-input\");\n        el.value       = parseFloat(data.niveau).toFixed(1);\n        el.placeholder = parseFloat(data.niveau).toFixed(1);\n      }\n    } catch (e) { /* silent */ }\n  }\n\n  window._hk = {\n    confirm: function (key, btn) {\n      var f   = FIELDS[key];\n      var val = document.getElementById(f.inputId).value;\n      if (!val) return;\n      var msg = f.label + \" auf \" + val + \" setzen?\\n\" + f.confirmExtra;\n      if (!window.confirm(msg)) return;\n      apiSet(f.endpoint, val, f.statusId, f.label, btn);\n    }\n  };\n\n  async function apiSet(endpoint, value, statusId, label, btn) {\n    var statusEl = document.getElementById(statusId);\n    var logEl    = document.getElementById(\"hk-log\");\n\n    btn.disabled = true;\n    btn.textContent = \"…\";\n    btn.style.opacity = \"0.5\";\n\n    statusEl.innerHTML = '<span style=\"display:inline-block;animation:hk-spin 0.8s linear infinite;color:#3b82f6;\">↻</span> Wird gesetzt…';\n    try {\n      var resp = await fetch(BASE + \"/set/\" + endpoint, {\n        method: \"POST\",\n        headers: { \"Content-Type\": \"application/json\", \"Authorization\": \"Bearer \" + TOKEN },\n        body: JSON.stringify({ value: parseFloat(value) })\n      });\n      var data = await resp.json();\n      var ts = new Date().toLocaleTimeString(\"de-DE\");\n      if (resp.ok) {\n        statusEl.style.color = \"#22c55e\";\n        statusEl.textContent = \"✓ \" + data.current;\n        logEl.textContent = ts + \" – \" + label + \" gesetzt: \" + data.current;\n        // Update input to confirmed value\n        document.getElementById(FIELDS[endpoint] ? FIELDS[endpoint].inputId : statusId.replace(\"-status\",\"-input\")).value = data.current;\n      } else {\n        statusEl.style.color = \"#ef4444\";\n        statusEl.textContent = \"✗ \" + (data.error || resp.status);\n        logEl.textContent = ts + \" – Fehler: \" + (data.error || resp.status);\n      }\n    } catch (e) {\n      statusEl.style.color = \"#ef4444\";\n      statusEl.textContent = \"✗ API nicht erreichbar\";\n    } finally {\n      btn.disabled = false;\n      btn.textContent = \"Set\";\n      btn.style.opacity = \"1\";\n    }\n  }\n\n  loadStatus();\n})();\n</script>",
+                "mode": "html"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-607": {
+        "kind": "Panel",
+        "spec": {
+          "id": 607,
+          "title": "Heizkurve - Ist",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "exemplar": false,
+                        "expr": "viessmann_heating_curve_slope_m1",
+                        "instant": false,
+                        "legendFormat": "Neigung M1",
+                        "range": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_heating_curve_level_m1",
+                        "legendFormat": "Niveau M1"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-609": {
+        "kind": "Panel",
+        "spec": {
+          "id": 609,
+          "title": "Steuerung – Solltemperaturen ",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "text",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "code": {
+                  "language": "plaintext",
+                  "showLineNumbers": false,
+                  "showMiniMap": false
+                },
+                "content": "<style>@keyframes st-spin{to{transform:rotate(360deg)}}</style>\n\n<div style=\"padding: 16px; color: var(--text-primary);\">\n\n  <!-- WW Soll -->\n  <div style=\"margin-bottom:18px;\">\n    <label style=\"display:block;font-size:12px;font-weight:600;margin-bottom:2px;\">💧 Warmwasser Soll</label>\n    <p style=\"margin:0 0 6px 0;font-size:10px;color:var(--text-secondary);line-height:1.4;\">Zieltemperatur für die Warmwasserbereitung. Im Sommer kann 45°C ausreichen, im Winter 52–55°C empfohlen. Legionellenschutz erfordert mindestens 60°C einmal wöchentlich.</p>\n    <div style=\"display:flex;gap:8px;align-items:center;\">\n      <input id=\"st-ww-input\" type=\"number\" min=\"40\" max=\"60\" step=\"1\"\n        style=\"width:80px;padding:6px 10px;border-radius:4px;border:1px solid #444;background:#1e2028;color:#e8e8e8;font-size:14px;\"\n        placeholder=\"40–60\">\n      <span style=\"font-size:12px;color:var(--text-secondary);\">°C</span>\n      <button onclick=\"_st.confirm('ww', this)\"\n        style=\"padding:6px 14px;border-radius:4px;border:none;background:#3b82f6;color:white;cursor:pointer;font-size:12px;font-weight:500;\">Set</button>\n      <span id=\"st-ww-status\" style=\"font-size:11px;\"></span>\n    </div>\n  </div>\n\n  <hr style=\"border:none;border-top:1px solid var(--border-weak);margin:14px 0;\">\n\n  <!-- Raumsoll Normal -->\n  <div style=\"margin-bottom:18px;\">\n    <label style=\"display:block;font-size:12px;font-weight:600;margin-bottom:2px;\">🌡️ Raumsoll Normal M1</label>\n    <p style=\"margin:0 0 6px 0;font-size:10px;color:var(--text-secondary);line-height:1.4;\">Komfort-Raumsolltemperatur im Normalbetrieb (H+WW oder NORM). Beeinflusst die witterungsgeführte Vorlauftemperatur. Typisch: 20–21°C.</p>\n    <div style=\"display:flex;gap:8px;align-items:center;\">\n      <input id=\"st-nor-input\" type=\"number\" min=\"15\" max=\"22\" step=\"0.5\"\n        style=\"width:80px;padding:6px 10px;border-radius:4px;border:1px solid #444;background:#1e2028;color:#e8e8e8;font-size:14px;\"\n        placeholder=\"15–22\">\n      <span style=\"font-size:12px;color:var(--text-secondary);\">°C</span>\n      <button onclick=\"_st.confirm('nor', this)\"\n        style=\"padding:6px 14px;border-radius:4px;border:none;background:#f97316;color:white;cursor:pointer;font-size:12px;font-weight:500;\">Set</button>\n      <span id=\"st-nor-status\" style=\"font-size:11px;\"></span>\n    </div>\n  </div>\n\n  <hr style=\"border:none;border-top:1px solid var(--border-weak);margin:14px 0;\">\n\n  <!-- Raumsoll Reduziert -->\n  <div style=\"margin-bottom:8px;\">\n    <label style=\"display:block;font-size:12px;font-weight:600;margin-bottom:2px;\">🌙 Raumsoll Reduziert M1</label>\n    <p style=\"margin:0 0 6px 0;font-size:10px;color:var(--text-secondary);line-height:1.4;\">Absenktemperatur im Reduziert-Modus (nachts / Abwesenheit). Zu niedrig gewählt führt zu langen Aufheizphasen. Empfohlen: 2–3°C unter dem Normalwert.</p>\n    <div style=\"display:flex;gap:8px;align-items:center;\">\n      <input id=\"st-red-input\" type=\"number\" min=\"10\" max=\"20\" step=\"0.5\"\n        style=\"width:80px;padding:6px 10px;border-radius:4px;border:1px solid #444;background:#1e2028;color:#e8e8e8;font-size:14px;\"\n        placeholder=\"10–20\">\n      <span style=\"font-size:12px;color:var(--text-secondary);\">°C</span>\n      <button onclick=\"_st.confirm('red', this)\"\n        style=\"padding:6px 14px;border-radius:4px;border:none;background:#a855f7;color:white;cursor:pointer;font-size:12px;font-weight:500;\">Set</button>\n      <span id=\"st-red-status\" style=\"font-size:11px;\"></span>\n    </div>\n  </div>\n\n  <hr style=\"border:none;border-top:1px solid var(--border-weak);margin:14px 0;\">\n  <div id=\"st-log\" style=\"font-size:11px;color:var(--text-secondary);min-height:18px;\"></div>\n</div>\n\n<script>\n(function () {\n  const BASE  = \"https://viessmann.home\";\n  const TOKEN = \"\";  // Injected by Caddy reverse proxy\n\n  const FIELDS = {\n    ww:  { inputId: \"st-ww-input\",  statusId: \"st-ww-status\",  endpoint: \"ww_soll\",     label: \"Warmwasser Soll\",       statusKey: \"ww_soll\",  confirmExtra: \"Bereich: 40–60°C · Legionellenschutz: min. 60°C wöchentlich\" },\n    nor: { inputId: \"st-nor-input\", statusId: \"st-nor-status\", endpoint: \"raum_nor_m1\", label: \"Raumsoll Normal M1\",    statusKey: \"raum_nor\", confirmExtra: \"Bereich: 15–22°C · beeinflusst Vorlauftemperatur\" },\n    red: { inputId: \"st-red-input\", statusId: \"st-red-status\", endpoint: \"raum_red_m1\", label: \"Raumsoll Reduziert M1\", statusKey: \"raum_red\", confirmExtra: \"Bereich: 10–20°C · ca. 2–3°C unter Normalwert\" },\n  };\n\n  // Pre-fill inputs with current values from API\n  async function loadStatus() {\n    try {\n      var resp = await fetch(BASE + \"/status\", {\n        headers: { \"Authorization\": \"Bearer \" + TOKEN }\n      });\n      if (!resp.ok) return;\n      var data = await resp.json();\n      Object.values(FIELDS).forEach(function (f) {\n        var val = data[f.statusKey];\n        if (val !== null && val !== undefined) {\n          var el = document.getElementById(f.inputId);\n          el.value       = parseFloat(val).toFixed(1);\n          el.placeholder = parseFloat(val).toFixed(1);\n        }\n      });\n    } catch (e) { /* silent */ }\n  }\n\n  window._st = {\n    confirm: function (key, btn) {\n      var f   = FIELDS[key];\n      var val = document.getElementById(f.inputId).value;\n      if (!val) return;\n      var msg = f.label + \" auf \" + val + \"°C setzen?\\n\" + f.confirmExtra;\n      if (!window.confirm(msg)) return;\n      apiSet(f, val, btn);\n    }\n  };\n\n  async function apiSet(f, value, btn) {\n    var statusEl = document.getElementById(f.statusId);\n    var logEl    = document.getElementById(\"st-log\");\n\n    btn.disabled = true;\n    btn.textContent = \"…\";\n    btn.style.opacity = \"0.5\";\n\n    statusEl.innerHTML = '<span style=\"display:inline-block;animation:st-spin 0.8s linear infinite;color:#3b82f6;\">↻</span> Wird gesetzt…';\n    try {\n      var resp = await fetch(BASE + \"/set/\" + f.endpoint, {\n        method: \"POST\",\n        headers: { \"Content-Type\": \"application/json\", \"Authorization\": \"Bearer \" + TOKEN },\n        body: JSON.stringify({ value: parseFloat(value) })\n      });\n      var data = await resp.json();\n      var ts = new Date().toLocaleTimeString(\"de-DE\");\n      if (resp.ok) {\n        statusEl.style.color = \"#22c55e\";\n        statusEl.textContent = \"✓ \" + data.current;\n        logEl.textContent = ts + \" – \" + f.label + \" gesetzt: \" + data.current;\n        // Update input to confirmed value\n        document.getElementById(f.inputId).value = parseFloat(data.current).toFixed(1);\n      } else {\n        statusEl.style.color = \"#ef4444\";\n        statusEl.textContent = \"✗ \" + (data.error || resp.status);\n        logEl.textContent = ts + \" – Fehler: \" + (data.error || resp.status);\n      }\n    } catch (e) {\n      statusEl.style.color = \"#ef4444\";\n      statusEl.textContent = \"✗ API nicht erreichbar\";\n    } finally {\n      btn.disabled = false;\n      btn.textContent = \"Set\";\n      btn.style.opacity = \"1\";\n    }\n  }\n\n  loadStatus();\n})();\n</script>",
+                "mode": "html"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-610": {
+        "kind": "Panel",
+        "spec": {
+          "id": 610,
+          "title": "Steuerung – Log",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "text",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "code": {
+                  "language": "plaintext",
+                  "showLineNumbers": false,
+                  "showMiniMap": false
+                },
+                "content": "<style>\n  .cl-wrap * { box-sizing: border-box; }\n\n  .cl-wrap {\n    padding: 8px 4px;\n    font-family: 'JetBrains Mono', 'Fira Mono', 'Courier New', monospace;\n    font-size: 12px;\n    color: var(--text-primary);\n  }\n\n  .cl-header {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    margin-bottom: 10px;\n    padding-bottom: 6px;\n    border-bottom: 1px solid var(--border-weak);\n  }\n\n  .cl-title { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-secondary); }\n  .cl-meta  { display: flex; align-items: center; gap: 10px; }\n  .cl-count { font-size: 10px; color: var(--text-secondary); letter-spacing: 0.05em; }\n\n  .cl-refresh-btn {\n    background: none;\n    border: 1px solid var(--border-medium);\n    border-radius: 3px;\n    color: var(--text-secondary);\n    cursor: pointer;\n    font-size: 10px;\n    padding: 2px 7px;\n    letter-spacing: 0.08em;\n    text-transform: uppercase;\n    transition: border-color .15s, color .15s;\n  }\n  .cl-refresh-btn:hover { border-color: #e8a838; color: #e8a838; }\n\n  .cl-wrap table { width: 100%; border-collapse: collapse; }\n\n  .cl-wrap thead th {\n    font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;\n    color: var(--text-secondary); padding: 4px 8px; text-align: left;\n    border-bottom: 1px solid var(--border-weak); white-space: nowrap;\n  }\n\n  .cl-wrap tbody tr { border-bottom: 1px solid var(--border-weak); transition: background .1s; }\n  .cl-wrap tbody tr:hover { background: var(--hover-bg, rgba(255,255,255,0.04)); }\n  .cl-wrap td { padding: 5px 8px; vertical-align: middle; white-space: nowrap; }\n\n  .cl-ts     { color: var(--text-secondary); font-size: 11px; min-width: 140px; }\n  .cl-action { min-width: 160px; }\n\n  .cl-badge { display: inline-block; border-radius: 3px; padding: 1px 7px; font-size: 10px; letter-spacing: 0.06em; font-weight: 600; text-transform: uppercase; }\n  .cl-badge-curve { background: #1a2f1a; color: #68d391; border: 1px solid #276749; }\n  .cl-badge-mode  { background: #2d1f10; color: #e8a838; border: 1px solid #7b5213; }\n  .cl-badge-temp  { background: #1a2030; color: #63b3ed; border: 1px solid #2b4c7e; }\n\n  .cl-values { min-width: 140px; }\n  .cl-vset   { color: var(--text-primary); }\n  .cl-varrow { color: var(--text-secondary); margin: 0 5px; }\n  .cl-vcur   { color: #68d391; }\n\n  .cl-empty, .cl-error, .cl-loading {\n    text-align: center; padding: 28px 0; font-size: 11px;\n    letter-spacing: 0.08em; text-transform: uppercase;\n  }\n  .cl-empty   { color: var(--text-secondary); }\n  .cl-error   { color: #fc8181; }\n  .cl-loading { color: var(--text-secondary); }\n\n  @keyframes cl-pulse { 0%,100%{opacity:.2} 50%{opacity:1} }\n  .cl-dot { display: inline-block; animation: cl-pulse 1.2s infinite; }\n  .cl-dot:nth-child(2) { animation-delay:.2s; }\n  .cl-dot:nth-child(3) { animation-delay:.4s; }\n</style>\n\n<div class=\"cl-wrap\">\n  <div class=\"cl-header\">\n    <span class=\"cl-title\">Change Log</span>\n    <div class=\"cl-meta\">\n      <span class=\"cl-count\" id=\"cl-count\"></span>\n      <button class=\"cl-refresh-btn\" onclick=\"_cl.fetch()\">↺ Refresh</button>\n    </div>\n  </div>\n  <div id=\"cl-body\">\n    <div class=\"cl-loading\">\n      <span class=\"cl-dot\">·</span><span class=\"cl-dot\">·</span><span class=\"cl-dot\">·</span>\n    </div>\n  </div>\n</div>\n\n<script>\n(function () {\n  const BASE  = \"https://viessmann.home\";\n  const TOKEN = \"\";  // Injected by Caddy reverse proxy\n\n  function badgeClass(action) {\n    var a = action.toLowerCase();\n    if (a.includes(\"neigung\") || a.includes(\"niveau\")) return \"cl-badge-curve\";\n    if (a.includes(\"betriebsart\"))                      return \"cl-badge-mode\";\n    return \"cl-badge-temp\";\n  }\n\n  function badgeLabel(action) {\n    var map = {\n      \"neigung m1\":            \"Neigung\",\n      \"niveau m1\":             \"Niveau\",\n      \"betriebsart m1\":        \"Betriebsart\",\n      \"ww soll\":               \"WW Soll\",\n      \"raumsoll normal m1\":    \"RT Norm\",\n      \"raumsoll reduziert m1\": \"RT Red\",\n    };\n    return map[action.toLowerCase()] || action;\n  }\n\n  window._cl = {\n    fetch: fetchLog\n  };\n\n  async function fetchLog() {\n    var bodyEl  = document.getElementById(\"cl-body\");\n    var countEl = document.getElementById(\"cl-count\");\n    bodyEl.innerHTML = '<div class=\"cl-loading\"><span class=\"cl-dot\">·</span><span class=\"cl-dot\">·</span><span class=\"cl-dot\">·</span></div>';\n    try {\n      var res = await fetch(BASE + \"/log\", {\n        headers: { \"Authorization\": \"Bearer \" + TOKEN }\n      });\n      if (!res.ok) {\n        bodyEl.innerHTML = '<div class=\"cl-error\">API error ' + res.status + '</div>';\n        countEl.textContent = \"\";\n        return;\n      }\n      var entries = await res.json();\n      if (!entries.length) {\n        bodyEl.innerHTML = '<div class=\"cl-empty\">No changes recorded yet</div>';\n        countEl.textContent = \"\";\n        return;\n      }\n      countEl.textContent = entries.length + \" entries\";\n      var rows = entries.map(function (e) {\n        return '<tr>'\n          + '<td class=\"cl-ts\">' + e.ts + '</td>'\n          + '<td class=\"cl-action\"><span class=\"cl-badge ' + badgeClass(e.action) + '\">' + badgeLabel(e.action) + '</span></td>'\n          + '<td class=\"cl-values\"><span class=\"cl-vset\">' + e.set + '</span><span class=\"cl-varrow\">→</span><span class=\"cl-vcur\">' + (e.current || \"—\") + '</span></td>'\n          + '</tr>';\n      }).join(\"\");\n      bodyEl.innerHTML = '<table><thead><tr><th>Timestamp</th><th>Parameter</th><th>Set → Confirmed</th></tr></thead><tbody>' + rows + '</tbody></table>';\n    } catch (err) {\n      bodyEl.innerHTML = '<div class=\"cl-error\">Connection failed</div>';\n      countEl.textContent = \"\";\n    }\n  }\n\n  fetchLog();\n  setInterval(fetchLog, 60000);\n})();\n</script>",
+                "mode": "html"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-611": {
+        "kind": "Panel",
+        "spec": {
+          "id": 611,
+          "title": "Kessel Ist",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_temperature_boiler_actual_celsius",
+                        "legendFormat": "Kessel Ist"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_temperature_boiler_target_celsius",
+                        "instant": false,
+                        "legendFormat": "Kessel Soll",
+                        "range": true
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": true,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "celsius",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "blue"
+                      },
+                      {
+                        "value": 30,
+                        "color": "green"
+                      },
+                      {
+                        "value": 70,
+                        "color": "orange"
+                      },
+                      {
+                        "value": 85,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-612": {
+        "kind": "Panel",
+        "spec": {
+          "id": 612,
+          "title": "Pumpen Status",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "viessmann_pump_heating_active",
+                        "legendFormat": "Heizkreispumpe",
+                        "range": true
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_pump_storage_active",
+                        "legendFormat": "Speicherladepumpe"
+                      }
+                    },
+                    "refId": "B",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "expr": "viessmann_pump_circulation_active",
+                        "legendFormat": "Zirkulationspumpe"
+                      }
+                    },
+                    "refId": "C",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "12.4.2",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "AUS",
+                          "color": "red",
+                          "index": 1
+                        },
+                        "1": {
+                          "text": "AN",
+                          "color": "green",
+                          "index": 0
+                        }
+                      }
+                    }
+                  ],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "layout": {
+      "kind": "RowsLayout",
+      "spec": {
+        "rows": [
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Heizung – Overview",
+              "collapse": false,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 6,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-101"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 7,
+                        "y": 0,
+                        "width": 4,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-607"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 0,
+                        "width": 6,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-611"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 20,
+                        "y": 0,
+                        "width": 4,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-106"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 6,
+                        "width": 6,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-103"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 7,
+                        "y": 6,
+                        "width": 4,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-603"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 6,
+                        "width": 6,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-612"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 20,
+                        "y": 6,
+                        "width": 2,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-104"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 22,
+                        "y": 6,
+                        "width": 2,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-105"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Heizung – Steuerung (deaktiviert)",
+              "collapse": true,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 5,
+                        "height": 16,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-605"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 5,
+                        "y": 0,
+                        "width": 5,
+                        "height": 16,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-609"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 10,
+                        "y": 0,
+                        "width": 14,
+                        "height": 16,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-610"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Temperaturen",
+              "collapse": true,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 161,
+                        "width": 24,
+                        "height": 14,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-201"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Brenner",
+              "collapse": true,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 161,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-301"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 273,
+                        "width": 4,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-302"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 4,
+                        "y": 273,
+                        "width": 4,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-303"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Pumpen",
+              "collapse": true,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-401"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Heizkurve",
+              "collapse": true,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-501"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 9,
+                        "width": 24,
+                        "height": 7,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-602"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 16,
+                        "width": 7,
+                        "height": 17,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-503"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 7,
+                        "y": 16,
+                        "width": 17,
+                        "height": 17,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-502"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "title": "Betriebsmodus",
+              "collapse": true,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-601"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "links": [],
+    "liveNow": true,
+    "preload": false,
+    "tags": [
+      "viessmann",
+      "heating"
+    ],
+    "timeSettings": {
+      "timezone": "browser",
+      "from": "now-24h",
+      "to": "now",
+      "autoRefresh": "5s",
+      "autoRefreshIntervals": [
+        "5s",
+        "10s",
+        "30s",
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "2h",
+        "1d"
+      ],
+      "hideTimepicker": false,
+      "weekStart": "monday",
+      "fiscalYearStartMonth": 0
+    },
+    "title": "02_04_Viessmann",
+    "variables": [
+      {
+        "kind": "DatasourceVariable",
+        "spec": {
+          "name": "datasource",
+          "pluginId": "prometheus",
+          "refresh": "onDashboardLoad",
+          "regex": "",
+          "current": {
+            "text": "Prometheus",
+            "value": "PBFA97CFB590B2093"
+          },
+          "options": [],
+          "multi": false,
+          "includeAll": false,
+          "label": "Datasource",
+          "hide": "hideVariable",
+          "skipUrlSync": false,
+          "allowCustomValue": true
+        }
+      },
+      {
+        "kind": "CustomVariable",
+        "spec": {
+          "name": "rt_soll",
+          "query": "18,19,20,21,22",
+          "current": {
+            "text": "20",
+            "value": "20"
+          },
+          "options": [],
+          "multi": false,
+          "includeAll": false,
+          "label": "RT Soll (°C)",
+          "hide": "dontHide",
+          "skipUrlSync": false,
+          "description": "Raumsolltemperatur (RT Soll) für die VT Soll Formel. Standard: 20°C.",
+          "allowCustomValue": true,
+          "valuesFormat": "csv"
+        }
+      }
+    ],
+    "preferences": {
+      "layout": {
+        "kind": "GridLayout",
+        "spec": {
+          "items": []
+        }
+      }
+    }
+  }
+}
