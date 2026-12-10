@@ -370,7 +370,12 @@ def check_dashboards():
             fail(path, f"invalid JSON - {exc}")
             continue
 
-        uid = data.get("uid")
+        # Schema v2 (dashboard.grafana.app) keeps the dashboard uid in
+        # metadata.name; metadata.uid is Grafana's internal resource id.
+        if str(data.get("apiVersion", "")).startswith("dashboard.grafana.app/"):
+            uid = data.get("metadata", {}).get("name")
+        else:
+            uid = data.get("uid")
         if not uid:
             # Without a uid Grafana generates a new one when the export is
             # imported, so dashboard links and alert annotations break.

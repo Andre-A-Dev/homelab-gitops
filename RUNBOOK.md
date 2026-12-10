@@ -295,14 +295,14 @@ Run after making changes to dashboards in the Grafana UI. On Mnemosyne:
 ~/homelab-infra/mnemosyne/scripts/export-grafana-dashboards.sh
 ```
 
-The script writes the JSON files to `~/grafana-export/` (emptied on every run), not into the checkout: the checkout on Mnemosyne is the deploy checkout. Fetch them on the workstation, from the repo root (fish):
+The script writes the JSON files to `~/grafana-export/` (emptied on every run), not into the checkout: the checkout on Mnemosyne is the deploy checkout. Every file is in dashboard schema v2 (`apiVersion: dashboard.grafana.app/v2`, read through the `/apis/dashboard.grafana.app/` API); Grafana converts dashboards it stores as v1 on the way out. A dashboard whose conversion fails is written in its stored version with a `WARN` line, and the script exits 1. Any HTTP error stops the script before it writes the rest. Fetch the files on the workstation, from the repo root (fish):
 
 ```fish
 scp 'mnemosyne:grafana-export/*.json' mnemosyne/stacks/monitoring/grafana/dashboards/
 git status mnemosyne/stacks/monitoring/grafana/dashboards/
 ```
 
-File names come from the dashboard titles. A dashboard whose title differs from its file name in the repo arrives as a new file next to the old one: match them by `uid` before deleting anything.
+File names come from the dashboard titles. A dashboard whose title differs from its file name in the repo arrives as a new file next to the old one: match them by uid (`metadata.name` in v2, `uid` in an older v1 file) before deleting anything.
 
 ---
 
