@@ -133,7 +133,9 @@ clock in luminance, one in six cool white, none within 28 px of the text
 or the moon. Drawn once per night and palette and cached. About one in
 four twinkles (`twinkle` below). One peek in five gets a shooting star
 (`meteor` below), rolled when the peek starts with its own random, not
-the sky's seed.
+the sky's seed. A tap answers with a ripple over the stars from where the
+finger landed (`ripple` below): the touch glow stays off at night, and a
+finger hides what lights up under it.
 
 Animations (`animation.*` in `desk.yml`, 0 disables each;
 `display.animation_fps`
@@ -153,6 +155,7 @@ change, input polled at 20 Hz):
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 | `twinkle` | night peek: a twinkling star dims to 60 % and back on a cosine, each on its own cycle of 4–8 s (2/3 to 4/3 of 6 s) and phase, so only a few dim at a time; the peek's rest frames come at 10 fps instead of 1, input still at 20 Hz | peek only |
 | `meteor` | night peek, one peek in five: a shooting star 250–400 px long, 20–50° below the horizontal from the upper 40 %, clear of the text; head 6 px in the stars' brightest colour, a tail of 80–160 px that thins and fades; eases out, fades in over 10 % and out over the last 30 % of 800 ms, at a random moment from 2 s in to 2 s before the peek ends; 60 fps while it flies (deliberately fast: a slow one does not read as a shooting star) | peek only |
+| `ripple` | night peek, on a tap: a front runs from where the finger landed at 1600 px/s (the panel in 0.5–0.9 s); each star it reaches lifts to the brightest colour of its kind (`star` or `star_cool`, never above the clock) and settles back, easing in and out over 500 ms. The waking tap lights the sky that way, each star dark until the front comes, while the text and moon fade in over 300 ms; a tap in the peek lifts the stars it keeps lit. A new tap replaces a running ripple; 60 fps while it runs | peek only |
 
 Behind the `ACTIVE` swipe pages (also under the power and focus dialogs and,
 faintly, the notification centre, not behind
@@ -276,7 +279,9 @@ dates stay current; the clock keeps ticking. Also handy for night mode
 
 Keys: `1` standby, `2` active, `3` night, `4` night peek, `m` a shooting
 star (in the night peek), `0` automatic, `q` quit. The mouse stands in
-for touch; drag sideways to swipe. Brightness
+for touch; drag sideways to swipe; at night (`DESK_DISPLAY_NOW`) a click
+wakes the peek with its star ripple, another one sends a ripple through
+it. Brightness
 is emulated by shading the frame; a workstation's own backlight is never
 touched.
 
@@ -957,6 +962,10 @@ Still open:
   and is not too bright or too fast (`animation.meteor`,
   `Painter.METEOR_*`). On the panel it comes only by chance, one peek in
   five; the window's `m` shows one at once.
+- Star ripple: from the bed at the peek's level, whether the lift reads
+  and runs without steps below 5 %, whether the front feels like a ripple
+  rather than a flash (`Painter.RIPPLE_SPEED`, `animation.ripple`), and the
+  peek's CPU from the client metrics.
 - Idle input poll (`IDLE_POLL_HZ`, 20): a touch at rest waits up to 50 ms
   before glow or slide start. 60 Hz would cut that to ~17 ms for some idle
   CPU; nothing feels sluggish so far, check again if it does.

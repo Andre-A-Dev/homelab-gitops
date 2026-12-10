@@ -423,6 +423,12 @@ animation:
   # fast, at display.animation_fps while it flies. Deliberately quick: a
   # slow one does not read as a shooting star. 0: none.
   meteor: 800ms
+  # Night peek: a tap answers with a ripple over the stars from where the
+  # finger landed (no touch glow at night). Each star it reaches lifts to
+  # the brightest of its kind and settles back over this, easing in and
+  # out; the waking tap lights the sky that way, the text fading in
+  # meanwhile (300 ms). 0: none, the peek appears at once.
+  ripple: 500ms
   # Boot screen: glow and wordmark come up from dark (backlight 0 to
   # brightness.boot), then the wordmark hands over to the skeleton layout.
   # 0 starts straight with the skeleton.

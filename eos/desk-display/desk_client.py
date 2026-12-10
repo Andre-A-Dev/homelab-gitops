@@ -15,8 +15,8 @@ Screens:
                 there slides the notification centre in as a shade
     NIGHT       black, backlight 0, no alerts (ntfy covers the night)
     NIGHT_PEEK  touch during NIGHT: amber clock, moon and climate, the
-                morning's first event, a print running, then NIGHT; a swipe
-                opens ACTIVE
+                morning's first event, a print running, then NIGHT; a tap
+                sends a ripple over the stars, a swipe opens ACTIVE
     DARK        moon in the ACTIVE footer: black, backlight 0, until the
                 next tap, which wakes as from STANDBY or NIGHT
     FOCUS       STANDBY while a focus timer runs: the minutes left, large,
@@ -835,6 +835,8 @@ class Frame:
     calendar_sync: str | None = None   # the week's sync button: "syncing", "failed"
     gitea_stale_after: float = 3600.0
     meteor: tuple[float, int] | None = None   # night peek: shooting star (start, seed)
+    # Night peek: star ripple from a touch (origin, start, waking), see ripple_at.
+    ripple: tuple[tuple[int, int], float, bool] | None = None
     due_days: int = 30           # the Gitea page lists issues due within this
     progress_column: str = "In progress"    # board column whose titles it shows
     done_column: str = "Done"    # board column that counts the closed issues
@@ -1004,11 +1006,14 @@ class Painter:
         self.hits: list[tuple[pygame.Rect, tuple]] = []
         self._icons: dict[tuple, pygame.Surface] = {}
         # The night peek's sky of the current night and palette: (sprite,
-        # position, twinkle period as a share of twinkle_s or 0, phase),
-        # see stars(). twinkle_s: animation.twinkle, 0 a still sky.
-        self._stars: dict[tuple, list[tuple[pygame.Surface, pygame.Rect, float, float]]] = {}
+        # its brightened sprite, position, twinkle period as a share of
+        # twinkle_s or 0, phase), see stars(). twinkle_s: animation.twinkle,
+        # 0 a still sky.
+        self._stars: dict[tuple, list[tuple[pygame.Surface, pygame.Surface,
+                                            pygame.Rect, float, float]]] = {}
         self.twinkle_s = 0.0
         self.meteor_s = 0.0               # animation.meteor, see meteor()
+        self.ripple_s = 0.0               # animation.ripple, see ripple_at()
         self._mids: dict[str, int] = {}
         # Trend lines per overlay: name -> (history, key, layers), see trend_lines().
         self._trends: dict[str, tuple] = {}
@@ -2584,7 +2589,51 @@ class Painter:
             tone = t.text if job in ("ATTENTION", "ERROR") else t.muted
             drawn.append(self.print_mark(state, f, (mid, y + self.text_mid("date")), "date",
                                          tone, "center", ring_colour=tone))
+        self.peek_fade_in(drawn, f)
         self.sky(drawn, f)
+
+    # The waking tap's star ripple: the front runs this fast from the finger,
+    # the whole panel in about 0.9 s from a corner, 0.5 s from the centre.
+    # The text fades in meanwhile, easing in and out, so reading never waits
+    # for the ripple: short, as one wakes half asleep.
+    RIPPLE_SPEED = 1600.0                 # px/s
+    PEEK_FADE_S = 0.3
+
+    def peek_fade_in(self, drawn: list[pygame.Rect], f: Frame) -> None:
+        """Fade the drawn text and moon in after a waking tap: bg laid over
+        each rect, thinning out. The bg is flat there, no star comes within
+        STAR_MARGIN, so this is the text's own fade."""
+        if not f.ripple or not f.ripple[2] or self.ripple_s <= 0:
+            return
+        share = (f.now - f.ripple[1]) / self.PEEK_FADE_S
+        if share >= 1:
+            return
+        shown = (1 - math.cos(math.pi * max(0.0, share))) / 2
+        for rect in drawn:
+            cover = pygame.Surface(rect.size)
+            cover.fill(self.t.bg)
+            cover.set_alpha(round(255 * (1 - shown)))
+            self.s.blit(cover, rect)
+
+    def ripple_at(self, center: tuple[int, int], f: Frame) -> tuple[float, float]:
+        """A star at center under the ripple f.ripple: (lit, lift). lit is
+        how much of the star shows, lift how much of its brightened sprite
+        lies over it. The front reaches the star after its distance at
+        RIPPLE_SPEED; then the lift rises and settles over ripple_s, easing
+        in and out. Waking, the star is dark until the front comes and
+        lights up over the lift's first half."""
+        if not f.ripple or self.ripple_s <= 0:
+            return 1.0, 0.0
+        (x, y), start, waking = f.ripple
+        reach = math.hypot(center[0] - x, center[1] - y) / self.RIPPLE_SPEED
+        share = (f.now - start - reach) / self.ripple_s
+        if share >= 1:
+            return 1.0, 0.0
+        if share < 0:
+            return (0.0 if waking else 1.0), 0.0
+        lift = (1 - math.cos(2 * math.pi * share)) / 2
+        lit = (1 - math.cos(math.pi * min(1.0, 2 * share))) / 2 if waking else 1.0
+        return lit, lift
 
     def sky(self, keep_out: list[pygame.Rect], f: Frame) -> None:
         """The night peek's sky around the drawn rects keep_out: the stars,
@@ -2609,8 +2658,9 @@ class Painter:
         drawing them behind). Mostly faint warm white, one in six cool.
         About one in four twinkles, the brighter ones more likely: each on
         its own cosine, 2/3 to 4/3 of twinkle_s long, at its own phase, so
-        only a few dim at any moment. Each drawn once at 4x and scaled down
-        for a soft edge, cached for the night and palette."""
+        only a few dim at any moment. A touch's ripple (ripple_at) lights
+        and lifts them. Each drawn once at 4x and scaled down for a soft
+        edge, cached for the night and palette."""
         t = self.t
         # Seeded with the date the night began: the wall clock less the
         # night's end time (23:30 and 03:00 give the same evening).
@@ -2637,21 +2687,31 @@ class Painter:
                 period = rng.uniform(2 / 3, 4 / 3) if twinkles else 0.0
                 phase = rng.uniform(0, 2 * math.pi)
                 sprite = soft_dot(d, colour)
-                sky.append((sprite, sprite.get_rect(center=(round(x), round(y))),
+                # Brightened by a touch's ripple: the brightest of its kind,
+                # so never brighter than the clock, a cool star stays cool.
+                bright = soft_dot(d, high)
+                sky.append((sprite, bright, sprite.get_rect(center=(round(x), round(y))),
                             period, phase))
             self._stars = {key: sky}      # last night's sky is not needed again
         blocked = [rect.inflate(2 * self.STAR_MARGIN, 2 * self.STAR_MARGIN)
                    for rect in keep_out]
-        for sprite, rect, period, phase in self._stars[key]:
+        for sprite, bright, rect, period, phase in self._stars[key]:
             if rect.collidelist(blocked) >= 0:
                 continue
+            shown = 1.0
             if period and self.twinkle_s:
                 # 0 at full brightness, 1 at the deepest dip; the cosine eases
                 # in and out by itself.
                 dip = (1 - math.cos(2 * math.pi * f.now / (period * self.twinkle_s)
                                     + phase)) / 2
-                sprite.set_alpha(round(255 * (1 - self.STAR_DIP * dip)))
-            self.s.blit(sprite, rect)
+                shown = 1 - self.STAR_DIP * dip
+            lit, lift = self.ripple_at(rect.center, f)
+            if lit > 0:
+                sprite.set_alpha(round(255 * shown * lit))
+                self.s.blit(sprite, rect)
+            if lift > 0:
+                bright.set_alpha(round(255 * shown * lift))
+                self.s.blit(bright, rect)
 
     # A shooting star (App.roll_meteor): a head in the stars' brightest
     # colour, never brighter than the clock, and a tail that thins and fades
@@ -4092,6 +4152,10 @@ class App:
         # one (roll_meteor), at animation_fps while it flies.
         self.painter.meteor_s = parse_duration(config.get("animation.meteor"), 0.8)
         self.meteor: tuple[float, int] | None = None
+        # The night peek's answer to a tap: a ripple over the stars, (origin,
+        # start, waking), see start_ripple; at animation_fps while it runs.
+        self.painter.ripple_s = parse_duration(config.get("animation.ripple"), 0.5)
+        self.ripple: tuple[tuple[int, int], float, bool] | None = None
         self.glow_at: tuple[tuple[int, int], float] | None = None
         # The touch glow's trail, (position, time) points along the finger's
         # way, and where the next one starts from: only while a finger that
@@ -4266,6 +4330,25 @@ class App:
             return None
         return now + random.uniform(2.0, latest), random.getrandbits(32)
 
+    def start_ripple(self, pos: tuple[int, int] | None, now: float, waking: bool) -> None:
+        """A tap in the night: a ripple over the stars from where the finger
+        landed (the centre for a swipe that woke the peek). Waking, it
+        lights the sky; in the peek it says the tap kept it lit. A new one
+        replaces a running one."""
+        if self.painter.ripple_s > 0:
+            p = self.painter
+            self.ripple = (pos or (p.width // 2, p.height // 2), now, waking)
+
+    def ripple_running(self, now: float) -> bool:
+        """The ripple moves until its front has crossed the farthest corner
+        and that corner's stars have settled: animation_fps."""
+        if self.mode != NIGHT_PEEK or self.ripple is None or self.painter.ripple_s <= 0:
+            return False
+        p = self.painter
+        (x, y), start, _ = self.ripple
+        far = max(math.hypot(cx - x, cy - y) for cx in (0, p.width) for cy in (0, p.height))
+        return now < start + max(far / p.RIPPLE_SPEED + p.ripple_s, p.PEEK_FADE_S)
+
     def meteor_flying(self, now: float) -> bool:
         """A shooting star crosses the night peek: animation_fps."""
         return (self.mode == NIGHT_PEEK and self.meteor is not None
@@ -4361,11 +4444,13 @@ class App:
             self.transition(NIGHT if self.night else STANDBY, now)
         if self.mode == NIGHT:
             self.transition(NIGHT_PEEK, now)
+            self.start_ripple(pos, now, waking=True)
         elif self.mode in (STANDBY, FOCUS):
             self.page = 0
             self.transition(ACTIVE, now)
         elif self.mode == NIGHT_PEEK:
             self.entered_at = now         # stays lit while being looked at
+            self.start_ripple(pos, now, waking=False)
         elif self.mode == ACTIVE and pos is not None:
             self.press(pos, now)
 
@@ -5125,6 +5210,7 @@ class App:
             wlan_arcs=self.wlan_arcs,
             gitea_stale_after=self.gitea_stale_after,
             meteor=self.meteor if self.mode == NIGHT_PEEK else None,
+            ripple=self.ripple if self.mode == NIGHT_PEEK else None,
             due_days=self.due_days,
             progress_column=self.progress_column,
             done_column=self.done_column,
@@ -5530,6 +5616,7 @@ class App:
                 or self.pill_pulse is not None
                 or self.pill_grow is not None
                 or self.meteor_flying(now)
+                or self.ripple_running(now)
                 # Input at the full rate while a finger drags: at the idle
                 # poll a drag picking up again would lag up to 50 ms.
                 or self.shade_drag is not None
@@ -5825,6 +5912,17 @@ def snapshot(app: App, out_dir: Path) -> int:
     path = out_dir / f"night-peek-meteor{suffix}"
     pygame.image.save(app.surface, str(path))
     print(path)
+    # A tap's star ripple from the lower left, its front a third of the way
+    # across: waking (sky lighting up, text fading in) and in the peek.
+    for name, waking, since in (("night-peek-ripple-waking", True, 0.2),
+                                ("night-peek-ripple", False, 0.45)):
+        app.level = None
+        app.ripple = ((240, 600), now - since, waking)
+        app.render(now, night)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    app.ripple = None
     # Boot screen: the intro, the skeleton waiting, and filling in with
     # clock, date and the first climate card real.
     intro = app.boot_intro_s
