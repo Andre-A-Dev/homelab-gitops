@@ -2020,7 +2020,8 @@ class Painter:
     FEED_ROW_H, FEED_LINE_H = 76, 52     # with a detail line, without
     FEED_ICONS: ClassVar[dict[str, str]] = {
         "alert": "ring", "notice": "ring", "backup": "check",
-        "deploy": "deploy", "update": "update", "household": "washer"}
+        "deploy": "deploy", "update": "update", "household": "washer",
+        "print": "printer"}
 
     def notifications(self, state: State, f: Frame, top: int) -> None:
         """Notification centre, opened by the pill (a pull or a tap) or a
@@ -2150,12 +2151,14 @@ class Painter:
 
     def feed_icon(self, item: dict, center: tuple[int, int]) -> None:
         """The kind's icon; status colour where something went wrong, green
-        for a good backup, grey otherwise."""
+        for a good backup and a finished print, grey otherwise."""
         kind, severity = item.get("kind", ""), item.get("severity", "")
         if kind in ("alert", "notice") or severity in ("warning", "critical"):
             colour = self.t.status(severity)
+        elif kind in ("backup", "print") and severity == "ok":
+            colour = self.t.ok
         else:
-            colour = self.t.ok if kind == "backup" else self.t.muted
+            colour = self.t.muted
         image = self.icon(self.FEED_ICONS.get(kind, "ring"), 32, colour)
         self.s.blit(image, image.get_rect(center=center))
 
@@ -2577,7 +2580,7 @@ class Painter:
     def icon(self, kind: str, size: int, colour) -> pygame.Surface:
         """Gear, power, moon, close, wind, the footer's wlan_off, the
         centre's wlan0 to wlan3 and the feed's check, deploy, update,
-        washer and ring, the week's sync, drawn at 4x and
+        washer, printer and ring, the week's sync, drawn at 4x and
         scaled down for smooth curves (pygame draws thick arcs without
         anti-aliasing). Cached."""
         key = (kind, size, tuple(colour))
@@ -2663,6 +2666,14 @@ class Painter:
                         (c - 0.85 * r, c + r), (c - 0.85 * r, c - r)])
                 stroke([(c - 0.85 * r, c - 0.55 * r), (c + 0.85 * r, c - 0.55 * r)])
                 stroke(circle(c, c + 0.22 * r, 0.45 * r))
+            elif kind == "printer":                 # nozzle over a part on the bed
+                stroke([(c - 0.95 * r, c - 0.95 * r), (c + 0.95 * r, c - 0.95 * r)])
+                stroke([(c, c - 0.95 * r), (c, c - 0.6 * r)])
+                pygame.draw.polygon(big, colour, [(c - 0.38 * r, c - 0.6 * r),
+                                                  (c + 0.38 * r, c - 0.6 * r), (c, c - 0.1 * r)])
+                pygame.draw.rect(big, colour, (round(c - 0.5 * r), round(c + 0.15 * r),
+                                               r, round(0.75 * r)))
+                stroke([(c - 0.95 * r, c + 0.9 * r), (c + 0.95 * r, c + 0.9 * r)])
             elif kind == "ring":                    # a resolved alert, a notice
                 stroke(circle(c, c, 0.6 * r))
             elif kind == "wlan_off":                # WLAN fan, struck through

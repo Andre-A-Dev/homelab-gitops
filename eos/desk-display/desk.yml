@@ -87,10 +87,11 @@ source:
 feed:
   # Notification centre (the pill at the top, or the banner): alerts as
   # Alertmanager sends them to ntfy (no silenced, muted or watchdog ones),
-  # recorded while the client runs, plus backups, system updates and deploys
-  # from Prometheus. Older entries drop out.
+  # recorded while the client runs, plus backups, system updates, finished
+  # prints and deploys from Prometheus. Older entries drop out.
   days: 7
-  # Backups, updates and deploys: one round of range queries this often.
+  # Backups, updates, prints and deploys: one round of range queries this
+  # often, so a finished print shows up to this late.
   refresh: 5m
   # Deploys name these stacks only as a count ("1 stack"): the job search
   # never shows on the panel.

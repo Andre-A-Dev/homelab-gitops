@@ -647,6 +647,7 @@ Unix seconds, plus `start` for a resolved alert:
 | `backup`    | `backup_last_success_timestamp`, `restic_offsite_last_success_timestamp`, `backup_verify_last_run_timestamp` (+ `_exit_code`, `_fail_count`), `restic_maintenance_last_run_timestamp` (+ `_exit_code`) | one per night: "local 02:15 · offsite 02:15, 06:03 · verified 04:02" |
 | `update`    | `system_update_last_run_timestamp_seconds`, `_packages_upgraded_total`, `_exit_code`, `_reboot_required` per host | one per update window (runs within an hour): hosts, packages, failures, "reboot: Daidalos" |
 | `deploy`    | `deploy_last_info` from `mnemosyne/scripts/deploy-handler.sh` | only deploys that applied a stack, need a manual step or failed |
+| `print`     | `max_over_time(prusa_printer_state{job="prusa",state=~"FINISHED\|STOPPED"}[1m]) == 1` and `prusa_job_time_printing_seconds{job="prusa"}`, 60 s step | one per print that ended: "Print finished" (green) or "Print stopped", "printed 6 h 28 min", at the job's last minute |
 
 The feed holds what the phone gets from ntfy, without ntfy: no topic names
 (write access to the phone) on Eos, no internet. Alerts come from
@@ -659,9 +660,14 @@ Alertmanager keeps no history, so the client records firings in
 `~/.local/state/desk-display/feed.json` (written safe against a power cut,
 kept `feed.days`). Gap: a firing that starts and ends while Eos is off is
 missing, Eos's own `NodeDown` first of all; one still firing at the start
-is picked up with its real start. Backups, updates and deploys come from
-Prometheus (hourly samples of the timestamp gauges, one `max_over_time` for
-the deploys) and are complete however long Eos was off. Stacks in
+is picked up with its real start. Backups, updates, prints and deploys
+come from Prometheus (hourly samples of the timestamp gauges, one
+`max_over_time` for the deploys) and are complete however long Eos was
+off. A print's end counts however briefly the printer showed it: each
+minute that saw FINISHED or STOPPED at all, so one 30 s scrape before
+the plug goes off is enough (2026-11-18); a plug switched off before the
+printer reported the end at all leaves no entry. Like every new entry it
+pulses the pill, by day at once, after a night in the morning. Stacks in
 `feed.hide_stacks` (`jobiris`) appear only as a count ("1 stack"). Not in
 the feed: Diun image updates and CI results (no metric).
 

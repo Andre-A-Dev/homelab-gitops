@@ -62,6 +62,7 @@
     }
   ],
   "feed": [
+    {"at": 1794845400, "kind": "print", "title": "Print finished", "detail": "printed 6 h 28 min", "severity": "ok"},
     {"at": 1794835200, "start": 1794834120, "kind": "alert", "title": "ExporterDown resolved", "detail": "zephyros · Exporter not reachable", "severity": "warning"},
     {"at": 1794805380, "kind": "backup", "title": "Backups ok", "detail": "local 02:15 · offsite 02:15, 06:03 · verified 04:02", "severity": "ok"},
     {"at": 1794745440, "kind": "deploy", "title": "Deploy ok", "detail": "1 stack · 06fe0f4", "severity": "ok"},

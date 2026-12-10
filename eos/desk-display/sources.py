@@ -18,6 +18,7 @@ both displays run (phase 4 of the concept).
 from __future__ import annotations
 
 import base64
+import bisect
 import json
 import logging
 import os
@@ -723,9 +724,9 @@ class AlertLog:
         return items
 
 
-# Backups, updates and deploys come from Prometheus, so they are complete
-# however long Eos was off. Hourly samples: a run's timestamp gauge holds its
-# value until the next run, hours later.
+# Backups, updates, prints and deploys come from Prometheus, so they are
+# complete however long Eos was off. Hourly samples: a run's timestamp gauge
+# holds its value until the next run, hours later (prints: see PRINT_STEP).
 FEED_STEP = 3600
 
 # Backup runs of a night, in the order the entry lists them.
@@ -834,6 +835,51 @@ def update_events(prometheus: str, start: float, end: float) -> list[dict]:
     return events
 
 
+# A print that ended: the printer reached FINISHED or STOPPED. Read from
+# the history, not watched live, so an end counts however briefly the
+# printer showed it (one 30 s scrape before the plug went off, 2026-11-18)
+# and while Eos was off. Every 1 min window that saw the state; a run of
+# them is one end. 7 days on a 60 s step stay below Prometheus' limit of
+# 11000 points a series. Verified 2026-12-08.
+PRINT_STEP = 60
+PRINT_END_QUERY = ('max_over_time(prusa_printer_state{job="prusa",'
+                   'state=~"FINISHED|STOPPED"}[1m]) == 1')
+PRINT_TIME_QUERY = 'prusa_job_time_printing_seconds{job="prusa"}'
+# The job's last sample may lie this far before the end and still be its.
+PRINT_TIME_GAP = 900
+
+
+def print_events(prometheus: str, start: float, end: float) -> list[dict]:
+    """One entry per print that ended, "Print finished" or "Print stopped",
+    at the last minute the job printed, with how long it printed."""
+    printed: dict[float, float] = {}
+    for series in query_range(prometheus, PRINT_TIME_QUERY, start, end, PRINT_STEP):
+        printed.update({float(at): float(value) for at, value in series["values"]})
+    times = sorted(printed)
+    events = []
+    for series in query_range(prometheus, PRINT_END_QUERY, start, end, PRINT_STEP):
+        state = series["metric"].get("state", "")
+        previous = None
+        for at, _ in series["values"]:
+            at = float(at)
+            first = previous is None or at - previous > PRINT_STEP
+            previous = at
+            # A run already there at the window's start ended before it.
+            if not first or at - start < PRINT_STEP:
+                continue
+            index = bisect.bisect_left(times, at) - 1
+            last = times[index] if index >= 0 and at - times[index] <= PRINT_TIME_GAP else None
+            detail = ""
+            if last is not None:
+                hours, minutes = divmod(round(printed[last] / 60), 60)
+                detail = f"printed {hours} h {minutes} min" if hours else f"printed {minutes} min"
+            finished = state == "FINISHED"
+            events.append({"at": last or at, "kind": "print",
+                           "title": "Print finished" if finished else "Print stopped",
+                           "detail": detail, "severity": "ok" if finished else "info"})
+    return events
+
+
 def deploy_events(prometheus: str, start: float, end: float,
                   hide_stacks: frozenset[str]) -> list[dict]:
     """Mnemosyne deploys that reached a container, need a hand or failed,
@@ -875,11 +921,11 @@ def deploy_events(prometheus: str, start: float, end: float,
 class Collector:
     """Refreshes homelab, climate, heating and the printer every
     `refresh`, calendars every `calendar_refresh`, the climate history
-    and, with `system_host`,
-    that host's system history every `history_refresh`,
-    the feed's backups, updates and deploys every `feed_refresh`, and with
-    `gitea` (url, repo, project, token) the Gitea page every
-    `gitea_refresh`, each keeping its last good copy on failure. Alerts
+    and, with `system_host`, that host's system history every
+    `history_refresh`, the feed's backups, updates, prints and deploys
+    every `feed_refresh`, and with `gitea` (url, repo, project, token) the
+    Gitea page every `gitea_refresh`, each keeping its last good copy on
+    failure. Alerts
     enter the feed log (`feed_path`) with every homelab refresh. One
     host's history only when asked for (request_host_history)."""
 
@@ -1080,6 +1126,7 @@ class Collector:
         try:
             events = [*backup_events(self.prometheus, now - self.feed_span, now),
                       *update_events(self.prometheus, now - self.feed_span, now),
+                      *print_events(self.prometheus, now - self.feed_span, now),
                       *deploy_events(self.prometheus, now - self.feed_span, now,
                                      self.feed_hide_stacks)]
         except Exception as exc:  # noqa: BLE001 - any failure keeps the last copy
