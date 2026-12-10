@@ -39,7 +39,8 @@ HDD via USB, ext4). Run by `backup-services.timer` at 02:00.
 --force              Ignore change detection — back up all services
 --dry-run            Show what would run without writing anything
 --only=<service>     Back up a single service
---overwrite          Replace today's backup if it already exists
+--overwrite          Write into today's backup if it already exists; with
+                     --only, only that service's archives are replaced
 --no-cleanup         Skip retention pruning
 --no-offsite         Skip triggering the restic offsite service after backup
 --retention=<days>   Override default 14-day retention

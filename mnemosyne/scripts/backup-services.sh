@@ -143,7 +143,8 @@ for arg in "$@"; do
       echo "  --force              Ignore change detection — back up all services"
       echo "  --dry-run            Show what would run without writing anything"
       echo "  --no-cleanup         Skip the retention cleanup step"
-      echo "  --overwrite          Overwrite today's backup if it already exists"
+      echo "  --overwrite          Write into today's backup if it already exists;"
+      echo "                       with --only, only that service's archives are replaced"
       echo "  --no-offsite         Skip triggering the restic offsite service"
       echo "  --only=<service>     Back up a single service only"
       echo "                       Services: vaultwarden, caddy, calibre, calibre-web,"
@@ -747,9 +748,11 @@ fi
 # Check if today's backup already exists — abort unless --overwrite is set.
 # Without this guard, a second run would silently overwrite archives that may
 # already be intact, risking a corrupt partial backup if the second run fails.
+# --only does not lift it: a single service is added or redone with
+# --only=<service> --overwrite, which writes only that service's archives.
 if [ -d "$BACKUP_DIR/$DATE" ] && [ "$OVERWRITE" = false ] && [ "$DRY_RUN" = false ]; then
   echo -e "${YELLOW}${BOLD}  WARNING: Backup for $DATE already exists.${RESET}"
-  echo -e "${YELLOW}  Use --overwrite to replace it, or --only=<service> to add a missing archive.${RESET}"
+  echo -e "${YELLOW}  Use --overwrite to replace it, or --only=<service> --overwrite to add or redo one service.${RESET}"
   echo "  WARNING: Backup for $DATE already exists. Aborting." >> "$LOG"
   exit 1
 fi
@@ -768,7 +771,11 @@ log "  Backup directory: $BACKUP_DIR/$DATE"
 [ "$FORCE" = true ]      && echo -e "  ${YELLOW}⚠ --force: change detection disabled — all services will be backed up${RESET}"
 [ "$DRY_RUN" = true ]    && echo -e "  ${CYAN}⚠ --dry-run: no data will be written${RESET}"
 [ "$NO_CLEANUP" = true ] && echo -e "  ${CYAN}⚠ --no-cleanup: retention cleanup skipped${RESET}"
-[ "$OVERWRITE" = true ]  && echo -e "  ${YELLOW}⚠ --overwrite: existing backup for $DATE will be replaced${RESET}"
+if [ "$OVERWRITE" = true ] && [ -n "$ONLY" ]; then
+  echo -e "  ${YELLOW}⚠ --overwrite: archives of ${ONLY} for $DATE will be replaced, all others kept${RESET}"
+elif [ "$OVERWRITE" = true ]; then
+  echo -e "  ${YELLOW}⚠ --overwrite: existing backup for $DATE will be replaced${RESET}"
+fi
 [ "$NO_OFFSITE" = true ] && echo -e "  ${CYAN}⚠ --no-offsite: restic offsite trigger will be skipped${RESET}"
 [ -n "$ONLY" ]           && echo -e "  ${CYAN}⚠ --only=${ONLY}: all other services will be skipped${RESET}"
 log "=== Backup started: $(date) ==="
