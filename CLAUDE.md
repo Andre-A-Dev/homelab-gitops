@@ -22,7 +22,7 @@ tooling in `scripts/` exist only in the private repo.
 | Eos                          | Raspberry Pi 4 (2 GB), Touch Display 2 (7")                | Desk display (office/bedroom)            |
 | Proteus                      | Acer Switch Alpha 12 (N16P3)                               | Secondary workstation, mobile, CachyOS   |
 | Theseus                      | Framework 13 pro                                           | Planned replacement for Proteus; Ordered |
-| TBA                          | ClockworkPi uConsole                                       | Planned Cyberdeck; Ordered               |
+| Pandora                      | ClockworkPi uConsole, Raspberry Pi CM5 (8 GB)              | Cyberdeck workstation; CM5 ordered       |
 
 Edits happen on the workstations: AstraeusNX (primary), Proteus and the
 planned Framework 13. Never edit versioned files directly on a server.
