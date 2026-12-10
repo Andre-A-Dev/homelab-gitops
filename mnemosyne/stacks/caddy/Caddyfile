@@ -298,3 +298,11 @@ romm.home {
     import lan_only
     reverse_proxy romm:8080
 }
+
+# -- Jellyfin ---------------------------------------------------------------------
+
+jellyfin.home {
+    tls internal
+    import lan_only
+    reverse_proxy jellyfin:8096
+}

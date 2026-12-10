@@ -34,7 +34,7 @@ Source: `mnemosyne/stacks/monitoring/prometheus/prometheus.yml`. Default interva
 | `tado` | `tado-exporter:9100` | 1 min | |
 | `pihole` | Boreas (LAN), Zephyros (Tailscale), port `9666` | 30 s | Pi-hole Exporter, systemd on both hosts |
 | `blackbox-external` | `https://cloud.<domain>` | 15 s | TLS via Let's Encrypt |
-| `blackbox-internal` | vault, git, grafana, prometheus, calibre, kosync, syncthing, immich, romm `.home` | 15 s | TLS via the Caddy internal CA |
+| `blackbox-internal` | vault, git, grafana, prometheus, calibre, kosync, syncthing, immich, romm, jellyfin `.home` | 15 s | TLS via the Caddy internal CA |
 | `windows` | AstraeusNX (Windows boot), a second Windows PC (`DESKTOP-6T07J1G`), port `9182` | 15 s | Windows Exporter |
 | `fritzbox` | `fritz-exporter:9787` (home), Zephyros `:9787` (remote) | 60 s | TR-064 |
 | `fritzbox-lua` | `fritz-exporter-lua:9042` (home), Zephyros `:9042` (remote) | 60 s | DECT and system metrics via the Lua API |

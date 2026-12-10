@@ -169,6 +169,7 @@ scrape_configs:
     - "https://syncthing.home"
     - "https://immich.home"
     - "https://romm.home"
+    - "https://jellyfin.home"
   relabel_configs:
   - source_labels: [ __address__ ]
     target_label: __param_target

@@ -36,6 +36,7 @@ one-off operation.
 | [solar](solar/) | FusionSolar exporter (inactive profile) | — | — |
 | [galatea](galatea/) | Control platform for Pygmalion (Prusa MK4S) — in development | `galatea.home` | `./data` |
 | [romm](romm/) | ROM library with save sync (Game Boy dumps from the GB Operator) | `romm.home` | `/mnt/codex/romm/{data,db}` |
+| [jellyfin](jellyfin/) | Media server for the ripped DVDs, direct play only | `jellyfin.home` | `/mnt/codex/jellyfin/{config,cache}`, `/mnt/media/library` |
 | [discord-inactivity](discord-inactivity/) | Discord inactivity notifier — in development | — | `/mnt/codex/discord-inactivity` (inactive) |
 
 ---

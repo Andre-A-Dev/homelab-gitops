@@ -151,6 +151,7 @@ groups:
         absent(node_filesystem_size_bytes{instance="mnemosyne",mountpoint="/mnt/codex"})
         or absent(node_filesystem_size_bytes{instance="mnemosyne",mountpoint="/mnt/vault"})
         or absent(node_filesystem_size_bytes{instance="mnemosyne",mountpoint="/mnt/backup"})
+        or absent(node_filesystem_size_bytes{instance="mnemosyne",mountpoint="/mnt/media"})
       )
       and on() up{job="node-exporter",instance="mnemosyne"} == 1
     for: 5m

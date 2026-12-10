@@ -181,3 +181,9 @@ galatea.home {
 romm.home {
     import mnemosyne romm.home
 }
+
+# -- Jellyfin -------------------------------------------------------------
+
+jellyfin.home {
+    import mnemosyne jellyfin.home
+}

@@ -1,0 +1,48 @@
+# -- Services -----------------------------------------------------------------------
+
+services:
+
+  # -- Jellyfin -----------------------------------------------------------------------
+
+  jellyfin:
+    # Pinned to major (class A rule); Jellyfin migrates its database on start.
+    image: jellyfin/jellyfin:12
+    container_name: jellyfin
+    labels:
+      homelab.update-class: "A"
+      # Diun: new tags from the pinned one upward; move the lower bound with the tag.
+      diun.watch_mode: "all"
+      diun.include_tags: '^(1[2-9]|[2-9][0-9])$$'
+    # Login user (UID 1000) owns the bind sources, so files stay editable from
+    # the host and the server does not run as root.
+    user: "1000:1000"
+    # Direct play only: the Pi 5 has no hardware video encoder. The limit keeps
+    # an accidental software transcode or a library scan from starving the
+    # other stacks (ARCHITECTURE.md, "Jellyfin").
+    cpus: 2
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      # Backed up (backup-services.sh, "jellyfin"): database, users, watch
+      # state, metadata and plugins.
+      - /mnt/codex/jellyfin/config:/config
+      # Regenerable: image cache and transcode scratch space.
+      - /mnt/codex/jellyfin/cache:/cache
+      # The library on the media disk, read-only. No host path creation: if
+      # /mnt/media is not mounted, the container must fail to start instead of
+      # scanning an empty folder and dropping every item with its watch state.
+      - type: bind
+        source: /mnt/media/library
+        target: /media
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - caddy_proxy
+    restart: unless-stopped
+
+# -- Networks ------------------------------------------------------------------------
+
+networks:
+  caddy_proxy:
+    external: true
