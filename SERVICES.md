@@ -28,6 +28,7 @@ Every site below is served by Caddy on port `443` with the internal CA and is re
 | Rack display mirror | `https://rack.home` |
 | Galatea (in development) | `https://galatea.home` |
 | RomM | `https://romm.home` |
+| Jellyfin | `https://jellyfin.home` |
 | Pi-hole admin (Boreas / Zephyros) | `https://pihole-boreas.home`, `https://pihole-zephyros.home`; `pihole.home` is site-local and points at the Pi-hole of the network you are in |
 | FritzBox (remote) | `https://fritz-zephyros.home` |
 
@@ -185,6 +186,8 @@ Every proxied `.home` site resolves to Zephyros (`192.168.1.11`) → Zephyros Ca
 | Ghost content | `/mnt/codex/ghost/content/` | Mnemosyne |
 | RomM library, saves, config | `/mnt/codex/romm/data/{library,assets,config}/` | Mnemosyne |
 | RomM DB | `/mnt/codex/romm/db/` | Mnemosyne |
+| Jellyfin config, cache | `/mnt/codex/jellyfin/{config,cache}/` | Mnemosyne |
+| Jellyfin library | `/mnt/media/library/` (WD My Passport) | Mnemosyne |
 | Calibre library | `/mnt/codex/calibre-library/Library/` | Mnemosyne |
 | Syncthing vault | `/mnt/codex/syncthing/obsidian/` | Mnemosyne |
 | Wakapi data | `/mnt/codex/wakapi/` | Mnemosyne |

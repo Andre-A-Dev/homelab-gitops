@@ -19,10 +19,10 @@ User=root
 # The WD My Passport (usb-WD_My_Passport_264F_...) is deliberately NOT listed:
 # its ASMedia bridge parks the NVMe between reads, so every SMART poll counts
 # as a power cycle (+129/h at a 120 s interval) while power-on hours stand
-# still — verified 2026-10-19 on a hub port and directly on the Pi. The drive
-# currently holds nothing (replaced as backup target by the WD 4 TB), so
-# monitoring would only wear it out. Re-add only once it has a purpose, and
-# expect the power-cycle alert to fire again if you do.
+# still — verified 2026-10-19 on a hub port and directly on the Pi. It now
+# holds the Jellyfin library (/mnt/media), which can be ripped again from the
+# discs, and DataMountMissing reports a missing mount, so polling it would only
+# wear it out. Re-adding it makes the power-cycle alert fire again.
 # Arguments are quoted because of the ';' device-type separator.
 ExecStart=/usr/local/bin/smartctl_exporter \
   --smartctl.path=/usr/sbin/smartctl \

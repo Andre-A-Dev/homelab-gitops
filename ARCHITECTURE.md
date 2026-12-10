@@ -231,6 +231,24 @@ Each visual design lives in `templates_ig/<id>/` as a `template.json` plus sourc
 
 ---
 
+## Jellyfin: direct play on the Pi, no transcoding
+
+Jellyfin (`jellyfin.home`) serves the series and films ripped from my own DVDs to the TVs in the home and the remote network, the phone and an Apple TV.
+
+**Why Jellyfin?**
+
+Plex has the more polished clients, but every login goes through a plex.tv account, and since 2025 streaming outside the home network needs a paid pass — the remote network and the phone are exactly that. Emby is closed source with no advantage over Jellyfin. Kodi on a file share needs no server at all, but has no watch state shared across devices and no usable Apple TV client.
+
+**Why on Mnemosyne, and why without transcoding?**
+
+The Pi 5 has no hardware video encoder, and Jellyfin has deprecated hardware acceleration on the Raspberry Pi; a software transcode saturates all four cores. So the files are made direct-playable when they are ripped (H.264 or HEVC 8-bit, text subtitles or none), transcoding is switched off, and a CPU limit on the container caps the damage if one happens anyway. A second Pi next to the TV was rejected: same SoC, plus one more server to run. Daidalos (Intel Quick Sync) is where the server moves once transcoding becomes necessary; not before, because that would put a service in daily use on the learning cluster.
+
+**The library is not backed up**
+
+The media disk holds nothing that cannot be ripped again from the discs, so it is neither archived nor SMART-polled: losing it costs time, not data. Jellyfin's config (users, watch state, metadata) is backed up every night.
+
+---
+
 ## Backup philosophy
 
 The backup strategy follows the 3-2-1 rule: three copies, two media types, one offsite. The local layer is a shell script (`backup-services.sh`) with explicit steps, colored output, and a step counter — not a black box. The offsite layer is restic, run as its own systemd unit.

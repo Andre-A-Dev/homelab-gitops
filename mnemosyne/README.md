@@ -12,6 +12,7 @@ is the backup destination for the satellite nodes (Boreas, Zephyros).
 | `/mnt/codex` | USB SSD 500 GB ("Game Drive") | ext4 | Gitea, Nextcloud, Calibre, Syncthing, Aegis, KOSync data |
 | `/mnt/backup` | WD Red 4 TB HDD (USB) | ext4 | 14-day rolling service backups |
 | `/mnt/vault` | Same partition as `/mnt/codex` (second fstab entry, same UUID) | ext4 | Vaultwarden data, Caddy TLS certificates |
+| `/mnt/media` | WD My Passport 1 TB (USB, NVMe inside) | ext4 | Jellyfin library; not backed up, not SMART-polled (see `systemd/smartctl-exporter.service`) |
 
 Skipped services leave `.SKIPPED` marker files instead of archives (see below).
 The markers date from the former exFAT backup SSD, which had no hardlinks or
