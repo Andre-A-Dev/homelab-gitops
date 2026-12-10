@@ -966,10 +966,6 @@ Still open:
 - Mode fades: at night, whether 500 ms into black and from the peek to
   `ACTIVE` read as calm rather than slow (`animation.fade`), and whether
   the last step of the ramp, from level 1 to off, still shows as one.
-- Star ripple: from the bed at the peek's level, whether the lift reads
-  and runs without steps below 5 %, whether the front feels like a ripple
-  rather than a flash (`Painter.RIPPLE_SPEED`, `animation.ripple`), and the
-  peek's CPU from the client metrics.
 - Idle input poll (`IDLE_POLL_HZ`, 20): a touch at rest waits up to 50 ms
   before glow or slide start. 60 Hz would cut that to ~17 ms for some idle
   CPU; nothing feels sluggish so far, check again if it does.
