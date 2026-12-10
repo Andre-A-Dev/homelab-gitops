@@ -97,7 +97,7 @@ for arg in "$@"; do
       echo "  --only=<service>     Verify a single service only"
       echo "                       Services: vaultwarden, caddy, calibre, calibre-web,"
       echo "                                 kosync, syncthing, aegis, gitea, nextcloud,"
-      echo "                                 ghost, immich, grafana, jobiris,"
+      echo "                                 ghost, romm, immich, grafana, jobiris,"
       echo "                                 gitea-runner, exporters, stacks"
       echo "  --quick              Only check file existence and size — skip tar integrity"
       echo "                       Suitable for automated post-backup runs via cron"
@@ -367,6 +367,7 @@ should_check "syncthing"    && check_archive "Syncthing config"    "$LATEST/sync
 should_check "aegis"        && check_archive "Aegis 2FA backup"    "$LATEST/aegis-backup.tar.gz"
 should_check "gitea"        && check_archive "Gitea"               "$LATEST/gitea-data.tar.gz"
 should_check "ghost"        && check_archive "Ghost content"        "$LATEST/ghost-content.tar.gz"
+should_check "romm"         && check_archive "RomM data"            "$LATEST/romm-data.tar.gz"
 should_check "nextcloud"    && check_archive "Nextcloud data"      "$LATEST/nextcloud-data.tar"
 should_check "immich"       && check_archive "Immich upload"        "$LATEST/immich-upload.tar"
 should_check "grafana"      && check_archive "Grafana"             "$LATEST/grafana-data.tar.gz"
@@ -498,6 +499,21 @@ if should_check "nextcloud"; then
     fi
   else
     fail "Nextcloud DB dump — file not found"
+  fi
+fi
+
+# RomM MariaDB dump: written every night, so no .SKIPPED branch.
+if should_check "romm"; then
+  spinner_start "Checking RomM DB dump"
+  RM_DB="$LATEST/romm-db.sql"
+  if [ ! -f "$RM_DB" ]; then
+    fail "RomM DB dump — file not found"
+  elif [ ! -s "$RM_DB" ]; then
+    fail "RomM DB dump — file is empty"
+  elif head -3 "$RM_DB" | grep -q "MariaDB dump"; then
+    ok "RomM DB dump — valid MariaDB dump ($(du -sh "$RM_DB" | cut -f1))"
+  else
+    fail "RomM DB dump — missing MariaDB header (possibly corrupt)"
   fi
 fi
 echo ""

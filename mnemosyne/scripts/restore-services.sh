@@ -46,6 +46,7 @@ BACKUP_DIR="${BACKUP_DIR:-/mnt/backup}"
 STACKS_DIR="/home/<user>/stacks"
 ENV_NEXTCLOUD="$STACKS_DIR/nextcloud/.env"
 ENV_GHOST="$STACKS_DIR/ghost/.env"
+ENV_ROMM="$STACKS_DIR/romm/.env"
 SYNCTHING_UNIT="syncthing@<user>.service"
 LOG="/var/log/restore-services.log"
 
@@ -184,6 +185,7 @@ SERVICE_IDS=(
   gitea
   gitea-runner
   ghost
+  romm
   nextcloud
   immich
   jobiris
@@ -203,6 +205,7 @@ declare -A SERVICE_LABEL=(
   [gitea]="Gitea"
   [gitea-runner]="Gitea Act Runner"
   [ghost]="Ghost"
+  [romm]="RomM"
   [nextcloud]="Nextcloud"
   [immich]="Immich (uploads only)"
   [jobiris]="JobIris"
@@ -223,6 +226,7 @@ declare -A SERVICE_FILES=(
   [gitea]="gitea-data.tar.gz"
   [gitea-runner]="gitea-runner.tar.gz"
   [ghost]="ghost-content.tar.gz ghost-db.sql"
+  [romm]="romm-data.tar.gz romm-db.sql"
   [nextcloud]="nextcloud-data.tar nextcloud-db.sql"
   [immich]="immich-upload.tar"
   [jobiris]="jobiris.tar.gz"
@@ -755,6 +759,52 @@ restore_ghost() {
   fi
 }
 
+restore_romm() {
+  step "RomM"
+
+  if [ ! -f "$ENV_ROMM" ]; then
+    fail "RomM — .env not found: $ENV_ROMM"
+    return
+  fi
+  # shellcheck source=/dev/null
+  source "$ENV_ROMM"
+
+  local data_archive db_dump
+  data_archive=$(resolve_archive "romm-data.tar.gz")
+  db_dump=$(resolve_archive "romm-db.sql")
+  local data_date db_date
+  data_date=$(basename "$(dirname "$data_archive")")
+  db_date=$(basename "$(dirname "$db_dump")")
+  # Newer DB than data is normal (dump runs nightly, data only on change).
+  if [[ "$db_date" < "$data_date" ]]; then
+    warn "RomM — DB ($db_date) is older than the data archive ($data_date)"
+  fi
+
+  # Same pattern as Ghost: the app is stopped, the DB container stays up for
+  # the import. mariadb-dump writes DROP TABLE IF EXISTS by default, so the
+  # dump replaces the tables in place.
+  spinner_start "Stopping RomM"
+  container_stop romm
+
+  spinner_start "Restoring data"
+  run_tar tar -xzf "$data_archive" -C /
+  local rc_files=$?
+
+  spinner_start "Restoring database"
+  docker exec -i romm-db mariadb -u romm -p"$ROMM_DB_PASSWORD" romm \
+    < "$db_dump" >> "$LOG" 2>&1
+  local rc_db=$?
+
+  spinner_start "Starting RomM"
+  container_start romm
+
+  if [ "$rc_files" -eq 0 ] && [ "$rc_db" -eq 0 ]; then
+    ok "RomM restored from $data_date"
+  else
+    fail "RomM — restore failed (files: $rc_files, db: $rc_db)"
+  fi
+}
+
 restore_nextcloud() {
   step "Nextcloud"
 
@@ -1042,6 +1092,7 @@ echo -e "${BOLD}  Starting restore — $TOTAL_STEPS service(s)...${RESET}"
 [ "${SELECTED[gitea]}"           -eq 1 ] && restore_gitea
 [ "${SELECTED[gitea-runner]}"    -eq 1 ] && restore_gitea_runner
 [ "${SELECTED[ghost]}"           -eq 1 ] && restore_ghost
+[ "${SELECTED[romm]}"            -eq 1 ] && restore_romm
 [ "${SELECTED[nextcloud]}"       -eq 1 ] && restore_nextcloud
 [ "${SELECTED[immich]}"          -eq 1 ] && restore_immich
 [ "${SELECTED[jobiris]}"         -eq 1 ] && restore_jobiris

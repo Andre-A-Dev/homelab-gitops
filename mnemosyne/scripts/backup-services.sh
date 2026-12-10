@@ -61,6 +61,7 @@ declare -A SOURCE_PATHS=(
   [aegis]="/mnt/codex/syncthing/aegis"
   [gitea]="/mnt/codex/gitea/data"
   [ghost]="/mnt/codex/ghost/content"
+  [romm]="/mnt/codex/romm/data"
   [nextcloud]="/mnt/codex/nextcloud/data"
   [immich]="/mnt/codex/immich/upload"
   [grafana]="/mnt/codex/grafana"
@@ -79,6 +80,7 @@ DRIFT_IGNORE=(
   "/mnt/codex/nextcloud/db"    # captured by mariadb-dump
   "/mnt/codex/immich/db"       # captured by pg_dumpall
   "/mnt/codex/ghost/db"        # captured by mariadb-dump
+  "/mnt/codex/romm/db"         # captured by mariadb-dump
   "/mnt/codex/prometheus"      # not backed up by design — see the Prometheus
                                # section below for the full reasoning
   "/mnt/codex/loki"            # log storage; regenerates as logs come in
@@ -146,7 +148,7 @@ for arg in "$@"; do
       echo "  --only=<service>     Back up a single service only"
       echo "                       Services: vaultwarden, caddy, calibre, calibre-web,"
       echo "                                 kosync, syncthing, aegis, gitea, nextcloud,"
-      echo "                                 ghost, immich, grafana, jobiris,"
+      echo "                                 ghost, romm, immich, grafana, jobiris,"
       echo "                                 gitea-runner, exporters, stacks"
       echo "  --retention=<days>   Override the default retention period"
       exit 1
@@ -180,7 +182,7 @@ BOLD='\033[1m'
 RESET='\033[0m'
 
 # ── Step counter ───────────────────────────────────────────────────────────────
-TOTAL_STEPS=18
+TOTAL_STEPS=19
 CURRENT_STEP=0
 ERRORS=0
 
@@ -621,7 +623,7 @@ skipped_service() {
 # silently match nothing and skip every single service while still reporting
 # a clean run — that happened, and it's the most dangerous failure mode of
 # all: zero backups taken, exit code 0, "all steps completed successfully".
-VALID_SERVICES="vaultwarden caddy calibre calibre-web kosync syncthing aegis gitea ghost nextcloud immich grafana jobiris gitea-runner exporters pi-configs stacks"
+VALID_SERVICES="vaultwarden caddy calibre calibre-web kosync syncthing aegis gitea ghost romm nextcloud immich grafana jobiris gitea-runner exporters pi-configs stacks"
 if [ -n "$ONLY" ]; then
   MATCH=false
   for svc in $VALID_SERVICES; do
@@ -1050,6 +1052,74 @@ else
         fail "Ghost — DB dump failed (exit: $DB_EXIT)"
       elif [ "$ERRORS" -eq "$ERRORS_BEFORE" ]; then
         ok "Ghost DB saved (content unchanged)"
+      fi
+    fi
+  fi
+fi
+
+# RomM — the ROM library. Same shape as Ghost: the MariaDB dump runs every
+# night, the data archive (ROMs, saves and states, config.yml) follows change
+# detection. Saves live as files under assets/; the database holds the library
+# index, users and the device sync state. Covers and screenshots sit in a named
+# volume and are fetched again by a rescan, so they are not archived.
+step "RomM (DB dump + data)"
+CURRENT_SERVICE="romm"
+if ! should_run "romm"; then
+  skipped_service "RomM"
+else
+  # Derived from the Nextcloud path instead of another hardcoded home directory.
+  ENV_ROMM="${ENV_NEXTCLOUD%/nextcloud/.env}/romm/.env"
+  if [ ! -f "$ENV_ROMM" ]; then
+    fail "RomM — .env not found: $ENV_ROMM"
+  else
+    # shellcheck source=/dev/null
+    source "$ENV_ROMM"
+
+    ROMM_FILES=false
+    has_changed "romm" "${SOURCE_PATHS[romm]}" "romm-data.tar.gz" && ROMM_FILES=true
+
+    # Database name and user are hardcoded as "romm" in the stack's
+    # docker-compose.yml; only the password comes from .env.
+    # --single-transaction: consistent InnoDB snapshot without a table lock.
+    docker exec romm-db mariadb-dump \
+      --single-transaction \
+      -u romm -p"$ROMM_DB_PASSWORD" romm \
+      > "$BACKUP_DIR/$DATE/romm-db.sql" \
+      2> >(strip_ansi >> "$LOG")
+    DB_EXIT=$?
+    # An empty dump with exit 0 is a failure, not a success.
+    [ "$DB_EXIT" -eq 0 ] && [ ! -s "$BACKUP_DIR/$DATE/romm-db.sql" ] && DB_EXIT=99
+
+    if [ "$DB_EXIT" -ne 0 ]; then
+      log_file "  RomM DB dump failed (exit: $DB_EXIT)"
+    else
+      DB_SIZE=$(du -sh "$BACKUP_DIR/$DATE/romm-db.sql" | cut -f1)
+      log_file "  RomM DB dump size: $DB_SIZE"
+    fi
+
+    if [ "$ROMM_FILES" = true ]; then
+      if assert_source "RomM data" "${SOURCE_PATHS[romm]}"; then
+        run_tar tar -czf "$BACKUP_DIR/$DATE/romm-data.tar.gz" \
+          "${SOURCE_PATHS[romm]}/"
+        TAR_EXIT=$?
+
+        if [ "$DB_EXIT" -ne 0 ] || [ "$TAR_EXIT" -ne 0 ]; then
+          fail "RomM — DB dump or data archive failed (db:$DB_EXIT tar:$TAR_EXIT)"
+        elif assert_archive "RomM data" "$BACKUP_DIR/$DATE/romm-data.tar.gz"; then
+          record_archive_size "$BACKUP_DIR/$DATE/romm-data.tar.gz"
+          ok "RomM saved"
+          mark_backed_up "romm"
+        fi
+      fi
+    else
+      # skip() itself fails when no real archive is left to point at; ok() must
+      # not overwrite that status in the metrics.
+      ERRORS_BEFORE=$ERRORS
+      skip "RomM data" "romm-data.tar.gz"
+      if [ "$DB_EXIT" -ne 0 ]; then
+        fail "RomM — DB dump failed (exit: $DB_EXIT)"
+      elif [ "$ERRORS" -eq "$ERRORS_BEFORE" ]; then
+        ok "RomM DB saved (data unchanged)"
       fi
     fi
   fi
