@@ -38,7 +38,8 @@ HDD via USB, ext4). Run by `backup-services.timer` at 02:00.
 ```
 --force              Ignore change detection — back up all services
 --dry-run            Show what would run without writing anything
---only=<service>     Back up a single service
+--only=<service>     Back up a single service; writes no metrics, backup.prom
+                     keeps describing the last full run
 --overwrite          Write into today's backup if it already exists; with
                      --only, only that service's archives are replaced
 --no-cleanup         Skip retention pruning

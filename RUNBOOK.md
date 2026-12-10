@@ -67,10 +67,10 @@ sudo /usr/local/bin/backup-services.sh
 tail -50 /var/log/backup-services.log
 ```
 
-Back up a single service (e.g. after a config change mid-week):
+Back up a single service (e.g. after a config change mid-week). After 02:00 today's backup directory exists, so the run needs `--overwrite`; with `--only` it replaces only that service's archives. A `--only` run writes no metrics: `backup.prom` keeps describing the last full run.
 
 ```bash
-sudo /usr/local/bin/backup-services.sh --only=vaultwarden
+sudo /usr/local/bin/backup-services.sh --only=vaultwarden --overwrite --no-offsite
 ```
 
 Force all services regardless of change detection:

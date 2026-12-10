@@ -146,7 +146,7 @@ for arg in "$@"; do
       echo "  --overwrite          Write into today's backup if it already exists;"
       echo "                       with --only, only that service's archives are replaced"
       echo "  --no-offsite         Skip triggering the restic offsite service"
-      echo "  --only=<service>     Back up a single service only"
+      echo "  --only=<service>     Back up a single service only (writes no metrics)"
       echo "                       Services: vaultwarden, caddy, calibre, calibre-web,"
       echo "                                 kosync, syncthing, aegis, gitea, nextcloud,"
       echo "                                 ghost, romm, immich, grafana, jobiris,"
@@ -716,8 +716,12 @@ if [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
   echo -e "${RED}  ${FREE_GB}G free — need at least ${MIN_FREE_GB}G. Aborting to avoid corrupt backup.${RESET}"
   echo "  ERROR: Only ${FREE_GB}G free (minimum: ${MIN_FREE_GB}G). Aborting." >> "$LOG"
 
-  # Write a failure metric so Prometheus/Grafana/Alertmanager pick this up
+  # Write a failure metric so Prometheus/Grafana/Alertmanager pick this up.
+  # Not for --only runs: backup.prom describes the nightly run (see the
+  # metrics section at the end).
   TEXTFILE_DIR="/var/lib/node_exporter/textfile_collector"
+  BACKUP_PROM="$TEXTFILE_DIR/backup.prom"
+  [ -n "$ONLY" ] && BACKUP_PROM=/dev/null
   {
     echo "# HELP backup_last_success_timestamp Unix timestamp of last successful backup run"
     echo "# TYPE backup_last_success_timestamp gauge"
@@ -734,7 +738,7 @@ if [ "$FREE_GB" -lt "$MIN_FREE_GB" ]; then
     echo "# HELP backup_duration_seconds Duration of last backup run in seconds"
     echo "# TYPE backup_duration_seconds gauge"
     echo "backup_duration_seconds 0"
-  } > "$TEXTFILE_DIR/backup.prom"
+  } > "$BACKUP_PROM"
 
   exit 1
 fi
@@ -1524,6 +1528,15 @@ log "=== Backup finished: $(date) ==="
 
 # ── Prometheus Textfile Metrics ────────────────────────────────────────────────
 TEXTFILE_DIR="/var/lib/node_exporter/textfile_collector"
+# A --only run writes no metrics. backup.prom describes the nightly run; a
+# partial run replacing it dropped every other service's step status and
+# reset backup_last_success_timestamp, which resolved BackupStepFailed and
+# BackupStale for a failed night (#123).
+BACKUP_PROM="$TEXTFILE_DIR/backup.prom"
+if [ -n "$ONLY" ]; then
+  BACKUP_PROM=/dev/null
+  log "  Metrics: not written (--only run, backup.prom keeps the last full run)"
+fi
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))
 
@@ -1573,7 +1586,7 @@ DURATION=$((END_TIME - START_TIME))
   for service in "${!ARCHIVE_SIZES[@]}"; do
     echo "backup_archive_size_bytes{service=\"${service}\"} ${ARCHIVE_SIZES[$service]}"
   done
-} > "$TEXTFILE_DIR/backup.prom"
+} > "$BACKUP_PROM"
 
 # ── Trigger offsite (restic, decoupled) ─────────────────────────────────────
 # Fire-and-forget: restic runs as its own systemd service so its success or
