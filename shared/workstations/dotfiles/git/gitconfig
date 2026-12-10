@@ -1,0 +1,20 @@
+# Git user config for all workstations, linked to ~/.gitconfig by install.sh.
+# Identity (user.name, user.email) lives in ~/.gitconfig.local, not here:
+# this repo is mirrored publicly.
+
+[include]
+    path = ~/.gitconfig.local
+
+# GitHub identity for repos under ~/Projects/github/ (the public mirror).
+# Must stay below the include above: the later value wins.
+[includeIf "gitdir:~/Projects/github/"]
+    path = ~/.config/git/github.inc
+
+[diff]
+    tool = meld
+
+[difftool]
+    prompt = false
+
+[merge]
+    tool = meld
