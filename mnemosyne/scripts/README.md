@@ -74,7 +74,8 @@ Verifies the most recent backup (or `--date=YYYY-MM-DD` for a specific one).
 
 ```
 --date=<YYYY-MM-DD>  Verify a specific snapshot instead of the latest
---only=<service>     Verify a single service
+--only=<service>     Verify a single service; writes no metrics,
+                     backup_verify.prom keeps describing the last full run
 --quick              File existence + size only — skip tar -tzf integrity check
 --quiet              Print failures and warnings only
 ```

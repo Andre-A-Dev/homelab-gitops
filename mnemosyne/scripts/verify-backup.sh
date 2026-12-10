@@ -94,7 +94,7 @@ for arg in "$@"; do
       echo ""
       echo "Usage: verify-backup.sh [options]"
       echo "  --date=<YYYY-MM-DD>  Verify a specific backup instead of the latest"
-      echo "  --only=<service>     Verify a single service only"
+      echo "  --only=<service>     Verify a single service only (writes no metrics)"
       echo "                       Services: vaultwarden, caddy, calibre, calibre-web,"
       echo "                                 kosync, syncthing, aegis, gitea, nextcloud,"
       echo "                                 ghost, romm, immich, grafana, jobiris,"
@@ -686,7 +686,19 @@ echo ""
 # Written after every run so Grafana/Alertmanager always has fresh verify state.
 # Uses a separate file from backup-services.sh to avoid overwriting backup metrics.
 # TEXTFILE_DIR is defined in the configuration block at the top.
+# A --only run writes no metrics, like backup-services.sh --only: the file
+# describes the nightly verify, and a partial run replacing it set
+# backup_verify_fail_count from a single service, which raised or resolved
+# BackupVerifyFailed for the whole backup (#123).
 VERIFY_END_TIME=$(date +%s)
+VERIFY_PROM="$TEXTFILE_DIR/backup_verify.prom"
+if [ -n "$ONLY" ]; then
+  VERIFY_PROM=/dev/null
+  if [ "$QUIET" = false ]; then
+    echo -e "  ${CYAN}Metrics: not written (--only run, backup_verify.prom keeps the last full run)${RESET}"
+    echo ""
+  fi
+fi
 
 {
   echo "# HELP backup_verify_last_run_timestamp Unix timestamp of the last verify run"
@@ -713,7 +725,7 @@ VERIFY_END_TIME=$(date +%s)
   echo "# HELP backup_verify_quick Whether the last verify run used --quick mode (1) or full mode (0)"
   echo "# TYPE backup_verify_quick gauge"
   echo "backup_verify_quick $([ "$QUICK" = true ] && echo 1 || echo 0)"
-} > "$TEXTFILE_DIR/backup_verify.prom"
+} > "$VERIFY_PROM"
 
 # ── Final result ───────────────────────────────────────────────────────────────
 if [ "$FAIL" -gt 0 ]; then
