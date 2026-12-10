@@ -73,7 +73,10 @@
     "failIfUnavailable": true,
     "allowUnsandboxedCommands": false,
     "filesystem": {
-      "denyRead": ["~/", "/run/user"]
+      "denyRead": [
+        "~/",
+        "/run/user"
+      ]
     },
     "excludedCommands": [
       "ssh mnemosyne-ro *",
