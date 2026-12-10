@@ -1,7 +1,8 @@
 # mnemosyne/scripts
 
 Host scripts for Mnemosyne (Raspberry Pi 5). All are symlinked to
-`/usr/local/bin/` and run as root unless noted.
+`/usr/local/bin/` and run as root unless noted; `dyndns-metrics.sh` is a
+copy (see there).
 
 Textfile-collector scripts write to
 `/var/lib/node_exporter/textfile_collector/` where Node Exporter picks them up
@@ -177,6 +178,38 @@ Status codes in metrics: `0` = up to date, `1` = update available,
 One-liner: dumps `tailscale debug metrics` atomically to `tailscale.prom`. Run
 from cron.
 
+### `dyndns-metrics.sh`
+
+Asks deSEC's authoritative servers (`ns1.desec.io`, fallback
+`ns2.desec.org`) for the A and AAAA records of the DynDNS name and writes
+`dyndns.prom`. Not via Pi-hole, which answers with the LAN address. The
+alert group `dyndns` compares the A record with the FritzBox WAN address
+from fritz-exporter: a failing FritzBox update only matters at the next IP
+change and otherwise shows only in the FritzBox's event log. On failure
+the script keeps the previous file and exits 1. Needs `dig`.
+
+```bash
+dyndns-metrics.sh --print    # print the metrics, write nothing
+```
+
+```
+dyndns_record_info{name,type="A|AAAA",ip_address}   1 per record
+dyndns_records{name,type="A|AAAA"}                  number of records
+dyndns_last_success_timestamp_seconds{name}
+```
+
+Run by `../systemd/dyndns-metrics.timer` every 5 minutes, as root, so the
+script is a **copy** in `/usr/local/bin/`, not a link: root must not run a
+file the login user can change. A changed script needs the copy again:
+
+```bash
+cd ~/homelab-infra
+sudo install -m 755 mnemosyne/scripts/dyndns-metrics.sh /usr/local/bin/
+sudo install -m 644 mnemosyne/systemd/dyndns-metrics.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now dyndns-metrics.timer
+```
+
 ### `deploy-handler.sh` (`deploy.prom`)
 
 Besides its job (see `wiki/Workflow.md`), the deploy handler writes the last
@@ -229,6 +262,7 @@ systemd timers in `../systemd/` run the scheduled jobs; check them with
 | `drift-check.timer` | daily 06:30 | `drift_check.py` |
 | `fan-metrics.timer` | every 30 s | `fan-metrics.sh` |
 | `container-update-metrics.timer` | 5 min after boot, then every 24 h | `container-update-metrics.sh` |
+| `dyndns-metrics.timer` | 2 min after boot, then every 5 min | `dyndns-metrics.sh` |
 
 Only `tailscale-metrics.sh` still runs from root's cron, twice a minute: one
 entry as is, one behind `sleep 30 &&` (`journalctl -t CRON` shows both).

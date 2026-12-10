@@ -64,6 +64,7 @@ All scripts write atomically: output goes to a `.tmp` file first, then `mv` repl
 | `restic_offsite_unit.prom`, `restic_maintenance_unit.prom` | Mnemosyne | `restic-unit-metrics.sh` (`ExecStopPost=`) | After each run |
 | `container_updates.prom` | Mnemosyne | `container-update-metrics.sh` | systemd timer, every 24 h |
 | `deploy.prom` | Mnemosyne | `deploy-handler.sh` | Each deploy (not a noop) |
+| `dyndns.prom` | Mnemosyne | `dyndns-metrics.sh` | `dyndns-metrics.timer`, every 5 min |
 | `fan.prom` | Mnemosyne | `fan-metrics.sh` | systemd timer, every 30 s |
 | `rack_display.prom` | Mnemosyne | Rack display client (`rack-display-client.service`) | While the client runs |
 | `tailscale.prom` | Mnemosyne | `tailscale-metrics.sh` | Root cron, every 30 s |
@@ -173,7 +174,7 @@ Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashb
 
 ## Alert rules
 
-75 rules in 14 groups, all evaluated by Prometheus. The rule names, expressions and thresholds live only in the rule files.
+78 rules in 15 groups, all evaluated by Prometheus. The rule names, expressions and thresholds live only in the rule files.
 
 | File | Group | Covers | Rules |
 |---|---|---|---|
@@ -182,6 +183,7 @@ Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashb
 | `alerts.yml` | `system-update` | Update overdue or failed, failed units, reboot pending, `UpdateWindowToday` reminder | 5 |
 | `alerts.yml` | `pull-deploy` | Pull-deploy hosts: no successful `git pull` for an hour, checkout with local commits or edits | 2 |
 | `alerts.yml` | `uptime` | Blackbox probes: `ServiceDown`, slow responses | 2 |
+| `alerts.yml` | `dyndns` | Public A record at deSEC differs from the FritzBox WAN IPv4, an AAAA record exists, the check itself fails | 3 |
 | `alerts.yml` | `containers` | Docker healthcheck failing for 15 minutes (`ContainerUnhealthy`) | 1 |
 | `alerts.yml` | `pihole` | Pi-hole Exporter without data, high block rate | 2 |
 | `alerts.yml` | `netatmo` | Netatmo Exporter without data | 1 |

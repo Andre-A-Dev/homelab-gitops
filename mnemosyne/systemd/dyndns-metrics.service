@@ -1,0 +1,19 @@
+# dyndns-metrics: public DNS records of the DynDNS name as Prometheus
+# textfile metrics, see mnemosyne/scripts/README.md "dyndns-metrics.sh".
+#
+# Root, since the textfile directory is not writable for a system user;
+# hence the script is a root-owned copy in /usr/local/bin, not a link into
+# the checkout: root must not run a file the login user can change.
+[Unit]
+Description=Public DynDNS records for Prometheus (dyndns-metrics)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dyndns-metrics.sh
+ProtectSystem=strict
+ReadWritePaths=/var/lib/node_exporter/textfile_collector
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

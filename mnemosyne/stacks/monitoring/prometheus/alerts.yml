@@ -281,6 +281,66 @@ groups:
       summary: "Slow response time: {{ $labels.instance }}"
       description: "{{ $labels.instance }} is taking over 2 seconds to respond."
 
+# -- DynDNS ------------------------------------------------------------------
+# dyndns-metrics.sh (Mnemosyne, timer every 5 minutes) asks deSEC's
+# authoritative servers for the public records of the DynDNS name; the
+# FritzBox WAN address comes from fritz-exporter. A failing FritzBox update
+# shows only in the FritzBox's own event log, and only matters at the next
+# IP change: then the public names point at a stale address. The blackbox
+# probes cannot see it, they resolve through Pi-hole to the LAN address.
+- name: dyndns
+  rules:
+
+  # The FritzBox updates deSEC right after a reconnect and the TTL is 60 s,
+  # so 15 minutes on top of the 5-minute timer leave ample room. The
+  # `and on()` guard keeps a missing or reconnecting WAN series from turning
+  # the record into a mismatch; ExporterDown covers the exporter itself.
+  - alert: DynDnsRecordStale
+    expr: |
+      (
+        (
+          dyndns_record_info{type="A"}
+            unless on(ip_address)
+          fritz_wan_connection_info{instance="fritzbox-home",connection_name="internet",stack="ipv4",state="connected"}
+        )
+        or dyndns_records{type="A"} == 0
+      )
+      and on()
+      fritz_wan_connection_info{instance="fritzbox-home",connection_name="internet",stack="ipv4",state="connected"}
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "DynDNS: {{ $labels.name }} does not point at the WAN address"
+      description: "deSEC answers {{ if $labels.ip_address }}{{ $labels.ip_address }}{{ else }}no A record{{ end }}, the FritzBox WAN IPv4 is different. The public sites are unreachable from outside. See RUNBOOK \"Fix a stale DynDNS record\"."
+
+  # The FritzBox update URL ends in `&myipv6=`, which deletes the AAAA. An
+  # AAAA would send IPv6 clients to the FritzBox itself, and Caddy listens
+  # on IPv4 only (wiki Caddy).
+  - alert: DynDnsAaaaRecord
+    expr: dyndns_records{type="AAAA"} > 0
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "DynDNS: {{ $labels.name }} has {{ $value }} AAAA record(s)"
+      description: "The public names must have no AAAA. Check the FritzBox DynDNS update URL (must end in &myipv6=) and delete the AAAA at deSEC. See RUNBOOK \"Fix a stale DynDNS record\"."
+
+  # Covers deSEC unreachable, a failing script and a timer that stopped (the
+  # timestamp no longer moves). absent() also catches a lost file; after
+  # the first push it fires until the timer is installed (mnemosyne/README.md
+  # "systemd/").
+  - alert: DynDnsCheckFailing
+    expr: |
+      time() - dyndns_last_success_timestamp_seconds > 1800
+      or absent(dyndns_last_success_timestamp_seconds)
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "DynDNS check: no valid answer from deSEC for 30+ minutes"
+      description: "dyndns-metrics.sh on Mnemosyne has not written dyndns.prom. Check `systemctl status dyndns-metrics.timer` and `journalctl -u dyndns-metrics.service`."
+
 # -- Containers --------------------------------------------------------------
 # Docker does not restart an unhealthy container: it keeps running and only
 # its health status says it is broken (notify_push hangs this way from time

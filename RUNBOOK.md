@@ -825,6 +825,33 @@ for t in data['data']['activeTargets']:
 
 ---
 
+## Fix a stale DynDNS record
+
+`DynDnsRecordStale`: the public A record of `<domain>` at deSEC differs from the FritzBox WAN IPv4, so the public sites are unreachable from outside. `DynDnsAaaaRecord`: the name has an AAAA record, which must not exist. The FritzBox updates deSEC itself (Internet → Freigaben → DynDNS) and reports failures only in its event log (System → Ereignisse), e.g. hourly `DynDNS-Fehler: Der DynDNS-Anbieter meldet Fehler 0`.
+
+Compare record and WAN address on Mnemosyne. Ask deSEC directly: Pi-hole answers with the LAN address by design.
+
+```bash
+dig +short A <domain> @ns1.desec.io
+dyndns-metrics.sh --print
+curl -s localhost:9090/api/v1/query --data-urlencode 'query=fritz_wan_connection_info{instance="fritzbox-home",connection_name="internet",stack="ipv4"}' | grep -o '"ip_address":"[^"]*"'
+```
+
+In the deSEC web interface, the token list shows when the FritzBox token was last used. Long ago means the FritzBox's updates do not reach deSEC authenticated. Test the token from a workstation (fish; the token stays out of the history; the request writes the current address and deletes any AAAA, nothing else):
+
+```fish
+read -s -P 'deSEC token: ' tok; curl -sS -u "<domain>:$tok" -w '\nHTTP %{http_code}\n' 'https://update.dedyn.io/?hostname=<domain>&myip=<WAN IPv4>&myipv6='; set -e tok
+```
+
+- `good` and HTTP 200: token and deSEC work, the problem is on the FritzBox side. Enter the token again as the FritzBox DynDNS password.
+- HTTP 401: the token is invalid.
+
+deSEC shows a token's secret only once. If it is not in the password manager, create a new token (advanced settings empty), store it, test it as above, enter it in the FritzBox and delete the old token. Never delete the domain itself: deSEC has suspended new `.dedyn.io` registrations (December 2026), a deleted name cannot be registered again.
+
+The FritzBox update URL must be `https://update.dedyn.io/?hostname=<domain>&myip=<ipaddr>&myipv6=`. The empty `myipv6=` deletes the AAAA; `<ip6addr>` would publish the FritzBox's own IPv6 address, and leaving the parameter out publishes the address of the connection. Caddy listens on IPv4 only (wiki `Caddy.md`).
+
+---
+
 ## Mnemosyne full reboot
 
 ```bash

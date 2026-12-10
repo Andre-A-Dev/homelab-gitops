@@ -49,6 +49,7 @@ restart or `enable --now` the unit.
 | `*.service.d/healthchecks.conf` | Healthchecks.io start and result pings of the four units above |
 | `fan-metrics.{service,timer}` | `fan-metrics.sh`, every 30 s |
 | `container-update-metrics.{service,timer}` | `container-update-metrics.sh`, 5 min after boot, then every 24 h |
+| `dyndns-metrics.{service,timer}` | `dyndns-metrics.sh`, every 5 min; the script is a copy, see `scripts/README.md` |
 | `drift-check.{service,timer}` | `drift_check.py`, daily 06:30, report only |
 | `smartctl-exporter.service` | Native smartctl Exporter (disk health) |
 | `rack-display-client.service` | Rack panel client, see `stacks/rack-display/` |
