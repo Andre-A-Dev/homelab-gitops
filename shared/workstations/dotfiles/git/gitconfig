@@ -5,9 +5,10 @@
 [include]
     path = ~/.gitconfig.local
 
-# GitHub identity for repos under ~/Projects/github/ (the public mirror).
-# Must stay below the include above: the later value wins.
-[includeIf "gitdir:~/Projects/github/"]
+# GitHub identity for repos under ~/Projects/Github/ (the public mirror).
+# Must stay below the include above: the later value wins. gitdir matches
+# case-sensitively, so the folder name must match exactly.
+[includeIf "gitdir:~/Projects/Github/"]
     path = ~/.config/git/github.inc
 
 [diff]

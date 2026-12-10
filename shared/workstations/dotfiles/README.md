@@ -5,7 +5,7 @@ All files are linked into place by [`../install.sh`](../README.md#installsh).
 | Path | Purpose |
 |---|---|
 | [`ssh_config`](ssh_config) | SSH client config covering all homelab hosts (private, not in the public mirror) |
-| [`git/gitconfig`](git/gitconfig) | Git config, linked to `~/.gitconfig`: Meld as diff and merge tool, includes `~/.gitconfig.local` for the identity and, for repos under `~/Projects/github/`, `~/.config/git/github.inc` for the GitHub identity (both kept out of the repo) |
+| [`git/gitconfig`](git/gitconfig) | Git config, linked to `~/.gitconfig`: Meld as diff and merge tool, includes `~/.gitconfig.local` for the identity and, for repos under `~/Projects/Github/`, `~/.config/git/github.inc` for the GitHub identity (both kept out of the repo) |
 | [`fish/functions/alertmanager-tunnel.fish`](fish/functions/alertmanager-tunnel.fish) | `alertmanager-tunnel [host]`: SSH tunnel to Alertmanager (`http://localhost:19093`) for silences, since `alertmanager.home` is read-only. Host defaults to `mnemosyne`, away from home `mnemosyne-ts` |
 | [`fish/functions/eos-panel.fish`](fish/functions/eos-panel.fish) | `eos-panel on\|off\|status [host]`: turn the Eos desk panel off (marker file `~/.config/desk-display.off`, client stopped, backlight 0, stays off through reboots and deploys) and on again. Host defaults to `eos`, away from home `eos-ts`; see `eos/README.md` "Service" |
 | [`fish/functions/homelab-keys.fish`](fish/functions/homelab-keys.fish) | `homelab-keys open [main\|backup]` / `homelab-keys close`: open and lock the offline key stick at `/mnt/keys`, see RUNBOOK "Offline key stick" |
