@@ -81,6 +81,7 @@ BOOT_PARTS = ("clock", "date", "calendar", "climate0", "climate1", "climate2", "
 # one after the other.
 BOOT_STAGGER = {"date": 0.1, "climate1": 0.12, "climate2": 0.24, "footer": 0.3}
 GLOW_FPS = 30                       # the glow drifts slowly; 60 would only cost
+TWINKLE_FPS = 10                    # the peek's stars dim over seconds
 PAGES = ("home", "homelab")
 # Vitotronic operating mode (viessmann_operating_mode_m1). The heating page
 # joins PAGES only in the modes that heat: in summer the controller runs on
@@ -905,8 +906,11 @@ class Painter:
         # Tap targets of the frame just drawn: (rect, action) for App.press.
         self.hits: list[tuple[pygame.Rect, tuple]] = []
         self._icons: dict[tuple, pygame.Surface] = {}
-        # The night peek's sky, per palette: (sprite, position), see stars().
-        self._stars: dict[tuple, list[tuple[pygame.Surface, pygame.Rect]]] = {}
+        # The night peek's sky of the current night and palette: (sprite,
+        # position, twinkle period as a share of twinkle_s or 0, phase),
+        # see stars(). twinkle_s: animation.twinkle, 0 a still sky.
+        self._stars: dict[tuple, list[tuple[pygame.Surface, pygame.Rect, float, float]]] = {}
+        self.twinkle_s = 0.0
         self._mids: dict[str, int] = {}
         # Trend lines per overlay: name -> (history, key, layers), see trend_lines().
         self._trends: dict[str, tuple] = {}
@@ -2089,7 +2093,7 @@ class Painter:
         day = datetime.combine(wake.date(), dtime())
         first = state.first_on(day, f.wall)
         if first is None:
-            self.stars(drawn)
+            self.stars(drawn, f)
             return                        # no calendar; the day screens say so
         label = "Today" if day.date() == f.wall.date() else f"{day:%a}"
         if first is False:
@@ -2100,28 +2104,35 @@ class Painter:
             line = f"{when}  ·  {event.get('title', '?')}"
         drawn.append(self.text("date", line, t.muted, (mid, y + 64), "midtop",
                                max_width=self.width - 256))
-        self.stars(drawn)
+        self.stars(drawn, f)
 
-    # The night peek's sky: a fixed seed, the same sky every night. Diameters
-    # in px with their weights, at least 2: in a mock at full brightness
-    # even 2 px stars barely showed. No star within STAR_MARGIN of the text
-    # or moon.
+    # The night peek's sky: a new one each night, the same all night.
+    # Diameters in px with their weights, at least 2: in a mock at full
+    # brightness even 2 px stars barely showed. No star within STAR_MARGIN
+    # of the text or moon. A twinkling star dims to 1 - STAR_DIP and back:
+    # never out, never brighter than when still.
     STAR_COUNT = 70
-    STAR_SEED = 7
     STAR_SIZES = ((2.0, 6), (3.0, 3), (5.0, 1))
     STAR_MARGIN = 28
+    STAR_DIP = 0.4
 
-    def stars(self, keep_out: list[pygame.Rect]) -> None:
+    def stars(self, keep_out: list[pygame.Rect], f: Frame) -> None:
         """Stars around the drawn rects keep_out (the frame is already
         filled with bg; none overlaps the text, so drawing them last is
         drawing them behind). Mostly faint warm white, one in six cool.
-        Each drawn once at 4x and scaled down for a soft edge, cached per
-        palette."""
+        About one in four twinkles, the brighter ones more likely: each on
+        its own cosine, 2/3 to 4/3 of twinkle_s long, at its own phase, so
+        only a few dim at any moment. Each drawn once at 4x and scaled down
+        for a soft edge, cached for the night and palette."""
         t = self.t
-        key = (t.name, tuple(t.star), tuple(t.star_faint),
+        # Seeded with the date the night began: the wall clock less the
+        # night's end time (23:30 and 03:00 give the same evening).
+        end = f.night[1]
+        night = (f.wall - timedelta(hours=end.hour, minutes=end.minute)).date()
+        key = (night, t.name, tuple(t.star), tuple(t.star_faint),
                tuple(t.star_cool), tuple(t.star_cool_faint))
         if key not in self._stars:
-            rng = random.Random(self.STAR_SEED)
+            rng = random.Random(night.toordinal())
             sizes, weights = zip(*self.STAR_SIZES)
             sky = []
             for _ in range(self.STAR_COUNT):
@@ -2133,17 +2144,30 @@ class Painter:
                 low, high = ((t.star_cool_faint, t.star_cool) if rng.random() < 1 / 6
                              else (t.star_faint, t.star))
                 colour = tuple(round(a + (b - a) * share) for a, b in zip(low, high))
+                # Drawn whether the star twinkles or not: the sky stays the
+                # same with animation.twinkle switched off.
+                twinkles = rng.random() < 0.15 + 0.35 * share
+                period = rng.uniform(2 / 3, 4 / 3) if twinkles else 0.0
+                phase = rng.uniform(0, 2 * math.pi)
                 side = math.ceil(d) + 2
                 big = pygame.Surface((4 * side, 4 * side), pygame.SRCALPHA)
                 pygame.draw.circle(big, colour, (2 * side, 2 * side), 2 * d)
                 sprite = pygame.transform.smoothscale(big, (side, side))
-                sky.append((sprite, sprite.get_rect(center=(round(x), round(y)))))
-            self._stars[key] = sky
+                sky.append((sprite, sprite.get_rect(center=(round(x), round(y))),
+                            period, phase))
+            self._stars = {key: sky}      # last night's sky is not needed again
         blocked = [rect.inflate(2 * self.STAR_MARGIN, 2 * self.STAR_MARGIN)
                    for rect in keep_out]
-        for sprite, rect in self._stars[key]:
-            if rect.collidelist(blocked) < 0:
-                self.s.blit(sprite, rect)
+        for sprite, rect, period, phase in self._stars[key]:
+            if rect.collidelist(blocked) >= 0:
+                continue
+            if period and self.twinkle_s:
+                # 0 at full brightness, 1 at the deepest dip; the cosine eases
+                # in and out by itself.
+                dip = (1 - math.cos(2 * math.pi * f.now / (period * self.twinkle_s)
+                                    + phase)) / 2
+                sprite.set_alpha(round(255 * (1 - self.STAR_DIP * dip)))
+            self.s.blit(sprite, rect)
 
     def moon(self, phase: float, size: int) -> pygame.Surface:
         """The moon at phase (moon_phase) as seen from the northern
@@ -3485,6 +3509,8 @@ class App:
         self.reveal_buffer = self.surface.copy()
         self.wake_s = parse_duration(config.get("animation.wake"), 0.25)
         self.dim_s = parse_duration(config.get("animation.dim"), 1.5)
+        # The night peek's stars, at TWINKLE_FPS while the peek shows.
+        self.painter.twinkle_s = parse_duration(config.get("animation.twinkle"), 6.0)
         self.glow_at: tuple[tuple[int, int], float] | None = None
         # The touch glow's trail, (position, time) points along the finger's
         # way, and where the next one starts from: only while a finger that
@@ -4865,6 +4891,12 @@ class App:
             return self.focus_fps
         return 0.0
 
+    def twinkling(self) -> bool:
+        """The night peek's stars twinkle: its rest frames come at
+        TWINKLE_FPS instead of once a second, input still polled at
+        IDLE_POLL_HZ."""
+        return self.mode == NIGHT_PEEK and self.painter.twinkle_s > 0
+
     def animating(self, now: float) -> bool:
         """The whole frame must be drawn anew at the loop's rate."""
         return (self.moving(now)
@@ -4962,7 +4994,11 @@ class App:
                         startup_mark("first frame")
                         LOG.info("start-up, seconds since boot: %s",
                                  ", ".join(f"{step} {at:.1f}" for step, at in STARTUP.items()))
-                    drawn, next_frame = key, now + IDLE_FRAME_S
+                    # Twinkling: half a poll early, as for the glow below; an
+                    # exact 100 ms would slip to the third 20 Hz poll by jitter.
+                    drawn, next_frame = key, now + (
+                        1 / TWINKLE_FPS - 0.5 / IDLE_POLL_HZ if self.twinkling()
+                        else IDLE_FRAME_S)
                     next_glow = now + (1 / glow_fps if glow_fps else 0.0)
                     if self.power_request:
                         # After "Shutting down…" is on the panel.

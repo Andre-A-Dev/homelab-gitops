@@ -121,11 +121,12 @@ the day the night ends on (at 23:30 tomorrow, at 03:00 today), a timed
 one before an all-day one ("Wed 09:30 · Team stand-up"), "Wed · nothing
 planned" if there is none, no line without calendar data.
 
-Around it a still sky: 70 stars from a fixed seed (the same every night),
-2–5 px across (smaller barely shows at this level), mostly faint warm white
-between `muted` and the clock in luminance, one in six cool white, none
-within 28 px of the text or the moon. Drawn once per palette and cached,
-no twinkle.
+Around it a sky of 70 stars, a new one each night and the same all night
+(seeded with the date the night began), 2–5 px across (smaller barely
+shows at this level), mostly faint warm white between `muted` and the
+clock in luminance, one in six cool white, none within 28 px of the text
+or the moon. Drawn once per night and palette and cached. About one in
+four twinkles (`twinkle` below).
 
 Animations (`animation.*` in `desk.yml`, 0 disables each;
 `display.animation_fps`
@@ -143,6 +144,7 @@ change, input polled at 20 Hz):
 | `close`| closing any of them and the power dialog's next step: the old frame fades out over the new one, the same way, 250 ms | — |
 | `dialog`| the power and focus dialogs: shade darkens, panel fades in and grows from 96 %, 220 ms | — |
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
+| `twinkle` | night peek: a twinkling star dims to 60 % and back on a cosine, each on its own cycle of 4–8 s (2/3 to 4/3 of 6 s) and phase, so only a few dim at a time; the peek's rest frames come at 10 fps instead of 1, input still at 20 Hz | peek only |
 
 Behind the `ACTIVE` swipe pages (also under the power and focus dialogs and,
 faintly, the notification centre, not behind
@@ -851,7 +853,11 @@ Still open:
   default in `desk.yml`, and whether
   `fc-match 'IBM Plex Sans:style=Light'` resolves to the Light file.
 - Night peek stars: from the bed, whether the faint 2 px ones still show
-  and none outshines the clock (`Painter.STAR_SIZES`, `theme_night.star*`).
+  and none outshines the clock (`Painter.STAR_SIZES`, `theme_night.star*`);
+  whether the twinkle runs smooth below 5 %, where the GPU-dimmed frame
+  has fewer levels left (`Painter.STAR_DIP`, `animation.twinkle`); and
+  the peek's CPU from the client metrics (its twinkle frames count as
+  `still`).
 - Idle input poll (`IDLE_POLL_HZ`, 20): a touch at rest waits up to 50 ms
   before glow or slide start. 60 Hz would cut that to ~17 ms for some idle
   CPU; nothing feels sluggish so far, check again if it does.

@@ -405,6 +405,11 @@ animation:
   # (also to the 5 % of a night peek), down when dimming. Full-range times.
   wake: 250ms
   dim: 1.5s
+  # Night peek: about one star in four slowly dims to 60 % and back, each
+  # on its own cycle of 2/3 to 4/3 of this, so only a few dim at a time.
+  # Its rest frames come at 10 fps instead of once a second, only while the
+  # peek shows. 0: a still sky.
+  twinkle: 6s
   # Boot screen: glow and wordmark come up from dark (backlight 0 to
   # brightness.boot), then the wordmark hands over to the skeleton layout.
   # 0 starts straight with the skeleton.
