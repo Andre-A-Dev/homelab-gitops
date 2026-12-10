@@ -14,6 +14,13 @@ vault note `Desk_Display.md`.
 | Panel    | Raspberry Pi Touch Display 2, 7", landscape 1280x720, DSI |
 | Case     | printed on Pygmalion, PETG, Pi on the panel's back       |
 
+![Eos, home page: clock, next appointments and room climate](../docs/screenshots/eos-active-home.png)
+
+![Eos, homelab page: hosts and firing alerts](../docs/screenshots/eos-active-homelab.png)
+
+Rendered from the mock state, not photographed (see "Run on a
+workstation").
+
 ## desk-display
 
 `desk-display/desk_client.py` — pygame client, draws everything locally from
@@ -262,6 +269,21 @@ Arch):
 DESK_DISPLAY_STATE=file://$PWD/eos/desk-display/mock_state.json \
 .venv/bin/python3 eos/desk-display/desk_client.py --snapshot /tmp/desk
 ```
+
+The two images at the top of this README are `active-home` and
+`active-homelab` from these snapshots, as PNG without metadata
+(ImageMagick; where pygame writes PNG, the source ends in `.png`):
+
+```bash
+for name in active-home active-homelab; do
+  magick /tmp/desk/$name.bmp -strip docs/screenshots/eos-$name.png
+done
+```
+
+Only from `mock_state.json`, never from live data: the public export
+sanitizes text, not pixels. Replace them only when a screen changes
+visibly; the background glow differs a little on every render, so a new
+render is always a new binary in the history.
 
 Colours: all in `theme` in `desk.yml` (accent is teal), the light
 palette of `ACTIVE` in `theme_light` (accent berry, touch glow gold),
