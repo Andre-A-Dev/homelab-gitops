@@ -214,7 +214,7 @@ Pull the newest backup day out of the restic repository onto a new drive mounted
 1. Install the OS on the NVMe boot SSD; mount the data SSD (`/mnt/codex`, `/mnt/vault`) and the backup drive (`/mnt/backup`) by UUID
 2. Copy the repo from a workstation checkout to `~/homelab-infra`: Gitea runs on Mnemosyne and is not up yet
 3. Restore symlinks: `ln -s ~/homelab-infra/mnemosyne/stacks ~/stacks`
-4. Restore the stack configs (`sudo ~/homelab-infra/mnemosyne/scripts/restore-services.sh`, item 16): `stacks-config.tar.gz` holds every stack's `.env`
+4. Restore the stack configs (`sudo ~/homelab-infra/mnemosyne/scripts/restore-services.sh`, item 17): `stacks-config.tar.gz` holds every stack's `.env`
 5. Data SSD lost as well: follow Scenario B from step 3. Data SSD intact: start the stacks (Scenario B, step 4)
 
 Expected downtime: ~1 day (delivery) + 2–3 hours rebuild.
