@@ -2107,12 +2107,12 @@ class Painter:
         self.stars(drawn, f)
 
     # The night peek's sky: a new one each night, the same all night.
-    # Diameters in px with their weights, at least 2: in a mock at full
-    # brightness even 2 px stars barely showed. No star within STAR_MARGIN
-    # of the text or moon. A twinkling star dims to 1 - STAR_DIP and back:
-    # never out, never brighter than when still.
+    # Diameters in px with their weights: 2/3/5 px read too small on the
+    # panel, 4/6/10 made discs of the big ones in a mock. No star within
+    # STAR_MARGIN of the text or moon. A twinkling star dims to
+    # 1 - STAR_DIP and back: never out, never brighter than when still.
     STAR_COUNT = 70
-    STAR_SIZES = ((2.0, 6), (3.0, 3), (5.0, 1))
+    STAR_SIZES = ((3.0, 6), (4.5, 3), (7.5, 1))
     STAR_MARGIN = 28
     STAR_DIP = 0.4
 

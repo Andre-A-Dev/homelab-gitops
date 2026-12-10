@@ -122,8 +122,8 @@ one before an all-day one ("Wed 09:30 · Team stand-up"), "Wed · nothing
 planned" if there is none, no line without calendar data.
 
 Around it a sky of 70 stars, a new one each night and the same all night
-(seeded with the date the night began), 2–5 px across (smaller barely
-shows at this level), mostly faint warm white between `muted` and the
+(seeded with the date the night began), 3–7.5 px across (2–5 px read too
+small on the panel), mostly faint warm white between `muted` and the
 clock in luminance, one in six cool white, none within 28 px of the text
 or the moon. Drawn once per night and palette and cached. About one in
 four twinkles (`twinkle` below).
@@ -852,7 +852,7 @@ Still open:
   plus the frame dimmed) is dark enough and still reads, then set it as the
   default in `desk.yml`, and whether
   `fc-match 'IBM Plex Sans:style=Light'` resolves to the Light file.
-- Night peek stars: from the bed, whether the faint 2 px ones still show
+- Night peek stars: from the bed, whether the faint 3 px ones still show
   and none outshines the clock (`Painter.STAR_SIZES`, `theme_night.star*`);
   whether the twinkle runs smooth below 5 %, where the GPU-dimmed frame
   has fewer levels left (`Painter.STAR_DIP`, `animation.twinkle`); and
