@@ -562,7 +562,9 @@ not count. Without fresh data there are no figures. Each alert names how
 long it has fired ("40 min", "6 h", "3 d") on its name's line.
 
 A tap on a host row opens its last 24 h (`host` overlay): CPU, RAM and the
-hottest sensor drawn like the system trends. The collector fetches them at
+hottest sensor drawn like the system trends. Each row's tap target is its
+own strip, centred on its line, not the usual 96 px: grown, the lower part
+of a row opened the next host. The collector fetches the history at
 once (`Collector.request_host_history`), the panel says "Loading …" until
 then, and keeps the copy for `source.history_refresh`; a failed fetch shows
 "No history" and is asked again on the next tap. `host_history` is

@@ -1371,7 +1371,9 @@ class Painter:
             self.dot(colour, (box.x + 10, y + 20), ring=f.stale)
             self.text("host", name, self.t.text, (box.x + 34, y),
                       max_width=names_end - box.x - 34)
-            self.hit(pygame.Rect(box.x, y, box.w, pitch), ("host", name))
+            # The row's strip, centred on its line like the dot.
+            self.hit(pygame.Rect(box.x, y + 20 - pitch // 2, box.w, pitch), ("host", name),
+                     grow=False)
             if host.get("state") != "up":
                 continue
             for (_, key), right in zip(columns, rights):
