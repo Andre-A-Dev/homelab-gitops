@@ -54,11 +54,11 @@ boot).
 |---|---|---|
 | Pi server | `hephaestus` (smallest) or `boreas` | repo checkout via a read-only Gitea deploy key (never an account key), webhook handler + 15-min `gitea-pull` cron, apticron symlink, `system-update` + `/etc/system-update.conf`, Node Exporter, `setup-claude-ro.sh`, `10-no-password.conf`, emergency key, place in `update-hosts.sh` order |
 | Kubernetes node | `daidalos` | `daidalos/scripts/bootstrap.sh`, `daidalos/README.md`, `.claude/rules/kubernetes.md` |
-| CachyOS workstation | `Proteus` | RUNBOOK "Set up Claude Code read-only SSH" (workstation part), Caddy root CA, claude-ro kubeconfig, Node Exporter target with `ephemeral: "true"`, rack display, dashboard |
+| CachyOS workstation | `Proteus` | RUNBOOK "Set up Claude Code read-only SSH" (workstation part), Caddy root CA, claude-ro kubeconfig, Node Exporter target with `ephemeral: "true"`, Eos tile (the rack display shows servers only), dashboard |
 | Pi-based workstation | `Proteus` | like a workstation; monitoring is optional and set up by hand |
 
 The planned machines: Theseus, a Framework 13 Pro (CachyOS workstation, own
-folder created by the user later, replaces Proteus) and the ClockworkPi uConsole
+folder created by the user later, replaces Proteus) and Pandora, the ClockworkPi uConsole
 (workstation on Raspberry Pi hardware, arm64: check tool support; light
 monitoring optional, not automated).
 
