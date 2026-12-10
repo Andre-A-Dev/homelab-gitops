@@ -67,7 +67,7 @@ sudo /usr/local/bin/backup-services.sh
 tail -50 /var/log/backup-services.log
 ```
 
-Back up a single service (e.g. after a config change mid-week). After 02:00 today's backup directory exists, so the run needs `--overwrite`; with `--only` it replaces only that service's archives. A `--only` run writes no metrics: `backup.prom` keeps describing the last full run.
+Back up a single service (e.g. after a config change mid-week). After 02:00 today's backup directory exists, so the run needs `--overwrite`; with `--only` it replaces only that service's archives. A `--only` run writes no metrics: `backup.prom` keeps describing the last full run. Between 00:00 and 02:00 it is the other way round: a `--only` run creates today's directory, and the nightly run aborts on it (`already exists`, alert `BackupUnitFailed`). Then run the full backup by hand with `--overwrite`. The alert stays until the next nightly run succeeds: only the systemd unit writes `backup_services_unit_success`, a manual run does not.
 
 ```bash
 sudo /usr/local/bin/backup-services.sh --only=vaultwarden --overwrite --no-offsite
