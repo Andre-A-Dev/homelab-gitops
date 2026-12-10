@@ -698,10 +698,23 @@ Applications, name `eos-desk-display`, revocable for Eos alone), scopes
 
 | Field           | Value                                                          |
 |-----------------|----------------------------------------------------------------|
-| `columns`       | per board column, in board order: `title`, `open`, `closed`, `issues` (the first 5 open ones: `number`, `title`) |
+| `columns`       | per board column, in board order: `title`, `open`, `closed`, `issues` (every open one, see below) |
 | `due`           | every open issue with a due date: `number`, `title`, `due` (ISO date; Gitea keeps the end of that day in UTC, so the date part counts as it is) |
 | `contributions` | `start` (the Monday 52 weeks before this week's) and `days`, one count per day up to today |
 | `updated`       | Unix time of the fetch                                         |
+
+An issue in `columns`, everything taken from the column endpoint, which
+returns whole issues (no request of its own):
+
+| Field                       | Value                                                    |
+|-----------------------------|----------------------------------------------------------|
+| `number`, `title`           | as in Gitea                                              |
+| `labels`                    | the label names (`Priority/High`, `Host/Eos`, ...)       |
+| `milestone`, `due`          | the milestone's title and the due date, or `null`        |
+| `comments`                  | count                                                    |
+| `created_at`, `updated_at`  | ISO times as Gitea gives them                            |
+| `text`                      | the body's paragraphs as plain text, up to 900 characters: no headings, lists, quotes, tables or code, nor a paragraph ending in a colon (it leads into a list); links keep their text, bold and code marks go |
+| `tasks`, `open_tasks`       | `[done, total]` over the body's checkboxes, and the open ones' texts |
 
 The page: the contributions as a grid, a column per week with Monday on
 top, the newest on the right, in four shades of the accent that split the
@@ -712,8 +725,25 @@ it the last 7 days and the year. "Board": open issues per column;
 "Due": open issues due within `gitea.due_days` (30) or overdue, overdue in
 red and within 7 days in amber, at least two lines, the rest as "+N more".
 That list is the one reminder of a due date: no push, nothing on
-`STANDBY`. No taps. Snapshots: `active-gitea`, `active-gitea-stale`,
+`STANDBY`. Snapshots: `active-gitea`, `active-gitea-stale`,
 `active-gitea-critical`, `light-active-gitea`.
+
+A tap on a board row (not the done column: its count is not its list)
+opens the `column` overlay: every open issue of that column, by priority
+(`Priority/*`: Critical red, High amber, Medium white, Low grey, none a
+hairline), then in board order, with number, title and where it applies
+(`Host/*`, `Workstation/*`, `Device/*`). A list longer than the page
+scrolls like the notification centre's. A tap on an issue there, or on
+one in the progress card, opens the `issue` overlay: title, priority,
+kind, status, places, milestone and due date, its ages and comments, the
+`text` paragraphs and, with checkboxes, "Tasks · done/total" with the open
+ones, two lines each. Its close icon goes back to the list it was opened
+from. Both are as old as the last refresh (10 min at most); the header
+says how old past `gitea.stale_after`. The rows keep their own 44 px
+(card) or 56 px (list) strip as tap target instead of the usual 96 px:
+grown, a row's target would cover its neighbour's middle. Snapshots:
+`active-gitea-column`, `active-gitea-column-end`, `active-gitea-issue`
+(with tasks), `active-gitea-issue-text`.
 
 ## On the device
 

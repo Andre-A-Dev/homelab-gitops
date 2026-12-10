@@ -22,6 +22,7 @@ import bisect
 import json
 import logging
 import os
+import re
 import threading
 import time
 import urllib.parse
@@ -546,8 +547,100 @@ def basic_auth(user: str, password: str) -> str | None:
 # own (revocable for Eos alone, never logged).
 
 GITEA_PAGE = 50            # Gitea's largest page (MAX_RESPONSE_ITEMS default)
-GITEA_TOP = 5              # open issues per column kept for the page
+GITEA_TEXT = 900           # characters of an issue's paragraphs kept for its overlay
 CONTRIBUTION_WEEKS = 53    # the grid: this week and the 52 before it
+
+_TASK = re.compile(r"^\s*[-*+]\s+\[([ xX])\]\s+(.*)$")
+_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_MARKS = re.compile(r"\*\*|__|`")
+
+
+def _plain(text: str) -> str:
+    """Markdown inline markup reduced to its words: a link keeps its text,
+    bold and code marks go."""
+    return _MARKS.sub("", _LINK.sub(r"\1", text)).strip()
+
+
+def issue_text(body: str | None) -> dict:
+    """An issue body as plain text for the issue overlay: "text", its
+    paragraphs (no headings, lists, quotes, tables or code, nor the
+    paragraph leading into a list) up to GITEA_TEXT
+    characters; "tasks", [done, total] over its checkboxes; "open_tasks",
+    the open ones' texts, continuation lines included."""
+    paragraphs: list[str] = []
+    open_tasks: list[str] = []
+    done = total = 0
+    block: list[str] = []
+    fence = in_list = False
+    current: int | None = None         # the open task a continuation line extends
+
+    def flush() -> None:
+        # A paragraph ending in a colon leads into a list, which is not shown.
+        if block and not block[-1].endswith(":"):
+            paragraphs.append(_plain(" ".join(block)))
+        block.clear()
+
+    for line in (body or "").splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            fence = not fence
+            flush()
+            in_list, current = False, None
+            continue
+        if fence:
+            continue
+        if not stripped:
+            flush()
+            in_list, current = False, None
+            continue
+        task = _TASK.match(line)
+        if task:
+            flush()
+            in_list, total = True, total + 1
+            if task.group(1) == " ":
+                open_tasks.append(task.group(2).strip())
+                current = len(open_tasks) - 1
+            else:
+                done, current = done + 1, None
+            continue
+        if _ITEM.match(line):
+            flush()
+            in_list, current = True, None
+            continue
+        if in_list and line[:1].isspace():
+            if current is not None:
+                open_tasks[current] += " " + stripped
+            continue
+        if stripped.startswith(("#", ">", "|")):
+            flush()
+            continue
+        in_list, current = False, None
+        block.append(stripped)
+    flush()
+    kept, length = [], 0
+    for paragraph in paragraphs:
+        if length >= GITEA_TEXT:
+            break
+        kept.append(paragraph[:GITEA_TEXT - length])
+        length += len(paragraph)
+    return {"text": kept, "tasks": [done, total],
+            "open_tasks": [_plain(task) for task in open_tasks]}
+
+
+def issue_entry(issue: dict) -> dict:
+    """What the Gitea page, a column list and the issue overlay show of one
+    open issue."""
+    due = issue.get("due_date")
+    return {
+        "number": issue["number"], "title": issue.get("title", ""),
+        "labels": [label.get("name", "") for label in issue.get("labels") or []],
+        "milestone": (issue.get("milestone") or {}).get("title"),
+        "due": due[:10] if due else None,
+        "comments": int(issue.get("comments") or 0),
+        "created_at": issue.get("created_at"), "updated_at": issue.get("updated_at"),
+        **issue_text(issue.get("body")),
+    }
 
 
 def _gitea(base: str, path: str, token: str) -> tuple[Any, int | None]:
@@ -594,8 +687,10 @@ def fetch_gitea(base: str, repo: str, project: int, token: str) -> dict:
     "due": [{"number", "title", "due"}], "contributions": {...}}.
 
     Per column every issue, counted by its own state: the open ones (all
-    of them, for their due dates; the first GITEA_TOP go into "issues", in
-    board order) and the closed ones, which stay in their column until
+    of them into "issues", in board order, as issue_entry gives them; the
+    column endpoint returns whole issues, labels and body included, so the
+    column list and the issue overlay need no request of their own) and
+    the closed ones, which stay in their column until
     moved. The column endpoint ignores a state filter both ways (Gitea
     28.4.0, verified 2026-11-27), hence no filter. "due" is every open issue with a
     due date, as Gitea gives it: a date, stored as the end of that day in
@@ -611,8 +706,7 @@ def fetch_gitea(base: str, repo: str, project: int, token: str) -> dict:
         columns.append({
             "title": column.get("title", "?"), "open": len(issues),
             "closed": sum(issue.get("state") == "closed" for issue in listed),
-            "issues": [{"number": issue["number"], "title": issue.get("title", "")}
-                       for issue in issues[:GITEA_TOP]],
+            "issues": [issue_entry(issue) for issue in issues],
         })
         due += [{"number": issue["number"], "title": issue.get("title", ""),
                  "due": issue["due_date"][:10]}

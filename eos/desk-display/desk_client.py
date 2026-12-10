@@ -98,11 +98,15 @@ PRINT_STATES = {"PRINTING": "Printing", "PAUSED": "Paused", "ATTENTION": "Attent
                 "ERROR": "Error", "FINISHED": "Finished", "STOPPED": "Stopped"}
 # Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
 # page, on a climate card, on the pill or banner, on the options
-# page's system figures, on a host row) and closed by the close icon top
+# page's system figures, on a host row, on a board column or an issue of
+# the Gitea page) and closed by the close icon top
 # right, as on the options page (Painter.close_icon); the notification
 # centre, a shade like on a phone, by any tap or a push up instead (from
 # below its list once the list scrolls).
-DETAILS = ("week", "rooms", "trends", "notifications", "system", "host")
+DETAILS = ("week", "rooms", "trends", "notifications", "system", "host",
+           "column", "issue")
+# Overlays whose list scrolls under a finger (App.drag_feed).
+SCROLLS = ("notifications", "column")
 # The week's sync button says "Syncing…" at least this long: a fetch takes
 # well under a second, and a flash of text reads as nothing happening.
 SYNC_SHOWN_S = 1.0
@@ -244,6 +248,15 @@ class State:
     @property
     def gitea(self) -> dict:
         return self.data.get("gitea") or {}
+
+    def gitea_issue(self, number: int | None) -> tuple[dict, str] | None:
+        """An open issue of the board and the title of its column; None
+        once it is closed or off the board."""
+        for column in self.gitea.get("columns") or []:
+            for issue in column.get("issues") or []:
+                if issue.get("number") == number:
+                    return issue, str(column.get("title", "?"))
+        return None
 
     @property
     def printer(self) -> dict:
@@ -813,7 +826,7 @@ class Frame:
     night: tuple[dtime, dtime]   # start, end: the band on the trends overlays
     feed_read_at: float = 0.0    # Unix time: feed entries after it count as new
     feed_new_after: float = 0.0  # the same before the centre was opened: its dots
-    feed_scroll: float = 0.0     # the centre's list, pixels scrolled towards older
+    feed_scroll: float = 0.0     # the centre's or a column's list, pixels scrolled down
     feed_days: int = 7           # feed.days: its end says how far it reaches
     focus: tuple[float, float] | None = None   # focus timer: seconds left, of total
     wlan: str | None = None      # "WLAN down", "WLAN -66 dBm", see wlan_status
@@ -1001,6 +1014,10 @@ class Painter:
         self._trends: dict[str, tuple] = {}
         # The host whose trends the host overlay shows (a tap on its row).
         self.detail_host: str | None = None
+        # The board column the column overlay lists and the issue the issue
+        # overlay shows (a tap on its row).
+        self.detail_column: str | None = None
+        self.detail_issue: int | None = None
         # (days, palette, surface) of the contribution grid, see contribution_grid().
         self._grid: tuple | None = None
         self.width, self.height = surface.get_size()
@@ -1008,7 +1025,7 @@ class Painter:
         self.content_bottom = self.height - 108
         # The notification shade covers everything above that hairline.
         self.shade_bottom = self.height - 92
-        # How far the centre's list scrolls, as last drawn (notifications).
+        # How far the list scrolls, as last drawn (notifications, column).
         self.feed_max_scroll = 0
 
     def text(self, font: str, value: str, colour, pos, anchor: str = "topleft",
@@ -1621,13 +1638,10 @@ class Painter:
     def gitea(self, state: State, f: Frame, top: int) -> None:
         """Contributions, board counters, what is in progress and what is
         due, from Gitea (sources.fetch_gitea). A page only with Gitea data,
-        see State.pages; no taps."""
+        see State.pages. A tap on a board row opens that column's list
+        (column), one on an issue the issue (issue)."""
         data = state.gitea
-        note, colour = "", None
-        updated = reading(data, "updated")
-        if updated is not None and f.wall.timestamp() - updated > f.gitea_stale_after:
-            note = f" · {age_text(f.wall.timestamp() - updated)} old"
-            colour = self.t.warning
+        note, colour = self.gitea_age(data, f)
         grid = pygame.Rect(64, top, self.width - 128, self.GITEA_GRID_H)
         self.contributions(data.get("contributions") or {},
                            self.card(grid, "Contributions" + note, colour))
@@ -1636,6 +1650,14 @@ class Painter:
         right = pygame.Rect(left.right + 32, y, self.width - 64 - left.right - 32, left.h)
         self.board(data, f, self.card(left, "Board" + note, colour))
         self.progress(data, f, self.card(right, f.progress_column + note, colour))
+
+    def gitea_age(self, data: dict, f: Frame) -> tuple[str, tuple | None]:
+        """" · 2 h old" and the warning colour past gitea.stale_after, for
+        a title; else "" and None."""
+        updated = reading(data, "updated")
+        if updated is not None and f.wall.timestamp() - updated > f.gitea_stale_after:
+            return f" · {age_text(f.wall.timestamp() - updated)} old", self.t.warning
+        return "", None
 
     def contributions(self, data: dict, box: pygame.Rect) -> None:
         """A column per week from Monday, the newest on the right, month
@@ -1687,7 +1709,9 @@ class Painter:
     def board(self, data: dict, f: Frame, box: pygame.Rect) -> None:
         """Open issues per column, in board order; the done column counts
         the board's closed issues instead: a closed issue stays in the
-        column it was in until it is moved."""
+        column it was in until it is moved. A tap on a row lists the
+        column's open issues (column); not on the done column, whose count
+        is not its list."""
         columns = data.get("columns") or []
         if not columns:
             self.text("event", "No board data", self.t.muted, box.topleft)
@@ -1701,6 +1725,9 @@ class Painter:
             self.text("event", title, colour, (box.x, mid), "midleft", max_width=box.w - 90)
             self.text("room_temp", str(closed if done else int(column.get("open") or 0)),
                       colour, (box.right, mid), "midright")
+            if not done:
+                self.hit(pygame.Rect(box.x, mid - self.GITEA_ROW // 2, box.w, self.GITEA_ROW),
+                         ("column", title), grow=False)
 
     def progress(self, data: dict, f: Frame, box: pygame.Rect) -> None:
         """The first issues of the progress column, then the open issues due
@@ -1741,24 +1768,271 @@ class Painter:
         more = len(due) - due_rows + 1 if len(due) > due_rows else 0
         when_w = self.t.fonts["label"].size("Wed 30 Sep")[0] + 20
         for day, item in due[:due_rows - (1 if more else 0)]:
-            days = (day - today).days
-            colour = (self.t.critical if days < 0 else
-                      self.t.warning if days <= self.DUE_SOON else self.t.muted)
-            when = ("Overdue" if days < 0 else "Today" if days == 0
-                    else f"{day:%a} {day.day} {day:%b}")
+            when, colour = self.due_style(day, today)
             self.text("label", when, colour, (box.x, y + 18), "midleft")
             self.issue_line(box, y, item, indent=when_w)
             y += row
         if more:
             self.text("label", f"+{more} more", self.t.muted, (box.x, y + 18), "midleft")
 
+    def due_style(self, day, today) -> tuple[str, tuple]:
+        """A due date as "Overdue", "Today" or "Wed 30 Sep", in red when
+        overdue, amber within DUE_SOON days, else muted."""
+        days = (day - today).days
+        colour = (self.t.critical if days < 0 else
+                  self.t.warning if days <= self.DUE_SOON else self.t.muted)
+        when = ("Overdue" if days < 0 else "Today" if days == 0
+                else f"{day:%a} {day.day} {day:%b}")
+        return when, colour
+
     def issue_line(self, box: pygame.Rect, y: int, issue: dict, indent: int = 0) -> None:
-        """"#93  Title", the title cut to the card."""
+        """"#93  Title", the title cut to the card; a tap opens the issue."""
+        self.hit(pygame.Rect(box.x, y, box.w, self.GITEA_ROW),
+                 ("issue", issue.get("number"), False), grow=False)
         x = box.x + indent
         self.text("label", f"#{issue.get('number', '?')}", self.t.muted, (x, y + 18), "midleft")
         x += self.t.fonts["label"].size("#000")[0] + 16
         self.text("event", str(issue.get("title", "?")), self.t.text, (x, y + 18), "midleft",
                   max_width=box.right - x)
+
+    # The Priority/* labels by rank; an issue without one ranks after Low.
+    PRIORITIES = ("Critical", "High", "Medium", "Low")
+    # Label scopes that say where an issue applies.
+    PLACES = ("Host/", "Workstation/", "Device/")
+    COLUMN_ROW = 56              # a column list's row pitch, a tap target with room
+    TASKS_W = 520                # the issue overlay's task column
+
+    def priority(self, labels: list) -> tuple[int, str | None]:
+        """Rank (0 Critical … 4 none) and name of an issue's Priority/* label."""
+        for label in labels:
+            name = str(label).removeprefix("Priority/")
+            if name != label and name in self.PRIORITIES:
+                return self.PRIORITIES.index(name), name
+        return len(self.PRIORITIES), None
+
+    def priority_colour(self, rank: int) -> tuple:
+        t = self.t
+        return (t.critical, t.warning, t.text, t.muted, t.hairline)[rank]
+
+    def places(self, labels: list) -> str:
+        """"Mnemosyne · Daidalos" from Host/*, Workstation/* and Device/*."""
+        return " · ".join(str(label).split("/", 1)[1] for label in labels
+                          if str(label).startswith(self.PLACES))
+
+    def column(self, state: State, f: Frame, top: int) -> None:
+        """Every open issue of one board column (detail_column), by priority,
+        then in board order: the priority as a dot, the number, the title
+        and where it applies; opened by a tap on the column's row in the
+        Board card. A list longer than the page scrolls like the
+        notification centre's (f.feed_scroll, App.drag_feed); a tap on a row
+        opens the issue (issue), whose close icon comes back here."""
+        t = self.t
+        name = self.detail_column or "?"
+        column = next((c for c in state.gitea.get("columns") or []
+                       if c.get("title") == name), {})
+        issues = sorted(column.get("issues") or [],
+                        key=lambda issue: self.priority(issue.get("labels") or [])[0])
+        note, colour = self.gitea_age(state.gitea, f)
+        left, right = 64, self.width - 64
+        head = self.text("agenda_day", f"{name} · {len(issues)} open{note}",
+                         colour or t.muted, (left, top + 8))
+        pygame.draw.line(self.s, t.hairline, (head.right + 14, head.centery),
+                         (right, head.centery))
+        view = pygame.Rect(0, top + self.AGENDA_DAY_H, self.width,
+                           self.content_bottom - top - self.AGENDA_DAY_H)
+        total = len(issues) * self.COLUMN_ROW
+        self.feed_max_scroll = max(0, total - view.height)
+        if not issues:
+            self.text("event", "No open issues", t.muted, view.center, "center")
+            return
+        offset = round(f.feed_scroll)
+        title_x = left + 48 + t.fonts["label"].size("#000")[0] + 16
+        clip = self.s.get_clip()
+        self.s.set_clip(view)             # rows scroll out under the heading
+        for i, issue in enumerate(issues):
+            y = view.top + i * self.COLUMN_ROW - offset
+            if y >= view.bottom:
+                break
+            if y + self.COLUMN_ROW <= view.top:
+                continue
+            mid = y + self.COLUMN_ROW // 2
+            labels = issue.get("labels") or []
+            self.dot(self.priority_colour(self.priority(labels)[0]), (left + 16, mid))
+            self.text("label", f"#{issue.get('number', '?')}", t.muted,
+                      (left + 48, mid), "midleft")
+            limit = right
+            places = self.places(labels)
+            if places:
+                limit = self.text("label", places, t.muted, (right, mid), "midright",
+                                  max_width=280).left - 24
+            self.text("event", str(issue.get("title", "?")), t.text, (title_x, mid),
+                      "midleft", max_width=limit - title_x)
+            row = pygame.Rect(left, y, right - left, self.COLUMN_ROW).clip(view)
+            if row.height >= self.COLUMN_ROW // 2:   # not a sliver under the heading
+                self.hit(row, ("issue", issue.get("number"), True), grow=False)
+        self.s.set_clip(clip)
+        self.scroll_bar(view, total, f.feed_scroll)
+
+    def issue(self, state: State, f: Frame, top: int) -> None:
+        """One open issue (detail_issue) as the last refresh saw it: title,
+        priority, kind, where it applies, milestone and due date, its ages
+        and comments, the body's paragraphs as plain text and, with
+        checkboxes, the tasks done and the ones still open; opened by a tap
+        on it on the Gitea page or in a column list. Read only."""
+        t = self.t
+        left, right = 64, self.width - 64
+        found = state.gitea_issue(self.detail_issue)
+        note, colour = self.gitea_age(state.gitea, f)
+        if found is None:
+            self.text("event", f"#{self.detail_issue} is no longer open on the board",
+                      t.muted, (self.width // 2, (top + self.content_bottom) // 2), "center")
+            return
+        issue, column = found
+        self.text("label", f"#{issue.get('number', '?')} · {column}{note}", colour or t.muted,
+                  (left, self.header_y(top)), "midleft")
+        y = top + 4
+        face = t.fonts["heading"]
+        lines = self.wrap("heading", str(issue.get("title", "?")), right - left)
+        for i, line in enumerate(lines[:2]):
+            cut = i == 1 and len(lines) > 2
+            self.text("heading", line + ("…" if cut else ""), t.text, (left, y),
+                      max_width=right - left)
+            y += face.get_linesize()
+        y += 10
+        # One line of what the labels, milestone and due date say, in that
+        # order, the last part cut to the width.
+        labels = issue.get("labels") or []
+        rank, priority = self.priority(labels)
+        parts: list[tuple[str, tuple]] = []
+        if priority:
+            parts.append((priority, t.text))
+        parts += [(str(label).split("/", 1)[1], t.muted) for label in labels
+                  if str(label).startswith(("Kind/", "Status/"))]
+        if self.places(labels):
+            parts.append((self.places(labels), t.muted))
+        if issue.get("milestone"):
+            parts.append((f"Milestone {issue['milestone']}", t.muted))
+        try:
+            day = datetime.fromisoformat(issue["due"]).date()
+        except (KeyError, TypeError, ValueError):
+            day = None
+        if day is not None:
+            when, due_colour = self.due_style(day, f.wall.date())
+            text = (f"Overdue since {day:%a} {day.day} {day:%b}" if when == "Overdue"
+                    else "Due today" if when == "Today" else f"Due {when}")
+            parts.append((text, due_colour))
+        mid = y + self.text_mid("label")
+        x = left
+        if priority:
+            self.dot(self.priority_colour(rank), (x + 9, mid))
+            x += 30
+        for i, (text, part_colour) in enumerate(parts):
+            if i:
+                x = self.text("label", "  ·  ", t.muted, (x, y)).right
+            if x >= right - 40:
+                break
+            x = self.text("label", text, part_colour, (x, y), max_width=right - x).right
+        y += t.fonts["label"].get_linesize() + 4
+        ages = []
+        for key, word in (("created_at", "Opened"), ("updated_at", "updated")):
+            try:
+                at = datetime.fromisoformat(str(issue.get(key))).timestamp()
+            except ValueError:
+                continue
+            ages.append(f"{word} {since_text(max(0.0, f.wall.timestamp() - at))} ago")
+        comments = int(issue.get("comments") or 0)
+        ages.append("no comments" if not comments else
+                    "1 comment" if comments == 1 else f"{comments} comments")
+        self.text("label", " · ".join(ages), t.muted, (left, y))
+        y += t.fonts["label"].get_linesize() + 16
+        pygame.draw.line(self.s, t.hairline, (left, y), (right, y))
+        body = pygame.Rect(left, y + 20, right - left, self.content_bottom - y - 20)
+        done, total = (list(issue.get("tasks") or []) + [0, 0])[:2]
+        if total:
+            tasks = pygame.Rect(right - self.TASKS_W, body.y, self.TASKS_W, body.h)
+            body.width -= self.TASKS_W + 40
+            self.tasks(tasks, done, total, issue.get("open_tasks") or [])
+        paragraphs = [str(p) for p in issue.get("text") or [] if p]
+        if paragraphs:
+            self.paragraphs("event", paragraphs, body)
+        else:
+            self.text("event", "No description", t.muted, body.topleft)
+
+    def tasks(self, box: pygame.Rect, done: int, total: int, open_tasks: list) -> None:
+        """"Tasks · 3/7" over a bar of the share done, then the open ones,
+        up to two lines each, the rest as "+N more"."""
+        t = self.t
+        head = self.text("agenda_day", f"Tasks · {done}/{total}", t.muted, box.topleft)
+        bar = pygame.Rect(box.x, head.bottom + 10, box.w, 6)
+        pygame.draw.rect(self.s, t.hairline, bar, border_radius=3)
+        if done:
+            pygame.draw.rect(self.s, t.accent, (bar.x, bar.y, max(bar.h, bar.w * done // total),
+                                                bar.h), border_radius=3)
+        y, step = bar.bottom + 18, self.AGENDA_EVENT_H
+        if not open_tasks:
+            self.text("agenda", "All done", t.muted, (box.x, y))
+            return
+        width = box.w - 28
+        for k, task in enumerate(open_tasks):
+            lines = self.wrap("agenda", str(task), width)
+            # Room for this task, and for "+N more" while more follow.
+            more = step if k < len(open_tasks) - 1 else 0
+            if y + min(len(lines), 2) * step + more > box.bottom:
+                self.text("label", f"+{len(open_tasks) - k} more", t.muted, (box.x, y))
+                return
+            self.dot(t.muted, (box.x + 8, y + self.text_mid("agenda")), 7, ring=True)
+            for i, line in enumerate(lines[:2]):
+                cut = i == 1 and len(lines) > 2
+                self.text("agenda", line + ("…" if cut else ""), t.text, (box.x + 28, y),
+                          max_width=width)
+                y += step
+            y += 8
+
+    def wrap(self, font: str, text: str, width: int) -> list[str]:
+        """The words of text in lines of at most width px; a word longer
+        than a line stays whole (text() cuts it)."""
+        face = self.t.fonts[font]
+        lines, line = [], ""
+        for word in text.split():
+            trial = f"{line} {word}" if line else word
+            if line and face.size(trial)[0] > width:
+                lines.append(line)
+                line = word
+            else:
+                line = trial
+        if line:
+            lines.append(line)
+        return lines
+
+    def paragraphs(self, font: str, paragraphs: list[str], box: pygame.Rect) -> None:
+        """Paragraphs wrapped to box, half a line apart; where they run out
+        of room the last line shown ends in "…"."""
+        step = self.t.fonts[font].get_linesize()
+        y = box.y
+        for k, paragraph in enumerate(paragraphs):
+            lines = self.wrap(font, paragraph, box.w)
+            for i, line in enumerate(lines):
+                last = i == len(lines) - 1
+                more = not last or k < len(paragraphs) - 1
+                below = y + step + (step // 2 if last else 0)    # where the next line goes
+                if more and below + step > box.bottom:
+                    self.text(font, line + "…", self.t.text, (box.x, y), max_width=box.w)
+                    return
+                self.text(font, line, self.t.text, (box.x, y), max_width=box.w)
+                y = below
+
+    def scroll_bar(self, view: pygame.Rect, total: int, scroll: float) -> None:
+        """Where a scrolled list is (feed_max_scroll, as just drawn): a thin
+        bar right of its rows, held at the ends while the list stretches
+        past them."""
+        if not self.feed_max_scroll:
+            return
+        track = view.inflate(0, -16)
+        length = max(40, track.height * view.height // total)
+        share = min(1.0, max(0.0, scroll / self.feed_max_scroll))
+        bar = pygame.Rect(self.width - 64 + 24,
+                          track.top + round((track.height - length) * share), 4, length)
+        pygame.draw.rect(self.s, self.t.hairline, bar, border_radius=2)
 
     TREND_SPAN = 24 * 3600
     # Line width; the usual 2 px is ~0.24 mm on the panel, too thin from the desk.
@@ -2114,15 +2388,7 @@ class Painter:
             self.text("label", f"The feed keeps the last {f.feed_days} days", t.muted,
                       (self.width // 2, top + end - offset), "midtop")
         self.s.set_clip(clip)
-        if self.feed_max_scroll:
-            # Where the page is in the list: a thin bar beside the rows,
-            # held at the ends while the list stretches past them.
-            track = view.inflate(0, -16)
-            length = max(40, track.height * view.height // total)
-            share = min(1.0, max(0.0, f.feed_scroll / self.feed_max_scroll))
-            bar = pygame.Rect(right + 24, track.top + round((track.height - length) * share),
-                              4, length)
-            pygame.draw.rect(self.s, t.hairline, bar, border_radius=2)
+        self.scroll_bar(view, total, f.feed_scroll)
 
     def wlan_signal(self, f: Frame, mid: int) -> None:
         """Eos' own WLAN at the right end of the centre's header strip: the
@@ -2718,9 +2984,12 @@ class Painter:
             self._icons[key] = pygame.transform.smoothscale(big, (size, size))
         return self._icons[key]
 
-    def hit(self, rect: pygame.Rect, action: tuple) -> None:
-        """A tap target, grown to at least HIT x HIT around its centre."""
-        grown = rect.inflate(max(0, self.HIT - rect.w), max(0, self.HIT - rect.h))
+    def hit(self, rect: pygame.Rect, action: tuple, grow: bool = True) -> None:
+        """A tap target, grown to at least HIT x HIT around its centre.
+        grow False: a row among rows, which keeps its own strip; grown, the
+        next row's target would cover this one's middle."""
+        grown = (rect.inflate(max(0, self.HIT - rect.w), max(0, self.HIT - rect.h))
+                 if grow else rect)
         self.hits.append((grown, action))
 
     def header_y(self, top: int) -> int:
@@ -3861,6 +4130,9 @@ class App:
         self.feed_drag: tuple[float, int] | None = None
         self.feed_glide: tuple[float, float, float, float] | None = None
         self.feed_caught = False
+        # The issue overlay was opened from a column list: its close icon
+        # goes back there, as the system trends' does to the options page.
+        self.issue_from_column = False
         self.feed_days = int(config.get("feed.days", 7))
         # Footer icons and pager fade under the shade (draw_faded).
         self.fade_layer = self.layer.copy()
@@ -4319,8 +4591,8 @@ class App:
     # -- notification list ----------------------------------------------------
 
     def drag_feed(self, pos: tuple[int, int], now: float) -> None:
-        """A finger moving up or down on the open centre scrolls its list
-        (not from below it, see drag_shade); past either end the list
+        """A finger moving up or down on the open centre or a column list
+        scrolls it (not from below it, see drag_shade); past either end the list
         follows a third of the way, at most SCROLL_STRETCH_PX. The drag
         starts where the finger is once it counts as one, so the list does
         not jump by the slop."""
@@ -4329,7 +4601,7 @@ class App:
         bottom = self.painter.feed_max_scroll
         if self.feed_drag is None:
             if (abs(dy) < PULL_SLOP_PX or abs(dy) < 1.5 * abs(dx)
-                    or self.mode != ACTIVE or self.overlay != "notifications"
+                    or self.mode != ACTIVE or self.overlay not in SCROLLS
                     or y0 >= self.painter.content_bottom or not bottom
                     or self.shade_drag is not None or self.shade_settle is not None):
                 return
@@ -4464,6 +4736,14 @@ class App:
             self.painter.detail_host = action[1]
             self.source.request_host_history(action[1])
             self.open_overlay("host", now)
+        elif kind == "column":
+            self.painter.detail_column = action[1]
+            self.feed_scroll, self.feed_glide = 0.0, None      # from the top
+            self.open_overlay("column", now)
+        elif kind == "issue":
+            self.painter.detail_issue = action[1]
+            self.issue_from_column = action[2]
+            self.open_overlay("issue", now)
         elif kind == "close":
             self.open_overlay(None, now)
         elif kind == "sync":
@@ -4933,8 +5213,11 @@ class App:
                     self.shade_pane(pygame.Rect(0, 0, p.width, p.shade_bottom))
                 getattr(p, page)(state, frame, top)
             if self.mode == ACTIVE and self.overlay in DETAILS and self.overlay != "notifications":
-                # The system trends were opened from the options page: back there.
+                # The system trends were opened from the options page, an
+                # issue maybe from its column's list: back there.
                 p.close_icon(top, ("open", "options") if self.overlay == "system"
+                             else ("open", "column")
+                             if self.overlay == "issue" and self.issue_from_column
                              else ("close",))
             edge = self.shade_at(now)
             if edge is not None:
@@ -5587,6 +5870,23 @@ def snapshot(app: App, out_dir: Path) -> int:
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)
+    # The Gitea page's details: the Backlog's list, longer than the page, at
+    # its top and its end, and two issues, one with tasks, one with text only.
+    app.painter.detail_column = "Backlog"         # as if its row was tapped
+    app.source.state.data = fresh(base, day)
+    for name, overlay, issue, scroll in (
+            ("active-gitea-column", "column", None, 0.0),
+            ("active-gitea-column-end", "column", None, None),
+            ("active-gitea-issue", "issue", 6, 0.0),
+            ("active-gitea-issue-text", "issue", 5, 0.0)):
+        app.mode, app.page, app.level, app.overlay = ACTIVE, 0, None, overlay
+        app.painter.detail_issue = issue
+        app.feed_scroll = app.painter.feed_max_scroll if scroll is None else scroll
+        app.render(now, day)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    app.feed_scroll, app.overlay = 0.0, None
     # The notification shade pulled halfway down over the home page, then
     # with a critical banner, which stays put on top.
     for name, data in (("active-pull", fresh(base, day)),
