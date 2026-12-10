@@ -92,8 +92,8 @@ HEATING_MODE_NAMES = {0: "Hot water only", 1: "Permanently reduced",
                       2: "Permanently normal", 3: "Heating + hot water", 4: "Off"}
 HEATING_MODES = (1, 2, 3)
 # Printer states (prusa_printer_state) in which the printer page joins PAGES
-# and the print status shows in the footer, the night peek and the shade's
-# header: a job runs or has just ended. Not IDLE, READY or BUSY.
+# and the print status shows in the footer and the night peek: a job runs or
+# has just ended. Not IDLE, READY or BUSY.
 PRINT_STATES = {"PRINTING": "Printing", "PAUSED": "Paused", "ATTENTION": "Attention",
                 "ERROR": "Error", "FINISHED": "Finished", "STOPPED": "Stopped"}
 # Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
@@ -768,7 +768,7 @@ def clock_text(at: datetime, wall: datetime) -> str:
 
 
 def print_status(printer: dict, wall: datetime, state_age: float) -> str:
-    """One line for the footer, the night peek and the shade's header:
+    """One line for the footer and the night peek:
     "Print 93 % · done 15:42", "Print paused · 93 %", "Print done 15:42"."""
     job = printer.get("state", "")
     progress = reading(printer, "progress_pct")
@@ -1594,8 +1594,8 @@ class Painter:
                    font: str = "label", colour=None, anchor: str = "midleft",
                    ring_colour=None) -> pygame.Rect:
         """The print status as a small ring and one line (print_status), for
-        the footer, the night peek and the shade's header. colour: the
-        text's (muted); the ring takes the state's unless ring_colour."""
+        the footer and the night peek. colour: the text's (muted); the ring
+        takes the state's unless ring_colour."""
         data = state.printer
         job = data.get("state", "")
         share = 1.0 if job == "FINISHED" else (reading(data, "progress_pct") or 0.0) / 100
@@ -2039,9 +2039,6 @@ class Painter:
         self.text("label", f"{f.wall:%a} {f.wall.day} {f.wall:%b}", t.muted,
                   (clock.right + 12, clock.centery), "midleft")
         self.wlan_signal(f, self.header_y(top))
-        if state.printing and not f.stale:
-            # The footer's print status, which the open centre covers.
-            self.print_mark(state, f, (self.width // 2, self.header_y(top)), anchor="center")
         critical = [a for a in state.alerts if a.get("severity") == "critical"]
         active = critical + [a for a in state.alerts if a not in critical]
         firing = f"Active · {len(active)}"
@@ -5568,8 +5565,6 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-host-loading", "host", None, afternoon, fresh(base, afternoon)),
             ("active-notifications", "notifications", None, day,
              critical(fresh(base, day))),
-            ("active-notifications-printing", "notifications", None, day,
-             printer(critical(fresh(base, day)), day)),
             ("options", "options", None, day, fresh(base, day)),
             ("power-choose", "power", None, day, fresh(base, day)),
             ("power-confirm", "confirm", "shutdown", day, fresh(base, day))):

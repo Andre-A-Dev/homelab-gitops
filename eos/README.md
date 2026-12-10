@@ -409,15 +409,16 @@ estimate counted on from the fetch; while paused or waiting for a hand
 `source.stale_after` the card titles say how old it is. No taps.
 
 The print status, a small ring and one line, in the footer after the
-alert text, in the night peek's last line and in the shade's header:
+alert text (also under the open centre, which only darkens the footer)
+and in the night peek's last line:
 "Print 63 % · done 00:24", "Print paused · 63 %", "Print attention ·
 63 %", "Printer error", "Print done 21:22", "Print stopped 21:22"; a
 time a day or more away with its weekday. None without fresh data: old
 progress would pass as now. Snapshots `standby-printing`,
 `standby-printing-ok`, `active-printer`, `active-printer-attention`,
 `active-printer-finished`, `active-printer-stale`, `night-peek-printing`,
-`night-peek-printing-attention`, `active-notifications-printing`,
-`light-active-printer`; the mock's print shows only in these.
+`night-peek-printing-attention`, `light-active-printer`; the mock's
+print shows only in these.
 
 `calendar`: a list of events from the two Nextcloud calendars (Private,
 Work). Every 15 minutes
@@ -617,8 +618,7 @@ newest entries. Snapshots `active-notifications-week`,
 `active-notifications-scrolled` and `active-notifications-end`.
 Top left, in the strip above, the time to the second and the date
 ("16:47:55 Mon 30 Nov"): no screen shows seconds at rest, the centre is
-where to glance at them. In the middle of the strip, while printing, the
-footer's print status, which the open centre covers. Top right Eos' own WLAN: the signal in dBm and a
+where to glance at them. Top right Eos' own WLAN: the signal in dBm and a
 fan with one to three lit arcs (at or above −82, −75, −68 dBm); a step down
 only 3 dB below its threshold, so a signal sitting on one does not make the
 fan flicker. Struck through in `warning` while the link is down.
