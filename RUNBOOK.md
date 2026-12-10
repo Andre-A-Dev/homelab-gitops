@@ -872,6 +872,38 @@ systemctl status fan-metrics.timer
 
 ---
 
+## Check the `/mnt/codex` filesystem
+
+`/mnt/codex` and `/mnt/vault` are the same partition on the Game Drive and carry the live data of most services. The boot-time `fsck` only replays the journal; a full check needs the partition unmounted, so every service on it is down for a few minutes. Not between 02:00 and 04:30 (backup window).
+
+When: after the drive lost power or its USB link while mounted (kernel log `EXT4-fs … Journal has aborted`, `Remounting filesystem read-only`, `DiskUnexpectedPowerCycles`), or after `EXT4-fs error` lines. `dumpe2fs -h` shows the last full check (`Last checked`); periodic checks are off (`Maximum mount count: -1`).
+
+```bash
+dev=$(findmnt -no SOURCE /mnt/codex)
+sudo systemctl stop docker.socket docker.service     # up to 180 s for the database shutdowns
+sudo systemctl stop syncthing@<user>                 # its data is on /mnt/codex
+sudo fuser -vm /mnt/codex                            # only "kernel mount /mnt/vault" may remain
+sudo umount /mnt/vault /mnt/codex
+sudo e2fsck -fn "$dev"                               # read-only pass, changes nothing
+```
+
+No errors in passes 1–5 ("extent tree could be shorter" is an optimization hint, not an error): mount and start again. Errors: keep the partition unmounted, read them, then repair with `sudo e2fsck -fy "$dev"` and run the read-only pass once more.
+
+```bash
+sudo mount /mnt/codex && sudo mount /mnt/vault
+sudo systemctl start docker.service syncthing@<user>
+```
+
+Afterwards: the container count matches the one before, no container stays in `health: starting` (kosync takes up to 11 minutes), and `probe_success == 0` returns nothing.
+
+`debugfs` on the mounted partition can report `Block bitmap checksum does not match bitmap`: the kernel keeps changed bitmaps in memory, the copy on disk lags behind. Not a finding by itself; `debugfs -c` (read-only, skips the bitmaps) still works.
+
+### Before cabling work on the drive
+
+Unplugging the Game Drive while mounted aborts the ext4 journal and loses writes in flight; the databases then run crash recovery at the next start. Stop Docker and Syncthing and unmount both paths first (the first block above, without `e2fsck`), or shut Mnemosyne down. That includes rewiring the hub the drive hangs on.
+
+---
+
 ## Immich
 
 ### Check ML job queue
