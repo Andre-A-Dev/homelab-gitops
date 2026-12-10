@@ -216,6 +216,14 @@ heating:
   # (2026-11-25), so older than this means it stopped; the card titles say so.
   stale_after: 5m
 
+printer:
+  # Pygmalion, read-only (Eos never controls it): a page in ACTIVE, after
+  # all others, and the print status in the footer, the night peek and the
+  # shade's header, only while a job runs or has just ended (PRINTING,
+  # PAUSED, ATTENTION, ERROR, FINISHED, STOPPED). The chamber's climate from
+  # its Shelly H&T, by the exporter's device label; "" leaves it out.
+  chamber_device: Maker-Chamber
+
 gitea:
   # The last page in ACTIVE, there only with a Gitea token (see source).
   # Board: the project ID in DESK_GITEA_REPO (the number in its URL).

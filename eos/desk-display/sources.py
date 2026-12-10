@@ -6,7 +6,7 @@ background thread of the client (Collector), so a slow or dead network never
 stalls the render loop.
 
 Builds the document mock_state.json shows: overall, hosts, alerts, climate,
-climate_history, system_history, host_history, heating, rooms, calendar, gitea. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
+climate_history, system_history, host_history, heating, rooms, printer, calendar, gitea. Prometheus and Alertmanager are read through Caddy (LAN only, GET);
 calendars from Nextcloud over CalDAV with Eos's own app password; board and
 contributions from the Gitea API with Eos's own read-only token.
 
@@ -71,6 +71,40 @@ ROOM_METRICS = {
     "tado_humidity_measured_percentage": "humidity_pct",
     "tado_is_window_open": "window_open",
     "tado_is_zone_powered": "powered",
+}
+
+# Prusa exporter (job prusa, label printer), the metrics of the rack
+# collector's fetch_prusa(), verified against Prometheus 2026-12-08 while
+# printing. Only prusa_up exists while the printer is off; the job series
+# only while a job runs, not once it is FINISHED.
+PRINTER_METRICS = {
+    "prusa_up": "up",
+    "prusa_job_progress_percent": "progress_pct",
+    "prusa_job_time_remaining_seconds": "remaining_s",
+    "prusa_job_time_printing_seconds": "printing_s",
+    "prusa_temp_nozzle_celsius": "nozzle_c",
+    "prusa_target_nozzle_celsius": "nozzle_target_c",
+    "prusa_temp_bed_celsius": "bed_c",
+    "prusa_target_bed_celsius": "bed_target_c",
+    "prusa_axis_z_mm": "z_mm",
+    "prusa_speed_percent": "speed_pct",
+    "prusa_flow_percent": "flow_pct",
+}
+# One 0/1 series per state; the one at 1 is the printer's state.
+PRINTER_STATE_METRIC = "prusa_printer_state"
+# After a job: when it last printed and for how long, from the history (the
+# job series are gone by then). 12 h back covers a FINISHED left overnight.
+PRINTER_DONE_STATES = ("FINISHED", "STOPPED")
+PRINTER_DONE_QUERIES = {
+    "finished_at": ('max_over_time(timestamp(prusa_printer_state{job="prusa",'
+                    'state="PRINTING"} == 1)[12h:1m])'),
+    "printing_s": 'last_over_time(prusa_job_time_printing_seconds{job="prusa"}[12h])',
+}
+# The chamber's Shelly H&T (shelly-exporter, label device), verified
+# 2026-12-08; the device name comes from desk.yml (printer.chamber_device).
+CHAMBER_METRICS = {
+    "shelly_temperature_celsius": "chamber_c",
+    "shelly_humidity_percent": "chamber_humidity_pct",
 }
 
 # Today plus the seven days of the week page, with one day of margin.
@@ -349,6 +383,42 @@ def fetch_rooms(prometheus: str) -> list[dict]:
         zone = zones.setdefault(zone_id, {"name": labels.get("zone_name", "?")})
         zone[field] = value
     return [zones[key] for key in sorted(zones)]
+
+
+def fetch_printer(prometheus: str, chamber_device: str = "") -> dict:
+    """The printer in one query, plus the chamber climate and, after a job,
+    when it ended and how long it printed: {"name", "up", "state", ...}
+    with PRINTER_METRICS' fields where a series exists. Empty without the
+    exporter's series; the client decides from "state" what to show."""
+    printer: dict[str, Any] = {}
+    names = "|".join([*PRINTER_METRICS, PRINTER_STATE_METRIC])
+    for series in query(prometheus, f'{{__name__=~"{names}",job="prusa"}}'):
+        labels = series["metric"]
+        try:
+            value = float(series["value"][1])
+        except (TypeError, ValueError, KeyError):
+            continue
+        printer.setdefault("name", labels.get("printer", ""))
+        if labels.get("__name__") == PRINTER_STATE_METRIC:
+            if value == 1:
+                printer["state"] = labels.get("state", "UNKNOWN")
+            continue
+        field = PRINTER_METRICS.get(labels.get("__name__"))
+        if field is not None:
+            printer[field] = value
+    if printer.get("state") in PRINTER_DONE_STATES:
+        for field, promql in PRINTER_DONE_QUERIES.items():
+            result = query(prometheus, promql)
+            if result:
+                printer[field] = float(result[0]["value"][1])
+    if chamber_device and printer.get("up"):
+        names = "|".join(CHAMBER_METRICS)
+        for series in query(prometheus,
+                            f'{{__name__=~"{names}",device="{chamber_device}"}}'):
+            field = CHAMBER_METRICS.get(series["metric"].get("__name__"))
+            if field is not None:
+                printer[field] = float(series["value"][1])
+    return printer
 
 
 def overall(hosts: list[dict], alerts: list[dict]) -> str:
@@ -803,8 +873,9 @@ def deploy_events(prometheus: str, start: float, end: float,
 # --------------------------------------------------------------------------
 
 class Collector:
-    """Refreshes homelab, climate and heating every `refresh`, calendars
-    every `calendar_refresh`, the climate history and, with `system_host`,
+    """Refreshes homelab, climate, heating and the printer every
+    `refresh`, calendars every `calendar_refresh`, the climate history
+    and, with `system_host`,
     that host's system history every `history_refresh`,
     the feed's backups, updates and deploys every `feed_refresh`, and with
     `gitea` (url, repo, project, token) the Gitea page every
@@ -819,10 +890,12 @@ class Collector:
                  feed_span: float = 7 * 86400, feed_refresh: float = 300.0,
                  feed_hide_stacks: frozenset[str] = frozenset(),
                  system_host: str = "", gitea: tuple[str, str, int, str] | None = None,
-                 gitea_refresh: float = 600.0):
+                 gitea_refresh: float = 600.0, chamber_device: str = ""):
         self.prometheus = prometheus.rstrip("/")
         self.alertmanager = alertmanager.rstrip("/")
         self.hosts = hosts
+        # The printer chamber's Shelly H&T (device label); "" leaves it out.
+        self.chamber_device = chamber_device
         # name -> CalDAV collection URL, plus one "Basic ..." header for all.
         # Neither is logged: the URL names the account, the header is the
         # app password.
@@ -970,6 +1043,7 @@ class Collector:
             climate = fetch_climate(self.prometheus)
             heating = fetch_heating(self.prometheus)
             rooms = fetch_rooms(self.prometheus)
+            printer = fetch_printer(self.prometheus, self.chamber_device)
         except Exception as exc:  # noqa: BLE001 - any failure keeps the last copy
             # All or nothing: a half-updated page would mix two moments.
             # The footer shows how old the last good copy is.
@@ -994,6 +1068,7 @@ class Collector:
             "climate": climate,
             "heating": self.heating,
             "rooms": rooms,
+            "printer": printer,
         }
         with self.lock:
             self.homelab = document

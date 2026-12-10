@@ -15,7 +15,8 @@ Screens:
                 there slides the notification centre in as a shade
     NIGHT       black, backlight 0, no alerts (ntfy covers the night)
     NIGHT_PEEK  touch during NIGHT: amber clock, moon and climate, the
-                morning's first event, then NIGHT; a swipe opens ACTIVE
+                morning's first event, a print running, then NIGHT; a swipe
+                opens ACTIVE
     DARK        moon in the ACTIVE footer: black, backlight 0, until the
                 next tap, which wakes as from STANDBY or NIGHT
     FOCUS       STANDBY while a focus timer runs: the minutes left, large,
@@ -90,6 +91,11 @@ PAGES = ("home", "homelab")
 HEATING_MODE_NAMES = {0: "Hot water only", 1: "Permanently reduced",
                       2: "Permanently normal", 3: "Heating + hot water", 4: "Off"}
 HEATING_MODES = (1, 2, 3)
+# Printer states (prusa_printer_state) in which the printer page joins PAGES
+# and the print status shows in the footer, the night peek and the shade's
+# header: a job runs or has just ended. Not IDLE, READY or BUSY.
+PRINT_STATES = {"PRINTING": "Printing", "PAUSED": "Paused", "ATTENTION": "Attention",
+                "ERROR": "Error", "FINISHED": "Finished", "STOPPED": "Stopped"}
 # Full-page overlays in ACTIVE, opened by a tap (on "Next", on the heating
 # page, on a climate card, on the pill or banner, on the options
 # page's system figures, on a host row) and closed by the close icon top
@@ -239,14 +245,28 @@ class State:
     def gitea(self) -> dict:
         return self.data.get("gitea") or {}
 
+    @property
+    def printer(self) -> dict:
+        return self.data.get("printer") or {}
+
+    @property
+    def printing(self) -> bool:
+        """A job runs or has just ended (PRINT_STATES), the printer on."""
+        return bool(reading(self.printer, "up")) and self.printer.get("state") in PRINT_STATES
+
     def pages(self) -> tuple[str, ...]:
         """ACTIVE pages: the heating page only while the controller heats,
-        the Gitea page only with Gitea data (a token on Eos)."""
+        the Gitea page only with Gitea data (a token on Eos), the printer
+        page only while printing. The printer page comes last: pages wrap,
+        so it is one swipe right from home, and the others keep their
+        place when it comes and goes."""
         pages = PAGES
         if reading(self.heating, "mode") in HEATING_MODES:
             pages = (*pages, "heating")
         if self.gitea:
             pages = (*pages, "gitea")
+        if self.printing:
+            pages = (*pages, "printer")
         return pages
 
     @property
@@ -710,6 +730,59 @@ def since_text(seconds: float) -> str:
 def duration_label(seconds: float) -> str:
     """A focus duration: "25 min"; under a minute (a test on the panel) "30 s"."""
     return f"{round(seconds / 60)} min" if seconds >= 60 else f"{round(seconds)} s"
+
+
+def print_duration(seconds: float | None) -> str:
+    """A print's time: "53 min", "10 h 59 min"."""
+    if seconds is None:
+        return "–"
+    hours, minutes = divmod(round(seconds / 60), 60)
+    return f"{hours} h {minutes} min" if hours else f"{minutes} min"
+
+
+def print_remaining(printer: dict, state_age: float) -> float | None:
+    """The printer's own estimate, counted on from when the document was
+    fetched while it prints; held while it waits (paused, attention)."""
+    remaining = reading(printer, "remaining_s")
+    if remaining is None or printer.get("state") != "PRINTING":
+        return remaining
+    return max(0.0, remaining - state_age)
+
+
+def print_end(printer: dict, wall: datetime, state_age: float) -> datetime | None:
+    """When a running job ends or, once done, when it last printed. None
+    while it waits: the end moves until it goes on."""
+    job = printer.get("state")
+    if job in ("FINISHED", "STOPPED"):
+        finished = reading(printer, "finished_at")
+        return None if finished is None else datetime.fromtimestamp(finished)
+    remaining = print_remaining(printer, state_age)
+    if job != "PRINTING" or remaining is None:
+        return None
+    return wall + timedelta(seconds=remaining)
+
+
+def clock_text(at: datetime, wall: datetime) -> str:
+    """"07:40", with the weekday once it is a day or more away."""
+    return f"{at:%a %H:%M}" if abs((at - wall).total_seconds()) >= 20 * 3600 else f"{at:%H:%M}"
+
+
+def print_status(printer: dict, wall: datetime, state_age: float) -> str:
+    """One line for the footer, the night peek and the shade's header:
+    "Print 93 % · done 15:42", "Print paused · 93 %", "Print done 15:42"."""
+    job = printer.get("state", "")
+    progress = reading(printer, "progress_pct")
+    share = "" if progress is None else f"{progress:.0f} %"
+    end = print_end(printer, wall, state_age)
+    if job == "PRINTING":
+        text = f"Print {share}".rstrip()
+        return f"{text} · done {clock_text(end, wall)}" if end else text
+    if job in ("PAUSED", "ATTENTION"):
+        return f"Print {PRINT_STATES[job].lower()}" + (f" · {share}" if share else "")
+    if job == "ERROR":
+        return "Printer error"
+    word = "done" if job == "FINISHED" else "stopped"
+    return f"Print {word} {clock_text(end, wall)}" if end else f"Print {word}"
 
 
 def when_text(start: datetime, end: datetime, all_day: bool,
@@ -1427,6 +1500,116 @@ class Painter:
             image = self.icon("wind", 30, self.t.warning)
             self.s.blit(image, image.get_rect(center=(col.right - 16, mid)))
 
+    PRINT_RING = 232             # the printer page's progress ring
+    PRINT_OFF_TARGET = 5         # °C from the target: amber, as on the rack panel
+
+    def print_colour(self, job: str):
+        """Running in the accent, waiting for a hand amber, a fault red, a
+        finished print green, a stopped one grey."""
+        return {"PRINTING": self.t.accent, "PAUSED": self.t.warning,
+                "ATTENTION": self.t.critical, "ERROR": self.t.critical,
+                "FINISHED": self.t.ok}.get(job, self.t.muted)
+
+    def printer(self, state: State, f: Frame, top: int) -> None:
+        """Pygmalion's job, read-only: progress, times and temperatures. A
+        page only while printing, see State.pages; no taps, control stays
+        with Galatea."""
+        data = state.printer
+        job = data.get("state", "")
+        note, title_colour = "", None
+        if f.stale:
+            note, title_colour = f" · {age_text(f.state_age)} old", self.t.warning
+        half = (self.width - 128 - 32) // 2
+        colour = self.print_colour(job)
+
+        box = self.card(pygame.Rect(64, top, half, self.content_bottom - top),
+                        str(data.get("name") or "Printer").title() + note, title_colour)
+        progress = reading(data, "progress_pct")
+        share = 1.0 if job == "FINISHED" else (progress or 0.0) / 100
+        y = box.y + (box.h - self.PRINT_RING - 110) // 2
+        ring = self.s.blit(self.ring(self.PRINT_RING, share, colour, 14),
+                           (box.centerx - self.PRINT_RING // 2, y))
+        if progress is not None:
+            self.text("value", f"{progress:.0f} %", self.t.text, ring.center, "center")
+        elif job == "FINISHED":
+            image = self.icon("check", 88, colour)
+            self.s.blit(image, image.get_rect(center=ring.center))
+        self.text("host", PRINT_STATES.get(job, job.title()),
+                  self.t.text if job == "PRINTING" else colour,
+                  (ring.centerx, ring.bottom + 20), "midtop")
+        # Height always; speed and flow only when changed on the printer.
+        z = reading(data, "z_mm")
+        extras = [] if z is None or job in ("FINISHED", "STOPPED") else [f"Z {z:.1f} mm"]
+        for name, key in (("Speed", "speed_pct"), ("Flow", "flow_pct")):
+            value = reading(data, key)
+            if value is not None and round(value) != 100:
+                extras.append(f"{name} {value:.0f} %")
+        if extras:
+            self.text("label", " · ".join(extras), self.t.muted,
+                      (ring.centerx, ring.bottom + 72), "midtop", max_width=box.w)
+
+        gap = 16
+        height = (self.content_bottom - top - gap) // 2
+        end = print_end(data, f.wall, f.state_age)
+        when = "–" if end is None else clock_text(end, f.wall)
+        if job in ("FINISHED", "STOPPED"):
+            rows = [(PRINT_STATES[job], when, self.t.text),
+                    ("Print time", print_duration(reading(data, "printing_s")), self.t.text)]
+        else:
+            remaining = print_remaining(data, f.state_age)
+            rows = [("Remaining", print_duration(remaining), self.t.text),
+                    ("Done at", when, self.t.text),
+                    ("Elapsed", print_duration(reading(data, "printing_s")), self.t.text)]
+        self.value_rows(self.card(pygame.Rect(96 + half, top, half, height),
+                                  "Time" + note, title_colour), rows)
+
+        rows = [(name, *self.print_temp(reading(data, key), reading(data, f"{key[:-2]}_target_c")))
+                for name, key in (("Nozzle", "nozzle_c"), ("Bed", "bed_c"))]
+        chamber = reading(data, "chamber_c")
+        if chamber is not None:
+            humidity = fmt(reading(data, "chamber_humidity_pct"), 0)
+            rows.append(("Chamber", f"{chamber:.0f} °C · {humidity} %", self.t.text))
+        self.value_rows(self.card(pygame.Rect(96 + half, top + height + gap, half, height),
+                                  "Temperatures" + note, title_colour), rows)
+
+    def print_temp(self, actual: float | None, target: float | None) -> tuple[str, Any]:
+        """"230 / 230 °C", amber off target; a target of 0 is none (idle or
+        cooling), not zero degrees."""
+        if actual is None:
+            return "–", self.t.muted
+        if not target:
+            return f"{actual:.0f} °C", self.t.text
+        off = abs(actual - target) > self.PRINT_OFF_TARGET
+        return f"{actual:.0f} / {target:.0f} °C", self.t.warning if off else self.t.text
+
+    def value_rows(self, box: pygame.Rect, rows: list[tuple[str, str, Any]]) -> None:
+        """Label left, value right, one row per third of the box."""
+        pitch = box.h // 3
+        for i, (label, value, colour) in enumerate(rows[:3]):
+            mid = box.y + i * pitch + pitch // 2
+            self.text("label", label, self.t.muted, (box.x, mid), "midleft")
+            self.text("host", value, colour, (box.right, mid), "midright")
+
+    def print_mark(self, state: State, f: Frame, pos: tuple[int, int],
+                   font: str = "label", colour=None, anchor: str = "midleft",
+                   ring_colour=None) -> pygame.Rect:
+        """The print status as a small ring and one line (print_status), for
+        the footer, the night peek and the shade's header. colour: the
+        text's (muted); the ring takes the state's unless ring_colour."""
+        data = state.printer
+        job = data.get("state", "")
+        share = 1.0 if job == "FINISHED" else (reading(data, "progress_pct") or 0.0) / 100
+        size, gap = 30, 12
+        text = print_status(data, f.wall, f.state_age)
+        width = size + gap + self.t.fonts[font].size(text)[0]
+        x = pos[0] - (width // 2 if anchor == "center" else 0)
+        mid = pos[1]
+        ring = self.s.blit(self.ring(size, share, ring_colour or self.print_colour(job), 4),
+                           (x, mid - size // 2))
+        line = self.text(font, text, colour or self.t.muted,
+                         (ring.right + gap, mid - self.text_mid(font)))
+        return ring.union(line)
+
     # Contribution grid: 53 columns of 15 px fit beside the figures, seven
     # rows under the month labels in a card of GITEA_GRID_H.
     CELL, CELL_GAP = 12, 3
@@ -1856,6 +2039,9 @@ class Painter:
         self.text("label", f"{f.wall:%a} {f.wall.day} {f.wall:%b}", t.muted,
                   (clock.right + 12, clock.centery), "midleft")
         self.wlan_signal(f, self.header_y(top))
+        if state.printing and not f.stale:
+            # The footer's print status, which the open centre covers.
+            self.print_mark(state, f, (self.width // 2, self.header_y(top)), anchor="center")
         critical = [a for a in state.alerts if a.get("severity") == "critical"]
         active = critical + [a for a in state.alerts if a not in critical]
         firing = f"Active · {len(active)}"
@@ -2031,7 +2217,10 @@ class Painter:
                 notes.append(f"{title} calendar: no data")
             elif age > f.calendar_stale_after:
                 notes.append(f"{title} calendar {age_text(age)} old")
-        if active or not clear or notes or f.wlan == "WLAN down":
+        # A job on the printer, after the status: old data would show old
+        # progress as now, so none without fresh data.
+        printing = state.printing and not f.stale
+        if active or not clear or notes or printing or f.wlan == "WLAN down":
             hairline()
         mid = y + self.text_mid("label")
         if clear:
@@ -2049,6 +2238,9 @@ class Painter:
         # is new (App.draw_pill), one way in instead of two.
         if summary:
             left = left.union(self.text("label", summary, self.t.muted, (x, y)))
+        if printing:
+            x = left.right + 40 if left.w else 64
+            left = left.union(self.print_mark(state, f, (x, mid)))
         if notes:
             right = self.width - 64 - (self.FOOTER_ICONS_W if icons else 0)
             self.text("label", " · ".join(notes), self.t.warning,
@@ -2084,7 +2276,8 @@ class Painter:
 
     def peek(self, state: State, f: Frame) -> None:
         """Night peek, centred, in the night palette on a starry sky: clock,
-        the moon and the room climate, the first event of the morning."""
+        the moon and the room climate, the first event of the morning and,
+        while printing, the print status."""
         t, mid = self.t, self.width // 2
         clock = self.text("clock_peek", f"{f.wall:%H:%M}", t.text,
                           (mid, self.height // 2 - 76), "center")
@@ -2104,18 +2297,25 @@ class Painter:
             wake += timedelta(days=1)
         day = datetime.combine(wake.date(), dtime())
         first = state.first_on(day, f.wall)
-        if first is None:
-            self.sky(drawn, f)
-            return                        # no calendar; the day screens say so
-        label = "Today" if day.date() == f.wall.date() else f"{day:%a}"
-        if first is False:
-            line = f"{label}  ·  nothing planned"
-        else:
-            start, _end, event = first
-            when = label if event.get("all_day") else f"{label} {start:%H:%M}"
-            line = f"{when}  ·  {event.get('title', '?')}"
-        drawn.append(self.text("date", line, t.muted, (mid, y + 64), "midtop",
-                               max_width=self.width - 256))
+        y += 64
+        if first is not None:             # without a calendar the day screens say so
+            label = "Today" if day.date() == f.wall.date() else f"{day:%a}"
+            if first is False:
+                line = f"{label}  ·  nothing planned"
+            else:
+                start, _end, event = first
+                when = label if event.get("all_day") else f"{label} {start:%H:%M}"
+                line = f"{when}  ·  {event.get('title', '?')}"
+            drawn.append(self.text("date", line, t.muted, (mid, y), "midtop",
+                                   max_width=self.width - 256))
+            y += 64
+        if state.printing and not f.stale:
+            # A print through the night: how far, and when it ends. A job
+            # that needs a hand in the brighter amber.
+            job = state.printer.get("state", "")
+            tone = t.text if job in ("ATTENTION", "ERROR") else t.muted
+            drawn.append(self.print_mark(state, f, (mid, y + self.text_mid("date")), "date",
+                                         tone, "center", ring_colour=tone))
         self.sky(drawn, f)
 
     def sky(self, keep_out: list[pygame.Rect], f: Frame) -> None:
@@ -2483,6 +2683,30 @@ class Painter:
                 d = int(r * 0.8)
                 pygame.draw.line(big, colour, (c - d, c - d), (c + d, c + d), lw)
                 pygame.draw.line(big, colour, (c - d, c + d), (c + d, c - d), lw)
+            self._icons[key] = pygame.transform.smoothscale(big, (size, size))
+        return self._icons[key]
+
+    def ring(self, size: int, share: float, colour, width: int) -> pygame.Surface:
+        """A progress ring: the track in hairline, share of it clockwise from
+        12 o'clock in colour, stamped at 4x and scaled down like the icons.
+        Cached per whole percent."""
+        percent = round(min(1.0, max(0.0, share)) * 100)
+        key = ("ring", size, percent, tuple(colour), tuple(self.t.hairline), width)
+        if key not in self._icons:
+            s, lw = 4 * size, 4 * width
+            big = pygame.Surface((s, s), pygame.SRCALPHA)
+            c, r = s / 2, (s - lw) / 2
+
+            def arc(share: float, tone) -> None:
+                steps = max(2, int(2 * math.pi * r * share * 3 / lw))
+                for i in range(steps + 1):
+                    a = math.pi / 2 - 2 * math.pi * share * i / steps
+                    pygame.draw.circle(big, tone, (round(c + r * math.cos(a)),
+                                                   round(c - r * math.sin(a))), lw // 2)
+
+            arc(1.0, self.t.hairline)
+            if percent:
+                arc(percent / 100, colour)
             self._icons[key] = pygame.transform.smoothscale(big, (size, size))
         return self._icons[key]
 
@@ -3451,6 +3675,7 @@ class App:
                 system_host=str(config.get("source.system_host", "") or ""),
                 gitea=gitea,
                 gitea_refresh=parse_duration(config.get("source.gitea_refresh"), 600.0),
+                chamber_device=str(config.get("printer.chamber_device", "") or ""),
             ))
         self.stale_after = parse_duration(config.get("source.stale_after"), 120.0)
         self.calendar_stale_after = parse_duration(
@@ -5154,7 +5379,10 @@ def snapshot(app: App, out_dir: Path) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     # pygame without SDL_image (the Arch package on AstraeusNX) writes BMP only.
     suffix = ".png" if pygame.image.get_extended() else ".bmp"
-    base = app.source.state.data
+    # The mock's print shows only in the printer snapshots: the others, the
+    # README screenshots among them, stay as they were.
+    base = dict(app.source.state.data)
+    printing = base.pop("printer", None) or {}
     day = datetime(2026, 11, 16, 21, 47)
     night = datetime(2026, 11, 17, 3, 12)
     evening = datetime(2026, 11, 17, 23, 40)     # the morning is tomorrow
@@ -5216,6 +5444,18 @@ def snapshot(app: App, out_dir: Path) -> int:
         hosts["Mnemosyne"]["disk"], hosts["Zephyros"]["disk"] = 73.4, 84.2
         return data
 
+    def printer(data: dict, wall: datetime, state: str = "PRINTING", **fields) -> dict:
+        """The mock's print in state; done (FINISHED, STOPPED) without the
+        job series, as the exporter has them then, 25 min ago."""
+        job = dict(printing, state=state, **fields)
+        if state in ("FINISHED", "STOPPED"):
+            for key in ("progress_pct", "remaining_s", "z_mm"):
+                job.pop(key, None)
+            job.update(finished_at=wall.timestamp() - 1500, printing_s=40980,
+                       nozzle_target_c=0, bed_target_c=0, nozzle_c=62, bed_c=41)
+        data["printer"] = job
+        return data
+
     def gitea_stale(data: dict) -> dict:
         """Gitea unreachable for 2 h; nothing in progress, nothing due."""
         data["gitea"]["updated"] = day.timestamp() - 2 * 3600
@@ -5226,6 +5466,8 @@ def snapshot(app: App, out_dir: Path) -> int:
     flip = app.painter.flip
     # After home, homelab and, in the mock's heating mode, heating.
     gitea_page = State(data=base).pages().index("gitea")
+    # Last, after gitea.
+    printer_page = State(data=printer(dict(base), day)).pages().index("printer")
     turn = datetime(2026, 11, 16, 22, 0)
 
     # name, mode, page, wall clock, state document, seconds since last poll,
@@ -5250,6 +5492,20 @@ def snapshot(app: App, out_dir: Path) -> int:
         ("active-homelab-disk", ACTIVE, 1, day, disk_full(fresh(base, day)), 0, None),
         ("active-homelab-watchdog-silent", ACTIVE, 1, day,
          watchdog_silent(fresh(base, day)), 0, None),
+        ("standby-printing", STANDBY, 0, day, printer(fresh(base, day), day), 0, None),
+        ("standby-printing-ok", STANDBY, 0, day, printer(all_ok(fresh(base, day)), day),
+         0, None),
+        ("active-printer", ACTIVE, printer_page, day, printer(fresh(base, day), day), 0, None),
+        ("active-printer-attention", ACTIVE, printer_page, day,
+         printer(fresh(base, day), day, "ATTENTION", speed_pct=80, nozzle_c=212), 0, None),
+        ("active-printer-finished", ACTIVE, printer_page, day,
+         printer(fresh(base, day), day, "FINISHED"), 0, None),
+        ("active-printer-stale", ACTIVE, printer_page, day, printer(fresh(base, day), day),
+         420, None),
+        ("night-peek-printing", NIGHT_PEEK, 0, night, printer(fresh(base, night), night),
+         0, None),
+        ("night-peek-printing-attention", NIGHT_PEEK, 0, night,
+         printer(fresh(base, night), night, "ATTENTION"), 0, None),
         ("flip-early", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.5)),
         ("flip-late", ACTIVE, 0, turn, fresh(base, turn), 0, ("2159", 0.85)),
     ]
@@ -5312,6 +5568,8 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-host-loading", "host", None, afternoon, fresh(base, afternoon)),
             ("active-notifications", "notifications", None, day,
              critical(fresh(base, day))),
+            ("active-notifications-printing", "notifications", None, day,
+             printer(critical(fresh(base, day)), day)),
             ("options", "options", None, day, fresh(base, day)),
             ("power-choose", "power", None, day, fresh(base, day)),
             ("power-confirm", "confirm", "shutdown", day, fresh(base, day))):
@@ -5416,6 +5674,8 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-homelab", ACTIVE, 1, None, None, day, fresh(base, day)),
             ("active-heating", ACTIVE, 2, None, None, day, fresh(base, day)),
             ("active-gitea", ACTIVE, gitea_page, None, None, day, fresh(base, day)),
+            ("active-printer", ACTIVE, printer_page, None, None, day,
+             printer(fresh(base, day), day)),
             ("active-critical", ACTIVE, 0, None, None, day, critical(fresh(base, day))),
             ("active-stale", ACTIVE, 0, None, None, day, stale(fresh(base, day))),
             ("active-week", ACTIVE, 0, "week", None, day, fresh(base, day)),

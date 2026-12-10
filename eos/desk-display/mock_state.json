@@ -237,6 +237,23 @@
     {"name": "Hinten (unten)", "temperature_c": 10.23, "target_c": 10, "power_pct": 0, "humidity_pct": 72.3, "window_open": 0, "powered": 1},
     {"name": "Bad (unten)", "temperature_c": 20, "target_c": 20, "power_pct": 19, "humidity_pct": 46.8, "window_open": 0, "powered": 1}
   ],
+  "printer": {
+    "name": "pygmalion",
+    "up": 1,
+    "state": "PRINTING",
+    "progress_pct": 63,
+    "remaining_s": 9420,
+    "printing_s": 16200,
+    "nozzle_c": 229.9,
+    "nozzle_target_c": 230,
+    "bed_c": 60,
+    "bed_target_c": 60,
+    "z_mm": 41.2,
+    "speed_pct": 100,
+    "flow_pct": 100,
+    "chamber_c": 24,
+    "chamber_humidity_pct": 31
+  },
   "gitea": {
     "updated": 1763325900,
     "columns": [

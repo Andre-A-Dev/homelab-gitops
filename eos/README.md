@@ -42,6 +42,7 @@ background thread of the client, so a slow network never stalls the clock:
 | host_history     | Prometheus range queries, one host's Node Exporter, last 24 h | on a tap, kept 5 min |
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
 | rooms            | Prometheus, Tado Exporter (scraped every minute)        | 15 s  |
+| printer          | Prometheus, Prusa Exporter and the chamber's Shelly H&T | 15 s  |
 | calendar         | Nextcloud, CalDAV `REPORT`, two calendars               | 15 min |
 | gitea            | Gitea API, read-only token: one project board, contributions | 10 min |
 
@@ -77,13 +78,15 @@ that is always green, is noise. Every other state brings its text (alerts,
 "No alerts" without the watchdog, "Status unknown"), so an empty footer
 cannot be mistaken for one of them. ACTIVE keeps the footer's hairline
 above its icons; STANDBY draws it only while the footer has content.
+While printing, the print status follows the alert text (see `printer`
+below).
 
 Screens:
 
 | Screen       | When                                | Brightness |
 |--------------|-------------------------------------|------------|
 | `STANDBY`    | daytime, after `timeouts.active`    | 15 %       |
-| `ACTIVE`     | touch; pages `home`, `homelab`, `heating` (heating season), `gitea` (with a Gitea token); at night a swipe in the peek, until `timeouts.active`, then `NIGHT` | 100 %, at night the standby level |
+| `ACTIVE`     | touch; pages `home`, `homelab`, `heating` (heating season), `gitea` (with a Gitea token), `printer` (while printing); at night a swipe in the peek, until `timeouts.active`, then `NIGHT` | 100 %, at night the standby level |
 | `NIGHT`      | `night.start` to `night.end`        | 0          |
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
 | `DARK`       | moon in the `ACTIVE` footer, until the next tap | 0 |
@@ -119,7 +122,9 @@ hemisphere (mean synodic month, off by up to half a day) beside room
 temperature and CO₂, then the morning's first event: the first event on
 the day the night ends on (at 23:30 tomorrow, at 03:00 today), a timed
 one before an all-day one ("Wed 09:30 · Team stand-up"), "Wed · nothing
-planned" if there is none, no line without calendar data.
+planned" if there is none, no line without calendar data. While
+printing, a last line with the print status (see `printer` below), ring
+and text in the peek's amber, brighter while the printer needs a hand.
 
 Around it a sky of 70 stars, a new one each night and the same all night
 (seeded with the date the night began), 3–7.5 px across (2–5 px read too
@@ -367,6 +372,53 @@ change column. Per line: measured / target, the valve as a bar
 (`theme.heat`), humidity, and the wind icon while Tado sees an open window;
 a zone without a target or not powered is drawn grey with "off".
 
+`printer`: Pygmalion, read-only; Eos never controls it (a stray tap would
+ruin a print, control stays with Galatea). One instant query over the
+metrics below with `job="prusa"` and one for the chamber, in the homelab
+cycle (all or nothing with it); the metrics of the rack
+collector's `fetch_prusa()`, read by Eos itself. Verified 2026-12-08:
+
+| Field | Source |
+|-------|--------|
+| `name` | label `printer` (`pygmalion`) |
+| `up` | `prusa_up`; the only series while the printer is off |
+| `state` | the `state` label of `prusa_printer_state == 1` |
+| `progress_pct`, `remaining_s`, `printing_s` | `prusa_job_progress_percent`, `prusa_job_time_remaining_seconds`, `prusa_job_time_printing_seconds`; only while a job runs, gone once it is `FINISHED` |
+| `nozzle_c`, `nozzle_target_c`, `bed_c`, `bed_target_c` | `prusa_temp_nozzle_celsius`, `prusa_target_nozzle_celsius`, `prusa_temp_bed_celsius`, `prusa_target_bed_celsius` (a target of 0: none) |
+| `z_mm`, `speed_pct`, `flow_pct` | `prusa_axis_z_mm`, `prusa_speed_percent`, `prusa_flow_percent` |
+| `finished_at`, `printing_s` | `FINISHED` or `STOPPED` only: `max_over_time(timestamp(prusa_printer_state{job="prusa",state="PRINTING"} == 1)[12h:1m])` and `last_over_time(prusa_job_time_printing_seconds{job="prusa"}[12h])` |
+| `chamber_c`, `chamber_humidity_pct` | `shelly_temperature_celsius`, `shelly_humidity_percent`, `{device="Maker-Chamber"}` (`printer.chamber_device`) |
+
+Everything below shows only while the printer is up and in `PRINTING`,
+`PAUSED`, `ATTENTION`, `ERROR`, `FINISHED` or `STOPPED`: not when idle,
+`READY` or `BUSY`. `FINISHED` ends on its own once the print is taken
+off, so no timer of Eos's own.
+
+The `printer` page, the last in `ACTIVE`: pages wrap, so it is one swipe
+right from `home`, and the others keep their place when it comes and
+goes; whoever is on it when it goes lands on `home`. On the left a ring
+with the progress in the state's colour (printing in the accent, paused
+amber, attention and error red, finished green with a check, stopped
+grey), the state and the Z height, speed and flow only when changed on
+the printer. On the right "Time" (remaining, done at, elapsed; once done,
+when it ended and the print time) and "Temperatures" (nozzle and bed
+against their targets, amber more than 5 °C off as on the rack panel,
+the chamber's temperature and humidity). The end is the printer's
+estimate counted on from the fetch; while paused or waiting for a hand
+"Done at" is "–", the end moves until it goes on. Past
+`source.stale_after` the card titles say how old it is. No taps.
+
+The print status, a small ring and one line, in the footer after the
+alert text, in the night peek's last line and in the shade's header:
+"Print 63 % · done 00:24", "Print paused · 63 %", "Print attention ·
+63 %", "Printer error", "Print done 21:22", "Print stopped 21:22"; a
+time a day or more away with its weekday. None without fresh data: old
+progress would pass as now. Snapshots `standby-printing`,
+`standby-printing-ok`, `active-printer`, `active-printer-attention`,
+`active-printer-finished`, `active-printer-stale`, `night-peek-printing`,
+`night-peek-printing-attention`, `active-notifications-printing`,
+`light-active-printer`; the mock's print shows only in these.
+
 `calendar`: a list of events from the two Nextcloud calendars (Private,
 Work). Every 15 minutes
 `sources.py` sends one CalDAV `calendar-query` `REPORT` per calendar
@@ -565,7 +617,8 @@ newest entries. Snapshots `active-notifications-week`,
 `active-notifications-scrolled` and `active-notifications-end`.
 Top left, in the strip above, the time to the second and the date
 ("16:47:55 Mon 30 Nov"): no screen shows seconds at rest, the centre is
-where to glance at them. Top right Eos' own WLAN: the signal in dBm and a
+where to glance at them. In the middle of the strip, while printing, the
+footer's print status, which the open centre covers. Top right Eos' own WLAN: the signal in dBm and a
 fan with one to three lit arcs (at or above −82, −75, −68 dBm); a step down
 only 3 dB below its threshold, so a signal sitting on one does not make the
 fan flicker. Struck through in `warning` while the link is down.
