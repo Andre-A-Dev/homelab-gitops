@@ -6,7 +6,8 @@ Run from the mirror checkout (the GitHub clone), never from the private repo.
 Read-only: no git command here changes the index, refs or history, and nothing
 talks to the network (a GitHub fetch would open a passphrase dialog).
 
-    mirror_check.py preflight        remotes, upstream, tags, half-done rebases
+    mirror_check.py preflight        remotes, upstream, last fetch, tags,
+                                     half-done rebases
     mirror_check.py scan             sync dry-run, leak scan (files, messages,
                                      tags), sanitizer artifacts
     mirror_check.py commits [--tree REF]
@@ -24,6 +25,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 PRIVATE = Path(os.environ.get("MIRROR_PRIVATE_REPO",
@@ -35,6 +37,8 @@ BINARY_EXT = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".zip", ".tar", ".gz",
 # Tailscale CGNAT range in the Caddyfile.
 ARTIFACT_RE = re.compile(r"\b(\d+\.[xy]\.[xy]\.[xy]|\d+\.\d+\.\d+\.x)/\d+")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+# The user fetches right before a review; an older fetch is from another one
+FETCH_MAX_AGE = 3600
 
 failed = False
 
@@ -118,6 +122,7 @@ def preflight() -> None:
         if behind != "0":
             say("WARN", "behind upstream: someone pushed elsewhere, or a fetch "
                         "came from the wrong remote")
+        last_fetch(up.split("/", 1)[0])
         # The configured address is not printed: this output may end up in a
         # public place
         expected = upstream_email()
@@ -165,6 +170,29 @@ def preflight() -> None:
         private_missing()
 
     print(f"\nmirror: {root}\nprivate: {PRIVATE}")
+
+
+def last_fetch(remote: str) -> None:
+    # ahead/behind are only as fresh as the last fetch, and this script never
+    # fetches. A failed fetch (passphrase dialog cancelled, no network) still
+    # rewrites FETCH_HEAD, empty, so its mtime alone proves nothing.
+    path = Path(git("rev-parse", "--git-path", "FETCH_HEAD"))
+    if not path.exists():
+        say("WARN", f"never fetched: the upstream counts come from the clone; "
+                    f"the user runs 'git fetch {remote}'")
+        return
+    st = path.stat()
+    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(st.st_mtime))
+    age = int(time.time() - st.st_mtime)
+    ago = f"{age // 3600} h" if age >= 3600 else f"{age // 60} min"
+    if st.st_size == 0:
+        say("WARN", f"last fetch failed ({when}): the upstream counts come from "
+                    f"an earlier fetch; the user runs 'git fetch {remote}'")
+    elif age > FETCH_MAX_AGE:
+        say("WARN", f"last fetch {when}, {ago} ago: the upstream counts may be "
+                    f"stale; the user runs 'git fetch {remote}'")
+    else:
+        say("OK", f"last fetch {when}, {ago} ago")
 
 
 def private_missing() -> None:

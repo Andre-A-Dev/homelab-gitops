@@ -62,6 +62,9 @@ These shaped the steps below; keep them in mind when something looks off.
   `commits` the unpushed commits.
 - Any `git ls-remote`/`fetch` against GitHub opens a passphrase dialog the
   user may not see. Use the local tracking ref instead.
+- That tracking ref was stale once, and `preflight` reported "behind 0"
+  against a GitHub that had moved on. The user now fetches before a review;
+  `preflight` reports the last fetch and warns when it failed or is old.
 
 ## A. Review and commit proposal
 
@@ -71,6 +74,10 @@ These shaped the steps below; keep them in mind when something looks off.
    An unreadable private repo is a FAIL too: the fix is the read-only
    `.claude/settings.local.json` in the mirror (RUNBOOK "Harden a
    workstation for Claude Code"), not `/add-dir`, which grants write access.
+   The review expects a fresh `git fetch github` that the user ran in the
+   mirror; you never fetch. A WARN on the last fetch (never, failed, older
+   than an hour) also stops the review: ask the user to fetch, then run
+   `preflight` again.
 2. **Scan:** `… mirror_check.py scan`.
    - Sync dry-run: `0 written` means the working tree equals the sanitized
      private tree. Otherwise the user has not synced yet, or the private repo
