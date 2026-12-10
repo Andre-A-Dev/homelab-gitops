@@ -57,8 +57,8 @@ boot).
 | CachyOS workstation | `Proteus` | RUNBOOK "Set up Claude Code read-only SSH" (workstation part), Caddy root CA, claude-ro kubeconfig, Node Exporter target with `ephemeral: "true"`, rack display, dashboard |
 | Pi-based workstation | `Proteus` | like a workstation; monitoring is optional and set up by hand |
 
-The planned machines: Framework 12 (CachyOS workstation, own folder created
-by the user later, replaces Proteus) and the ClockworkPi uConsole
+The planned machines: Theseus, a Framework 13 Pro (CachyOS workstation, own
+folder created by the user later, replaces Proteus) and the ClockworkPi uConsole
 (workstation on Raspberry Pi hardware, arm64: check tool support; light
 monitoring optional, not automated).
 

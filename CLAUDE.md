@@ -21,7 +21,7 @@ tooling in `scripts/` exist only in the private repo.
 | Daidalos                     | Dell OptiPlex 7070 Micro, i5-9500T (6C), 16 GB, 256 GB SSD | First Kubernetes node (learning cluster) |
 | Eos                          | Raspberry Pi 4 (2 GB), Touch Display 2 (7")                | Desk display (office/bedroom)            |
 | Proteus                      | Acer Switch Alpha 12 (N16P3)                               | Secondary workstation, mobile, CachyOS   |
-| TBA                          | Framework 13 pro                                           | Planned replacement for Proteus; Ordered |
+| Theseus                      | Framework 13 pro                                           | Planned replacement for Proteus; Ordered |
 | TBA                          | ClockworkPi uConsole                                       | Planned Cyberdeck; Ordered               |
 
 Edits happen on the workstations: AstraeusNX (primary), Proteus and the
