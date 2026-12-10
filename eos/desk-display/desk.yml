@@ -352,11 +352,20 @@ theme_night:
   # against 0.80). The LCD shows black as a glowing grey at the peek's
   # level; the blue makes that glow look intended (flat: a gradient this
   # dark bands). Contrast on it: text 6.5, muted 3.2 (36 px lines, large
-  # text; on black 7.4 and 3.6). hairline is the unlit side of the moon.
+  # text; on black 7.4 and 3.6). hairline is the unlit side of the moon,
+  # just above bg.
   bg: "#0A1030"
   text: "#D08A30"
   muted: "#8A5A22"
-  hairline: "#2A1D0E"
+  hairline: "#1C2550"
+  # Stars, from faint to bright, most of them faint; luminance from muted's
+  # (0.13) to the clock's (0.32), so none outshines the clock. Warm white
+  # next to the amber; one in six cool white. The text stays amber: in
+  # the stars' colour it would carry ~6.7x the blue at the same luminance.
+  star: "#A8987C"
+  star_faint: "#6E6452"
+  star_cool: "#8A93A6"
+  star_cool_faint: "#5A6070"
 
 animation:
   # Every value: duration, 0 switches that animation off. The loop runs at

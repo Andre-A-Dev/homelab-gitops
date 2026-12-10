@@ -48,6 +48,7 @@ import json
 import logging
 import math
 import os
+import random
 import re
 import signal
 import subprocess
@@ -552,10 +553,13 @@ class Theme:
         "flip_top": "#E2E5E9", "flip_bottom": "#D6DAE0",
         "boot_glow_1": "#EDB77B", "boot_glow_2": "#FEAAB5", "boot_glow_3": "#FFAD91",
     }
-    # Night peek: warm amber on pure black, no blue. hairline is the moon's
-    # unlit side.
+    # Night peek: warm amber on a deep blue sky. hairline is the moon's
+    # unlit side. The stars run from star_faint to star (one in six from
+    # star_cool_faint to star_cool), between muted and text in luminance.
     NIGHT_DEFAULTS: ClassVar[dict[str, str]] = {
-        "bg": "#000000", "text": "#D08A30", "muted": "#8A5A22", "hairline": "#2A1D0E",
+        "bg": "#0A1030", "text": "#D08A30", "muted": "#8A5A22", "hairline": "#1C2550",
+        "star": "#A8987C", "star_faint": "#6E6452",
+        "star_cool": "#8A93A6", "star_cool_faint": "#5A6070",
     }
     # STANDBY, FOCUS and the boot screen (it builds STANDBY's) with "Light"
     # chosen: dark, with a berry accent bright enough for the dark ground,
@@ -901,6 +905,8 @@ class Painter:
         # Tap targets of the frame just drawn: (rect, action) for App.press.
         self.hits: list[tuple[pygame.Rect, tuple]] = []
         self._icons: dict[tuple, pygame.Surface] = {}
+        # The night peek's sky, per palette: (sprite, position), see stars().
+        self._stars: dict[tuple, list[tuple[pygame.Surface, pygame.Rect]]] = {}
         self._mids: dict[str, int] = {}
         # Trend lines per overlay: name -> (history, key, layers), see trend_lines().
         self._trends: dict[str, tuple] = {}
@@ -2061,8 +2067,8 @@ class Painter:
         return rect
 
     def peek(self, state: State, f: Frame) -> None:
-        """Night peek, centred, in the night palette: clock, the moon and the
-        room climate, the first event of the morning."""
+        """Night peek, centred, in the night palette on a starry sky: clock,
+        the moon and the room climate, the first event of the morning."""
         t, mid = self.t, self.width // 2
         clock = self.text("clock_peek", f"{f.wall:%H:%M}", t.text,
                           (mid, self.height // 2 - 76), "center")
@@ -2072,9 +2078,9 @@ class Painter:
         size, gap = 44, 24
         x = mid - (size + gap + t.fonts["date"].size(line)[0]) // 2
         y = clock.bottom - 8
-        self.s.blit(self.moon(moon_phase(f.wall), size),
-                    (x, y + self.text_mid("date") - size // 2))
-        self.text("date", line, t.muted, (x + size + gap, y))
+        moon = self.s.blit(self.moon(moon_phase(f.wall), size),
+                           (x, y + self.text_mid("date") - size // 2))
+        drawn = [clock, moon, self.text("date", line, t.muted, (x + size + gap, y))]
         # The morning is the day the night ends on: at 23:30 tomorrow, at
         # 03:00 today.
         wake = datetime.combine(f.wall.date(), f.night[1])
@@ -2083,6 +2089,7 @@ class Painter:
         day = datetime.combine(wake.date(), dtime())
         first = state.first_on(day, f.wall)
         if first is None:
+            self.stars(drawn)
             return                        # no calendar; the day screens say so
         label = "Today" if day.date() == f.wall.date() else f"{day:%a}"
         if first is False:
@@ -2091,8 +2098,52 @@ class Painter:
             start, _end, event = first
             when = label if event.get("all_day") else f"{label} {start:%H:%M}"
             line = f"{when}  ·  {event.get('title', '?')}"
-        self.text("date", line, t.muted, (mid, y + 64), "midtop",
-                  max_width=self.width - 256)
+        drawn.append(self.text("date", line, t.muted, (mid, y + 64), "midtop",
+                               max_width=self.width - 256))
+        self.stars(drawn)
+
+    # The night peek's sky: a fixed seed, the same sky every night. Diameters
+    # in px with their weights, at least 2: in a mock at full brightness
+    # even 2 px stars barely showed. No star within STAR_MARGIN of the text
+    # or moon.
+    STAR_COUNT = 70
+    STAR_SEED = 7
+    STAR_SIZES = ((2.0, 6), (3.0, 3), (5.0, 1))
+    STAR_MARGIN = 28
+
+    def stars(self, keep_out: list[pygame.Rect]) -> None:
+        """Stars around the drawn rects keep_out (the frame is already
+        filled with bg; none overlaps the text, so drawing them last is
+        drawing them behind). Mostly faint warm white, one in six cool.
+        Each drawn once at 4x and scaled down for a soft edge, cached per
+        palette."""
+        t = self.t
+        key = (t.name, tuple(t.star), tuple(t.star_faint),
+               tuple(t.star_cool), tuple(t.star_cool_faint))
+        if key not in self._stars:
+            rng = random.Random(self.STAR_SEED)
+            sizes, weights = zip(*self.STAR_SIZES)
+            sky = []
+            for _ in range(self.STAR_COUNT):
+                x = rng.uniform(16, self.width - 16)
+                y = rng.uniform(16, self.height - 16)
+                d = rng.choices(sizes, weights)[0]
+                # Skewed towards faint: a few bright stars among many dim ones.
+                share = rng.random() ** 1.6
+                low, high = ((t.star_cool_faint, t.star_cool) if rng.random() < 1 / 6
+                             else (t.star_faint, t.star))
+                colour = tuple(round(a + (b - a) * share) for a, b in zip(low, high))
+                side = math.ceil(d) + 2
+                big = pygame.Surface((4 * side, 4 * side), pygame.SRCALPHA)
+                pygame.draw.circle(big, colour, (2 * side, 2 * side), 2 * d)
+                sprite = pygame.transform.smoothscale(big, (side, side))
+                sky.append((sprite, sprite.get_rect(center=(round(x), round(y)))))
+            self._stars[key] = sky
+        blocked = [rect.inflate(2 * self.STAR_MARGIN, 2 * self.STAR_MARGIN)
+                   for rect in keep_out]
+        for sprite, rect in self._stars[key]:
+            if rect.collidelist(blocked) < 0:
+                self.s.blit(sprite, rect)
 
     def moon(self, phase: float, size: int) -> pygame.Surface:
         """The moon at phase (moon_phase) as seen from the northern

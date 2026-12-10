@@ -121,6 +121,12 @@ the day the night ends on (at 23:30 tomorrow, at 03:00 today), a timed
 one before an all-day one ("Wed 09:30 · Team stand-up"), "Wed · nothing
 planned" if there is none, no line without calendar data.
 
+Around it a still sky: 70 stars from a fixed seed (the same every night),
+2–5 px across (smaller barely shows at this level), mostly faint warm white
+between `muted` and the clock in luminance, one in six cool white, none
+within 28 px of the text or the moon. Drawn once per palette and cached,
+no twinkle.
+
 Animations (`animation.*` in `desk.yml`, 0 disables each;
 `display.animation_fps`
 while one moves, at rest one frame a second plus one at once on touch, a new
@@ -844,6 +850,8 @@ Still open:
   plus the frame dimmed) is dark enough and still reads, then set it as the
   default in `desk.yml`, and whether
   `fc-match 'IBM Plex Sans:style=Light'` resolves to the Light file.
+- Night peek stars: from the bed, whether the faint 2 px ones still show
+  and none outshines the clock (`Painter.STAR_SIZES`, `theme_night.star*`).
 - Idle input poll (`IDLE_POLL_HZ`, 20): a touch at rest waits up to 50 ms
   before glow or slide start. 60 Hz would cut that to ~17 ms for some idle
   CPU; nothing feels sluggish so far, check again if it does.
