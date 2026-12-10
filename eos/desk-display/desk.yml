@@ -347,11 +347,13 @@ theme_light_standby:
   boot_glow_3: "#744839"
 
 theme_night:
-  # NIGHT_PEEK only: warm amber on pure black, no blue, laid over theme. The
+  # NIGHT_PEEK only: warm amber on a deep blue, laid over theme. The
   # clock emits ~40 % of the light of theme's text (relative luminance 0.32
-  # against 0.80). Contrast on black (2026-11-25): text 7.4, muted 3.6
-  # (36 px lines, large text). hairline is the unlit side of the moon.
-  bg: "#000000"
+  # against 0.80). The LCD shows black as a glowing grey at the peek's
+  # level; the blue makes that glow look intended (flat: a gradient this
+  # dark bands). Contrast on it: text 6.5, muted 3.2 (36 px lines, large
+  # text; on black 7.4 and 3.6). hairline is the unlit side of the moon.
+  bg: "#0A1030"
   text: "#D08A30"
   muted: "#8A5A22"
   hairline: "#2A1D0E"

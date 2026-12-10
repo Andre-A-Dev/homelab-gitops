@@ -110,8 +110,9 @@ unless `ACTIVE` was opened from the peek on purpose.
 The clock on `STANDBY`/`ACTIVE` is a split-flap display: a changed digit
 flips. `NIGHT_PEEK` keeps a plain clock: no lit card surfaces at night.
 
-`NIGHT_PEEK`, centred on pure black in warm amber (`theme_night`, no blue,
-dimmer than the old grey): the clock in
+`NIGHT_PEEK`, centred in warm amber on a deep blue (`theme_night`, the
+amber dimmer than the old grey; the LCD shows black as a glowing grey at
+this level anyway): the clock in
 IBM Plex Sans Light, 200 px (thin strokes, tabular figures, so it does not
 move), below it the moon's phase drawn as seen from the northern
 hemisphere (mean synodic month, off by up to half a day) beside room
