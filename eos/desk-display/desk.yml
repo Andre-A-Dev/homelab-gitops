@@ -414,6 +414,12 @@ animation:
   # (also to the 5 % of a night peek), down when dimming. Full-range times.
   wake: 250ms
   dim: 1.5s
+  # Mode changes that would cut at night fade instead, easing in and out:
+  # into black on the way to night or dark (also STANDBY at night.start,
+  # the moon button), and from the night peek to ACTIVE through the
+  # background (the peek out, then the page in, half each). The backlight
+  # follows, never faster than the fade. 0: cut.
+  fade: 500ms
   # Night peek: about one star in four slowly dims to 60 % and back, each
   # on its own cycle of 2/3 to 4/3 of this, so only a few dim at a time.
   # Its rest frames come at 10 fps instead of once a second, only while the

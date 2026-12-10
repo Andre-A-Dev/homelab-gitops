@@ -4144,6 +4144,11 @@ class App:
         # or closes, see open_overlay and compose_reveal.
         self.reveal: tuple[float, float, str, pygame.Surface] | None = None
         self.reveal_buffer = self.surface.copy()
+        # A mode change that fades instead of cutting: (start, duration,
+        # style, frame left behind, brightness then), see compose_mode_fade.
+        self.fade_s = parse_duration(config.get("animation.fade"), 0.5)
+        self.mode_fade: tuple[float, float, str, pygame.Surface, float | None] | None = None
+        self.fade_cover = pygame.Surface(self.surface.get_size())
         self.wake_s = parse_duration(config.get("animation.wake"), 0.25)
         self.dim_s = parse_duration(config.get("animation.dim"), 1.5)
         # The night peek's stars, at TWINKLE_FPS while the peek shows.
@@ -4311,6 +4316,14 @@ class App:
                 self.overlay = None       # back to standby: page and dialog close
             if target != ACTIVE:
                 self.shade_drag = self.shade_settle = self.page_drag = None
+            # Fade instead of cut where a cut is hard at night: into black on
+            # the way to NIGHT or DARK, through the background from the peek
+            # to ACTIVE. The surface still holds the last frame.
+            dark = target in (NIGHT, DARK) and self.mode not in (NIGHT, DARK)
+            through = self.mode == NIGHT_PEEK and target == ACTIVE
+            self.mode_fade = ((now, self.fade_s, "dark" if dark else "through",
+                               self.frame_copy(), self.level)
+                              if self.fade_s > 0 and (dark or through) else None)
             self.mode = target
             self.entered_at = now
             if target == NIGHT_PEEK:
@@ -5338,6 +5351,8 @@ class App:
                                self.focus_conflict(state, frame.wall, ends))
             if self.focus_done:
                 p.focus_done(self.focus_done[1], self.focus_done[2], frame.wall)
+        if self.mode_fade:
+            self.compose_mode_fade(now)
         if self.reveal:
             self.compose_reveal(now)      # under the touch glow, which stays put
         if self.touch_s > 0 and self.mode in (STANDBY, ACTIVE, FOCUS):
@@ -5381,6 +5396,34 @@ class App:
                 self.surface.blit(piece, rect.topleft)
         if mark > 0.0:
             p.wordmark(round(255 * mark))
+
+    def compose_mode_fade(self, now: float) -> None:
+        """A mode change fading (transition picked how), easing in and out.
+        "dark": the frame left behind fades out into the black of NIGHT or
+        DARK. "through": from the peek to ACTIVE the peek fades out into
+        ACTIVE's background over the first half, the blue going with it,
+        and the new frame fades in from it over the second; a direct fade
+        would lay the two clocks over each other."""
+        start, span, style, before, _ = self.mode_fade
+        t = (now - start) / span
+        if t >= 1.0:
+            self.mode_fade = None
+            return
+        if style == "dark":
+            s = t * t * (3 - 2 * t)
+            before.set_alpha(round(255 * (1 - s)))
+            self.surface.blit(before, (0, 0))
+            return
+        half = 2 * t if t < 0.5 else 2 * t - 1
+        s = half * half * (3 - 2 * half)
+        if t < 0.5:
+            self.surface.fill(self.painter.t.bg)
+            before.set_alpha(round(255 * (1 - s)))
+            self.surface.blit(before, (0, 0))
+        else:
+            self.fade_cover.fill(self.painter.t.bg)
+            self.fade_cover.set_alpha(round(255 * (1 - s)))
+            self.surface.blit(self.fade_cover, (0, 0))
 
     def compose_reveal(self, now: float) -> None:
         """An overlay opening or closing: the frame just drawn enters over
@@ -5556,6 +5599,12 @@ class App:
             dt = max(0.0, now - self.level_at)
             span = self.wake_s if target > self.level else self.dim_s
             step = dt / span if span > 0 else 1.0
+            if self.mode_fade and self.mode_fade[4] is not None:
+                # The light follows a fade between modes, never ahead of it:
+                # 5 % to 0 would take 75 ms, a cut. Slower ramps stay.
+                _, fade_span, _, _, origin = self.mode_fade
+                if origin != target:
+                    step = min(step, dt * abs(target - origin) / fade_span)
             if target > self.level:
                 self.level = min(target, self.level + step)
             else:
@@ -5583,7 +5632,8 @@ class App:
         cut from whole frames), not without a renderer (headless, snapshots).
         Text edges on the see-through cards come out up to 20 levels off for
         the same reason; at three times the size no difference showed."""
-        if (self.renderer is None or self.reveal is not None or self.focus_done
+        if (self.renderer is None or self.reveal is not None or self.mode_fade is not None
+                or self.focus_done
                 or self.overlay in ("power", "confirm", "failed", "focus")):
             return 0.0
         if self.glow_behind():
@@ -5612,6 +5662,7 @@ class App:
                 or self.focus_pulsing(now)
                 or self.slide is not None
                 or self.reveal is not None
+                or self.mode_fade is not None
                 or self.shade_settle is not None
                 or self.pill_pulse is not None
                 or self.pill_grow is not None
@@ -5923,6 +5974,32 @@ def snapshot(app: App, out_dir: Path) -> int:
         pygame.image.save(app.surface, str(path))
         print(path)
     app.ripple = None
+    # Mode fades: the peek on its way to ACTIVE, in each half, and ACTIVE
+    # at night half way into NIGHT, each at the brightness its ramp has
+    # reached by then (5 % to the standby level, that to 0).
+    # The frames left behind unshaded (level 1): the window's emulated
+    # backlight shades the fading frame once, at the ramp's level.
+    peek_level, active_level = app.levels[NIGHT_PEEK], app.levels[STANDBY]
+    app.mode, app.level, app.level_at = NIGHT_PEEK, 1.0, now
+    app.render(now, night)
+    peek = app.surface.copy()
+    app.mode, app.page, app.level, app.overlay = ACTIVE, 0, 1.0, None
+    app.render(now, night)
+    active = app.surface.copy()
+    for name, mode, style, before, share, origin, target in (
+            ("night-peek-to-active-out", ACTIVE, "through", peek, 0.3,
+             peek_level, active_level),
+            ("night-peek-to-active-in", ACTIVE, "through", peek, 0.7,
+             peek_level, active_level),
+            ("night-fade", NIGHT, "dark", active, 0.5, active_level, 0.0)):
+        app.mode = mode
+        app.level, app.level_at = origin + (target - origin) * share, now
+        app.mode_fade = (now - share * app.fade_s, app.fade_s, style, before, origin)
+        app.render(now, night)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    app.mode_fade = None
     # Boot screen: the intro, the skeleton waiting, and filling in with
     # clock, date and the first climate card real.
     intro = app.boot_intro_s

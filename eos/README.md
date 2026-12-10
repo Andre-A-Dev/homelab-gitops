@@ -153,6 +153,7 @@ change, input polled at 20 Hz):
 | `close`| closing any of them and the power dialog's next step: the old frame fades out over the new one, the same way, 250 ms | — |
 | `dialog`| the power and focus dialogs: shade darkens, panel fades in and grows from 96 %, 220 ms | — |
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
+| `fade` | mode changes that would cut fade instead, easing in and out, 500 ms: into black on the way to `NIGHT` or `DARK` (the peek's and `ACTIVE`'s timeouts, `STANDBY` at `night.start`, the moon), and from the peek to `ACTIVE` through the background, the peek out into `ACTIVE`'s ground (the blue going with it), then the page in, half each (a direct fade laid the two clocks over each other). The backlight follows, never faster than the fade (5 % to 0 would take 75 ms); a slower ramp such as the moon's from full brightness keeps its pace | yes |
 | `twinkle` | night peek: a twinkling star dims to 60 % and back on a cosine, each on its own cycle of 4–8 s (2/3 to 4/3 of 6 s) and phase, so only a few dim at a time; the peek's rest frames come at 10 fps instead of 1, input still at 20 Hz | peek only |
 | `meteor` | night peek, one peek in five: a shooting star 250–400 px long, 20–50° below the horizontal from the upper 40 %, clear of the text; head 6 px in the stars' brightest colour, a tail of 80–160 px that thins and fades; eases out, fades in over 10 % and out over the last 30 % of 800 ms, at a random moment from 2 s in to 2 s before the peek ends; 60 fps while it flies (deliberately fast: a slow one does not read as a shooting star) | peek only |
 | `ripple` | night peek, on a tap: a front runs from where the finger landed at 1600 px/s (the panel in 0.5–0.9 s); each star it reaches lifts to the brightest colour of its kind (`star` or `star_cool`, never above the clock) and settles back, easing in and out over 500 ms. The waking tap lights the sky that way, each star dark until the front comes, while the text and moon fade in over 300 ms; a tap in the peek lifts the stars it keeps lit. A new tap replaces a running ripple; 60 fps while it runs | peek only |
@@ -962,6 +963,9 @@ Still open:
   and is not too bright or too fast (`animation.meteor`,
   `Painter.METEOR_*`). On the panel it comes only by chance, one peek in
   five; the window's `m` shows one at once.
+- Mode fades: at night, whether 500 ms into black and from the peek to
+  `ACTIVE` read as calm rather than slow (`animation.fade`), and whether
+  the last step of the ramp, from level 1 to off, still shows as one.
 - Star ripple: from the bed at the peek's level, whether the lift reads
   and runs without steps below 5 %, whether the front feels like a ripple
   rather than a flash (`Painter.RIPPLE_SPEED`, `animation.ripple`), and the
@@ -982,8 +986,8 @@ timeout also hold an `ACTIVE` that was in use when the night began.
 Tap targets are at least 96 px (~11.6 mm) wherever the drawn control is
 smaller.
 
-`DARK`: the backlight dims to 0 over `animation.dim`, the frame is black,
-no banner. It holds through the night window and the morning until the next
+`DARK`: the frame fades to black (`animation.fade`) as the backlight dims
+to 0 over `animation.dim`, no banner. It holds through the night window and the morning until the next
 tap or swipe, which wakes as from `STANDBY` (day: `ACTIVE`) or `NIGHT`
 (night: `NIGHT_PEEK`). Not persisted: a client restart starts as usual.
 
