@@ -126,7 +126,9 @@ Around it a sky of 70 stars, a new one each night and the same all night
 small on the panel), mostly faint warm white between `muted` and the
 clock in luminance, one in six cool white, none within 28 px of the text
 or the moon. Drawn once per night and palette and cached. About one in
-four twinkles (`twinkle` below).
+four twinkles (`twinkle` below). One peek in five gets a shooting star
+(`meteor` below), rolled when the peek starts with its own random, not
+the sky's seed.
 
 Animations (`animation.*` in `desk.yml`, 0 disables each;
 `display.animation_fps`
@@ -145,6 +147,7 @@ change, input polled at 20 Hz):
 | `dialog`| the power and focus dialogs: shade darkens, panel fades in and grows from 96 %, 220 ms | — |
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 | `twinkle` | night peek: a twinkling star dims to 60 % and back on a cosine, each on its own cycle of 4–8 s (2/3 to 4/3 of 6 s) and phase, so only a few dim at a time; the peek's rest frames come at 10 fps instead of 1, input still at 20 Hz | peek only |
+| `meteor` | night peek, one peek in five: a shooting star 250–400 px long, 20–50° below the horizontal from the upper 40 %, clear of the text; head 6 px in the stars' brightest colour, a tail of 80–160 px that thins and fades; eases out, fades in over 10 % and out over the last 30 % of 800 ms, at a random moment from 2 s in to 2 s before the peek ends; 60 fps while it flies (deliberately fast: a slow one does not read as a shooting star) | peek only |
 
 Behind the `ACTIVE` swipe pages (also under the power and focus dialogs and,
 faintly, the notification centre, not behind
@@ -266,8 +269,9 @@ desktop scaling included, which only a ruler gets right. Calibrate once:
 dates stay current; the clock keeps ticking. Also handy for night mode
 (`2026-11-16T22:59`). Leave it out to run on real time.
 
-Keys: `1` standby, `2` active, `3` night, `4` night peek, `0` automatic,
-`q` quit. The mouse stands in for touch; drag sideways to swipe. Brightness
+Keys: `1` standby, `2` active, `3` night, `4` night peek, `m` a shooting
+star (in the night peek), `0` automatic, `q` quit. The mouse stands in
+for touch; drag sideways to swipe. Brightness
 is emulated by shading the frame; a workstation's own backlight is never
 touched.
 
@@ -858,6 +862,10 @@ Still open:
   has fewer levels left (`Painter.STAR_DIP`, `animation.twinkle`); and
   the peek's CPU from the client metrics (its twinkle frames count as
   `still`).
+- Shooting star: whether it reads as one on the panel at the peek's level
+  and is not too bright or too fast (`animation.meteor`,
+  `Painter.METEOR_*`). On the panel it comes only by chance, one peek in
+  five; the window's `m` shows one at once.
 - Idle input poll (`IDLE_POLL_HZ`, 20): a touch at rest waits up to 50 ms
   before glow or slide start. 60 Hz would cut that to ~17 ms for some idle
   CPU; nothing feels sluggish so far, check again if it does.

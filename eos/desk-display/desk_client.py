@@ -31,7 +31,7 @@ Dry run on a workstation:
     python3 desk_client.py
 
 Keys in window mode: 1 standby, 2 active, 3 night, 4 night peek,
-0 back to automatic, q quit.
+m a shooting star (in the night peek), 0 back to automatic, q quit.
 
 Render every screen to an image (PNG, or BMP without SDL_image):
     DESK_DISPLAY_STATE=file://$PWD/mock_state.json \\
@@ -82,6 +82,7 @@ BOOT_PARTS = ("clock", "date", "calendar", "climate0", "climate1", "climate2", "
 BOOT_STAGGER = {"date": 0.1, "climate1": 0.12, "climate2": 0.24, "footer": 0.3}
 GLOW_FPS = 30                       # the glow drifts slowly; 60 would only cost
 TWINKLE_FPS = 10                    # the peek's stars dim over seconds
+METEOR_CHANCE = 0.2                 # a shooting star in a night peek
 PAGES = ("home", "homelab")
 # Vitotronic operating mode (viessmann_operating_mode_m1). The heating page
 # joins PAGES only in the modes that heat: in summer the controller runs on
@@ -747,6 +748,7 @@ class Frame:
     clock_tap: bool = False      # a tap on the clock opens the focus dialog
     calendar_sync: str | None = None   # the week's sync button: "syncing", "failed"
     gitea_stale_after: float = 3600.0
+    meteor: tuple[float, int] | None = None   # night peek: shooting star (start, seed)
     due_days: int = 30           # the Gitea page lists issues due within this
     progress_column: str = "In progress"    # board column whose titles it shows
     done_column: str = "Done"    # board column that counts the closed issues
@@ -882,6 +884,15 @@ class TrendAxes:
         return self.rects[i].bottom - (v - lo) / (hi - lo) * self.rects[i].h
 
 
+def soft_dot(d: float, colour) -> pygame.Surface:
+    """A round dot d px across with a soft edge: drawn at 4x and scaled
+    down. The night peek's stars and shooting stars."""
+    side = math.ceil(d) + 2
+    big = pygame.Surface((4 * side, 4 * side), pygame.SRCALPHA)
+    pygame.draw.circle(big, colour, (2 * side, 2 * side), 2 * d)
+    return pygame.transform.smoothscale(big, (side, side))
+
+
 class Painter:
     def __init__(self, surface: pygame.Surface, theme: Theme,
                  flip_duration: float = 0.6):
@@ -911,6 +922,7 @@ class Painter:
         # see stars(). twinkle_s: animation.twinkle, 0 a still sky.
         self._stars: dict[tuple, list[tuple[pygame.Surface, pygame.Rect, float, float]]] = {}
         self.twinkle_s = 0.0
+        self.meteor_s = 0.0               # animation.meteor, see meteor()
         self._mids: dict[str, int] = {}
         # Trend lines per overlay: name -> (history, key, layers), see trend_lines().
         self._trends: dict[str, tuple] = {}
@@ -2093,7 +2105,7 @@ class Painter:
         day = datetime.combine(wake.date(), dtime())
         first = state.first_on(day, f.wall)
         if first is None:
-            self.stars(drawn, f)
+            self.sky(drawn, f)
             return                        # no calendar; the day screens say so
         label = "Today" if day.date() == f.wall.date() else f"{day:%a}"
         if first is False:
@@ -2104,7 +2116,14 @@ class Painter:
             line = f"{when}  ·  {event.get('title', '?')}"
         drawn.append(self.text("date", line, t.muted, (mid, y + 64), "midtop",
                                max_width=self.width - 256))
-        self.stars(drawn, f)
+        self.sky(drawn, f)
+
+    def sky(self, keep_out: list[pygame.Rect], f: Frame) -> None:
+        """The night peek's sky around the drawn rects keep_out: the stars,
+        and a shooting star while one flies."""
+        self.stars(keep_out, f)
+        if f.meteor:
+            self.meteor(keep_out, f)
 
     # The night peek's sky: a new one each night, the same all night.
     # Diameters in px with their weights: 2/3/5 px read too small on the
@@ -2149,10 +2168,7 @@ class Painter:
                 twinkles = rng.random() < 0.15 + 0.35 * share
                 period = rng.uniform(2 / 3, 4 / 3) if twinkles else 0.0
                 phase = rng.uniform(0, 2 * math.pi)
-                side = math.ceil(d) + 2
-                big = pygame.Surface((4 * side, 4 * side), pygame.SRCALPHA)
-                pygame.draw.circle(big, colour, (2 * side, 2 * side), 2 * d)
-                sprite = pygame.transform.smoothscale(big, (side, side))
+                sprite = soft_dot(d, colour)
                 sky.append((sprite, sprite.get_rect(center=(round(x), round(y))),
                             period, phase))
             self._stars = {key: sky}      # last night's sky is not needed again
@@ -2168,6 +2184,63 @@ class Painter:
                                     + phase)) / 2
                 sprite.set_alpha(round(255 * (1 - self.STAR_DIP * dip)))
             self.s.blit(sprite, rect)
+
+    # A shooting star (App.roll_meteor): a head in the stars' brightest
+    # colour, never brighter than the clock, and a tail that thins and fades
+    # towards its end. Its way runs 20-50° below the horizontal from the
+    # upper 40 % and keeps STAR_MARGIN clear of the text like the stars.
+    METEOR_WAY = (250, 400)               # px
+    METEOR_TAIL = (80, 160)               # px
+    METEOR_HEAD = 6.0                     # px across; the tail thins from 4.5 to 2
+
+    def meteor(self, keep_out: list[pygame.Rect], f: Frame) -> None:
+        """The shooting star f.meteor (start, seed) at f.now, if it flies:
+        the head eases out along its way, fades in over the first 10 % of
+        meteor_s and out over the last 30 %. Way and tail come from the
+        seed, so every frame of one shooting star draws the same; a way
+        that would cross keep_out is rolled again, up to 20 times."""
+        start, seed = f.meteor
+        share = (f.now - start) / self.meteor_s if self.meteor_s else 1.0
+        if not 0 <= share < 1:
+            return
+        rng = random.Random(seed)
+        blocked = [rect.inflate(2 * self.STAR_MARGIN, 2 * self.STAR_MARGIN)
+                   for rect in keep_out]
+        for _ in range(20):
+            way = rng.uniform(*self.METEOR_WAY)
+            angle = math.radians(rng.uniform(20, 50))
+            dx, dy = math.cos(angle) * rng.choice((-1, 1)), math.sin(angle)
+            x0, y0 = rng.uniform(24, self.width - 24), rng.uniform(24, 0.4 * self.height)
+            end = (round(x0 + dx * way), round(y0 + dy * way))
+            if (24 <= end[0] <= self.width - 24 and end[1] <= self.height - 24
+                    and not any(rect.clipline((round(x0), round(y0)), end)
+                                for rect in blocked)):
+                break
+        else:
+            return                        # no clear way for this one
+        tail = rng.uniform(*self.METEOR_TAIL)
+        done = way * (1 - (1 - share) ** 2)          # ease-out
+        fade = min(1.0, share / 0.1, (1 - share) / 0.3)
+        hx, hy = x0 + dx * done, y0 + dy * done
+        tail = min(tail, done)
+        # Dots 2 px apart from the tail's end up to the head; overlapping
+        # alpha never gets brighter than the colour itself.
+        steps = int(tail / 2)
+        for i in range(steps, 0, -1):
+            k = i / steps                 # 1 at the tail's end, towards 0 at the head
+            self.blit_dot(hx - dx * tail * k, hy - dy * tail * k, 4.5 - 2.5 * k,
+                          self.t.star, 0.8 * fade * (1 - k))
+        self.blit_dot(hx, hy, self.METEOR_HEAD, self.t.star, fade)
+
+    def blit_dot(self, x: float, y: float, d: float, colour, alpha: float) -> None:
+        """A soft dot d px across (to 0.5 px) centred on x, y, at alpha;
+        cached per size and colour."""
+        key = ("dot", round(d * 2) / 2, tuple(colour))
+        if key not in self._icons:
+            self._icons[key] = soft_dot(key[1], colour)
+        sprite = self._icons[key]
+        sprite.set_alpha(round(255 * alpha))
+        self.s.blit(sprite, sprite.get_rect(center=(round(x), round(y))))
 
     def moon(self, phase: float, size: int) -> pygame.Surface:
         """The moon at phase (moon_phase) as seen from the northern
@@ -3511,6 +3584,10 @@ class App:
         self.dim_s = parse_duration(config.get("animation.dim"), 1.5)
         # The night peek's stars, at TWINKLE_FPS while the peek shows.
         self.painter.twinkle_s = parse_duration(config.get("animation.twinkle"), 6.0)
+        # The night peek's shooting star, (start, seed) when the peek got
+        # one (roll_meteor), at animation_fps while it flies.
+        self.painter.meteor_s = parse_duration(config.get("animation.meteor"), 0.8)
+        self.meteor: tuple[float, int] | None = None
         self.glow_at: tuple[tuple[int, int], float] | None = None
         # The touch glow's trail, (position, time) points along the finger's
         # way, and where the next one starts from: only while a finger that
@@ -3665,10 +3742,27 @@ class App:
                 self.shade_drag = self.shade_settle = self.page_drag = None
             self.mode = target
             self.entered_at = now
+            if target == NIGHT_PEEK:
+                self.meteor = self.roll_meteor(now)
             # The brightness ramp to the new level starts now. At rest the
             # last frame may be a second old, and ramp_level would cover that
             # second in one step: a jump instead of a dim.
             self.level_at = now
+
+    def roll_meteor(self, now: float) -> tuple[float, int] | None:
+        """Whether a night peek starting now gets a shooting star
+        (METEOR_CHANCE), and when: from 2 s in to 2 s before the peek ends.
+        Its own random, not the sky's seed: the sky stays all night,
+        shooting stars surprise."""
+        latest = self.peek_timeout - self.painter.meteor_s - 2.0
+        if self.painter.meteor_s <= 0 or latest < 2.0 or random.random() >= METEOR_CHANCE:
+            return None
+        return now + random.uniform(2.0, latest), random.getrandbits(32)
+
+    def meteor_flying(self, now: float) -> bool:
+        """A shooting star crosses the night peek: animation_fps."""
+        return (self.mode == NIGHT_PEEK and self.meteor is not None
+                and self.meteor[0] <= now < self.meteor[0] + self.painter.meteor_s)
 
     @staticmethod
     def clock_synced() -> bool:
@@ -4383,6 +4477,8 @@ class App:
                     self.stop()
                 elif event.key == pygame.K_0:
                     self.forced = None
+                elif event.key == pygame.K_m and self.mode == NIGHT_PEEK:
+                    self.meteor = (now, random.getrandbits(32))
                 mapping = {pygame.K_1: STANDBY, pygame.K_2: ACTIVE,
                            pygame.K_3: NIGHT, pygame.K_4: NIGHT_PEEK}
                 if event.key in mapping:
@@ -4513,6 +4609,7 @@ class App:
             wlan=wlan,
             wlan_arcs=self.wlan_arcs,
             gitea_stale_after=self.gitea_stale_after,
+            meteor=self.meteor if self.mode == NIGHT_PEEK else None,
             due_days=self.due_days,
             progress_column=self.progress_column,
             done_column=self.done_column,
@@ -4914,6 +5011,7 @@ class App:
                 or self.shade_settle is not None
                 or self.pill_pulse is not None
                 or self.pill_grow is not None
+                or self.meteor_flying(now)
                 # Input at the full rate while a finger drags: at the idle
                 # poll a drag picking up again would lag up to 50 ms.
                 or self.shade_drag is not None
@@ -5169,6 +5267,15 @@ def snapshot(app: App, out_dir: Path) -> int:
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)
+    # A shooting star in the night peek, 40 % of its way along.
+    app.mode, app.page, app.level = NIGHT_PEEK, 0, None
+    app.source.state.data = fresh(base, night)
+    app.meteor = (now - 0.4 * app.painter.meteor_s, 3)
+    app.render(now, night)
+    app.meteor = None
+    path = out_dir / f"night-peek-meteor{suffix}"
+    pygame.image.save(app.surface, str(path))
+    print(path)
     # Boot screen: the intro, the skeleton waiting, and filling in with
     # clock, date and the first climate card real.
     intro = app.boot_intro_s
