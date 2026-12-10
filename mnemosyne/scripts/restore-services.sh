@@ -186,6 +186,7 @@ SERVICE_IDS=(
   gitea-runner
   ghost
   romm
+  jellyfin
   nextcloud
   immich
   jobiris
@@ -206,6 +207,7 @@ declare -A SERVICE_LABEL=(
   [gitea-runner]="Gitea Act Runner"
   [ghost]="Ghost"
   [romm]="RomM"
+  [jellyfin]="Jellyfin"
   [nextcloud]="Nextcloud"
   [immich]="Immich (uploads only)"
   [jobiris]="JobIris"
@@ -227,6 +229,7 @@ declare -A SERVICE_FILES=(
   [gitea-runner]="gitea-runner.tar.gz"
   [ghost]="ghost-content.tar.gz ghost-db.sql"
   [romm]="romm-data.tar.gz romm-db.sql"
+  [jellyfin]="jellyfin-config.tar.gz"
   [nextcloud]="nextcloud-data.tar nextcloud-db.sql"
   [immich]="immich-upload.tar"
   [jobiris]="jobiris.tar.gz"
@@ -805,6 +808,26 @@ restore_romm() {
   fi
 }
 
+restore_jellyfin() {
+  step "Jellyfin"
+
+  # Written every night, so the archive always sits in the selected snapshot.
+  # The library on /mnt/media is not part of it: lost files are ripped again.
+  spinner_start "Stopping Jellyfin"
+  container_stop jellyfin
+
+  spinner_start "Restoring Jellyfin config"
+  run_tar tar -xzf "$BACKUP_PATH/jellyfin-config.tar.gz" -C /
+  local rc=$?
+
+  spinner_start "Starting Jellyfin"
+  container_start jellyfin
+
+  [ "$rc" -eq 0 ] \
+    && ok "Jellyfin restored from $BACKUP_DATE" \
+    || fail "Jellyfin — archive extraction failed"
+}
+
 restore_nextcloud() {
   step "Nextcloud"
 
@@ -1093,6 +1116,7 @@ echo -e "${BOLD}  Starting restore — $TOTAL_STEPS service(s)...${RESET}"
 [ "${SELECTED[gitea-runner]}"    -eq 1 ] && restore_gitea_runner
 [ "${SELECTED[ghost]}"           -eq 1 ] && restore_ghost
 [ "${SELECTED[romm]}"            -eq 1 ] && restore_romm
+[ "${SELECTED[jellyfin]}"        -eq 1 ] && restore_jellyfin
 [ "${SELECTED[nextcloud]}"       -eq 1 ] && restore_nextcloud
 [ "${SELECTED[immich]}"          -eq 1 ] && restore_immich
 [ "${SELECTED[jobiris]}"         -eq 1 ] && restore_jobiris

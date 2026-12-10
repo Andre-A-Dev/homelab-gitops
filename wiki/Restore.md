@@ -93,12 +93,13 @@ Logs are written to `/var/log/restore-services.log`.
 | 9 | Gitea Act Runner | `gitea-runner.tar.gz` |
 | 10 | Ghost | `ghost-content.tar.gz`, `ghost-db.sql` |
 | 11 | RomM | `romm-data.tar.gz`, `romm-db.sql` |
-| 12 | Nextcloud | `nextcloud-data.tar`, `nextcloud-db.sql` |
-| 13 | Immich (uploads only) | `immich-upload.tar` |
-| 14 | JobIris | `jobiris.tar.gz` |
-| 15 | Grafana | `grafana-data.tar.gz` |
-| 16 | Exporter tokens | `exporter-tokens.tar.gz` |
-| 17 | Stack configs | `stacks-config.tar.gz` |
+| 12 | Jellyfin | `jellyfin-config.tar.gz` |
+| 13 | Nextcloud | `nextcloud-data.tar`, `nextcloud-db.sql` |
+| 14 | Immich (uploads only) | `immich-upload.tar` |
+| 15 | JobIris | `jobiris.tar.gz` |
+| 16 | Grafana | `grafana-data.tar.gz` |
+| 17 | Exporter tokens | `exporter-tokens.tar.gz` |
+| 18 | Stack configs | `stacks-config.tar.gz` |
 
 Prometheus is not in the list: its data is not backed up by design. The Immich database (`immich-db.sql`) needs an empty database and is restored by hand — see the Runbook, section "Immich database (manual)".
 
@@ -179,7 +180,9 @@ Expected downtime: 5–15 minutes.
 2. Recreate required directories (Docker will handle the rest on first start):
 
 ```bash
-sudo mkdir -p /mnt/codex/{nextcloud/{data,db},gitea/data,immich/{upload,db},ghost/content,romm/{data/{library,assets,config},db},grafana,prometheus,alertmanager,wakapi,calibre-library,syncthing,netatmo-exporter,tado-exporter}
+sudo mkdir -p /mnt/codex/{nextcloud/{data,db},gitea/data,immich/{upload,db},ghost/content,romm/{data/{library,assets,config},db},jellyfin/{config,cache},grafana,prometheus,alertmanager,wakapi,calibre-library,syncthing,netatmo-exporter,tado-exporter}
+# Jellyfin runs as the login user, not as root
+sudo chown -R 1000:1000 /mnt/codex/jellyfin
 ```
 
 3. Restore all services:

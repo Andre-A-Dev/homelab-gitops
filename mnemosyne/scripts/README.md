@@ -49,8 +49,8 @@ HDD via USB, ext4). Run by `backup-services.timer` at 02:00.
 
 Services (`VALID_SERVICES` in the script): `vaultwarden`, `caddy`, `calibre`,
 `calibre-web`, `kosync`, `syncthing`, `aegis`, `gitea`, `ghost`, `romm`,
-`nextcloud`, `immich`, `grafana`, `jobiris`, `gitea-runner`, `exporters`,
-`pi-configs`, `stacks`
+`jellyfin`, `nextcloud`, `immich`, `grafana`, `jobiris`, `gitea-runner`,
+`exporters`, `pi-configs`, `stacks`
 
 Change detection uses `find -newer <timestamp>`. Unchanged services are skipped
 and leave a `.SKIPPED` marker pointing to the last real archive — introduced

@@ -62,6 +62,7 @@ declare -A SOURCE_PATHS=(
   [gitea]="/mnt/codex/gitea/data"
   [ghost]="/mnt/codex/ghost/content"
   [romm]="/mnt/codex/romm/data"
+  [jellyfin]="/mnt/codex/jellyfin/config"
   [nextcloud]="/mnt/codex/nextcloud/data"
   [immich]="/mnt/codex/immich/upload"
   [grafana]="/mnt/codex/grafana"
@@ -81,6 +82,7 @@ DRIFT_IGNORE=(
   "/mnt/codex/immich/db"       # captured by pg_dumpall
   "/mnt/codex/ghost/db"        # captured by mariadb-dump
   "/mnt/codex/romm/db"         # captured by mariadb-dump
+  "/mnt/codex/jellyfin/cache"  # image cache and transcode scratch; rebuilt
   "/mnt/codex/prometheus"      # not backed up by design — see the Prometheus
                                # section below for the full reasoning
   "/mnt/codex/loki"            # log storage; regenerates as logs come in
@@ -149,8 +151,8 @@ for arg in "$@"; do
       echo "  --only=<service>     Back up a single service only (writes no metrics)"
       echo "                       Services: vaultwarden, caddy, calibre, calibre-web,"
       echo "                                 kosync, syncthing, aegis, gitea, nextcloud,"
-      echo "                                 ghost, romm, immich, grafana, jobiris,"
-      echo "                                 gitea-runner, exporters, stacks"
+      echo "                                 ghost, romm, jellyfin, immich, grafana,"
+      echo "                                 jobiris, gitea-runner, exporters, stacks"
       echo "  --retention=<days>   Override the default retention period"
       exit 1
       ;;
@@ -183,7 +185,7 @@ BOLD='\033[1m'
 RESET='\033[0m'
 
 # ── Step counter ───────────────────────────────────────────────────────────────
-TOTAL_STEPS=19
+TOTAL_STEPS=20
 CURRENT_STEP=0
 ERRORS=0
 
@@ -624,7 +626,7 @@ skipped_service() {
 # silently match nothing and skip every single service while still reporting
 # a clean run — that happened, and it's the most dangerous failure mode of
 # all: zero backups taken, exit code 0, "all steps completed successfully".
-VALID_SERVICES="vaultwarden caddy calibre calibre-web kosync syncthing aegis gitea ghost romm nextcloud immich grafana jobiris gitea-runner exporters pi-configs stacks"
+VALID_SERVICES="vaultwarden caddy calibre calibre-web kosync syncthing aegis gitea ghost romm jellyfin nextcloud immich grafana jobiris gitea-runner exporters pi-configs stacks"
 if [ -n "$ONLY" ]; then
   MATCH=false
   for svc in $VALID_SERVICES; do
@@ -1132,6 +1134,34 @@ else
       elif [ "$ERRORS" -eq "$ERRORS_BEFORE" ]; then
         ok "RomM DB saved (data unchanged)"
       fi
+    fi
+  fi
+fi
+
+# Jellyfin — the media server. Same reasoning as Grafana: jellyfin.db is
+# SQLite, written live (playback progress, scheduled tasks), and Jellyfin has
+# no online backup API, so the container is stopped for the tar. The database
+# changes with nearly every playback and task run, so there is no change
+# detection; nobody streams at 02:00. Only the config is archived: the cache is
+# rebuilt, and the library on /mnt/media is ripped again from the discs.
+step "Jellyfin"
+CURRENT_SERVICE="jellyfin"
+if ! should_run "jellyfin"; then skipped_service "Jellyfin"
+else
+  if assert_source "Jellyfin" "${SOURCE_PATHS[jellyfin]}"; then
+    run docker stop jellyfin
+    run_tar tar -czf "$BACKUP_DIR/$DATE/jellyfin-config.tar.gz" \
+      "${SOURCE_PATHS[jellyfin]}/"
+    TAR_RC=$?
+    # Restarted before the assertion so a failed assertion can never leave
+    # Jellyfin stopped.
+    run docker start jellyfin
+
+    if [ "$TAR_RC" -ne 0 ]; then
+      fail "Jellyfin failed"
+    elif assert_archive "Jellyfin" "$BACKUP_DIR/$DATE/jellyfin-config.tar.gz"; then
+      record_archive_size "$BACKUP_DIR/$DATE/jellyfin-config.tar.gz"
+      ok "Jellyfin saved"
     fi
   fi
 fi
