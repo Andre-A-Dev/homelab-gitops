@@ -24,8 +24,11 @@ creates the admin account.
 | named volume `romm-resources` | `/romm/resources` | none — covers and screenshots, a rescan fetches them again |
 | named volume `romm-redis-data` | `/redis-data` | none — task queue |
 
-The container runs as UID 1000 (`romm` in the image), the bind sources must
-belong to that UID.
+RomM's backend runs as root inside the container; only the nginx workers run
+as `romm` (UID 1000). Folders and files it creates (uploads, platform folders
+from the setup wizard) belong to root. The bind sources themselves belong to
+the login user (UID 1000), which RomM does not need but keeps them editable
+from the host.
 
 ## Library layout
 
