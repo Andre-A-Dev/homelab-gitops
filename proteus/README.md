@@ -13,7 +13,9 @@ system files only Proteus needs. Nothing deploys them: copy them by hand
 | `tmpfiles/zswap.conf` | `/etc/tmpfiles.d/` | Turns zswap on at boot |
 | `systemd/user/slice.d/50-oomd-pressure.conf` | `/etc/systemd/user/slice.d/` | Memory pressure limit 50 % for the user session |
 | `oomd/10-swap-limit.conf` | `/etc/systemd/oomd.conf.d/` | `SwapUsedLimit=85%`, backstop behind the pressure limit |
-| `journald/50-journal-size.conf` | `/etc/systemd/journald.conf.d/` | `SystemMaxUse=500M` instead of the CachyOS cap of 50M |
+
+The larger journal, which keeps the boots before a freeze, comes from
+`shared/workstations/journald/` like on every workstation.
 
 Not in the repo, set up by hand (see "Deploy"): the `@swap` subvolume with
 the swapfile, its two `/etc/fstab` lines, and the symlink that disables
@@ -95,7 +97,6 @@ Config files, zswap on, zram off:
 sudo install -Dm644 proteus/tmpfiles/zswap.conf /etc/tmpfiles.d/zswap.conf
 sudo install -Dm644 proteus/systemd/user/slice.d/50-oomd-pressure.conf /etc/systemd/user/slice.d/50-oomd-pressure.conf
 sudo install -Dm644 proteus/oomd/10-swap-limit.conf /etc/systemd/oomd.conf.d/10-swap-limit.conf
-sudo install -Dm644 proteus/journald/50-journal-size.conf /etc/systemd/journald.conf.d/50-journal-size.conf
 sudo systemd-tmpfiles --create /etc/tmpfiles.d/zswap.conf
 sudo ln -s /dev/null /etc/systemd/zram-generator.conf
 sudo systemctl enable --now systemd-oomd.service
@@ -117,8 +118,6 @@ subvolume can stay.
 - `oomctl`: swap used limit 85 %; the slices under `user@1000.service`
   (`app.slice`, `background.slice`, ...) list a memory pressure limit of
   50 %, `system.slice` keeps 80 %. If the lists are empty, reboot once.
-- `systemd-analyze cat-config systemd/journald.conf`: `50-journal-size.conf`
-  comes after the CachyOS `00-journal-size.conf`.
 - After a kill: `journalctl -u systemd-oomd` names the killed cgroup.
 
 ## If it still freezes

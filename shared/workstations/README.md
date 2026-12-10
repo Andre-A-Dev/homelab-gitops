@@ -14,6 +14,7 @@ for the servers, or for servers and workstations alike, live directly in
 | `scripts/obsidian_export.py` | Export the Obsidian vault flat for Claude project knowledge; not linked, run with `python3` (private) |
 | [`scripts/video_split/`](scripts/video_split/README.md) | Split a digitized tape into clips at its black or noise gaps and encode them; not linked (private) |
 | `systemd/disk-health.{service,timer}` | Weekly SMART snapshot via `/usr/local/bin/disk-health`, see the health checks README (private) |
+| `journald/50-journal-size.conf` | journald drop-in: `SystemMaxUse=500M` instead of the CachyOS cap of 50M, see "journald" |
 
 ## install.sh
 
@@ -54,3 +55,22 @@ holds a token and is never linked from the repo.
 KDE and EasyEffects write their settings through the links into the repo, so
 a change in their GUI shows up in `git diff`. That is why KDE configs stay in
 the host folder: a shared `kwinrc` would be rewritten by both workstations.
+
+## journald
+
+CachyOS caps the journal at 50M, a few hours of a desktop session; the boots
+before a freeze or crash are gone by the time you look. The drop-in raises
+the cap to 500M. `install.sh` does not link it: journald reads its config as
+root, and a link into the home directory would put a file the user can edit
+under `/etc`. Copy it once per workstation, from the repo root (from anywhere
+else the relative path does not exist and `install -D` creates only the empty
+directory):
+
+```
+sudo install -Dm644 shared/workstations/journald/50-journal-size.conf /etc/systemd/journald.conf.d/50-journal-size.conf
+sudo systemctl restart systemd-journald
+```
+
+Check: `systemd-analyze cat-config systemd/journald.conf` lists
+`50-journal-size.conf` after the CachyOS `00-journal-size.conf`, and
+`journalctl --disk-usage` grows past 50M over the next days.
