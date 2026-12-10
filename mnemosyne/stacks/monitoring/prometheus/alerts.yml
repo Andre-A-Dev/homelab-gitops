@@ -714,3 +714,52 @@ groups:
     annotations:
       summary: "Rack display has had no collector data for 15 minutes"
       description: "Check the rack-display-collector container."
+
+# -- Network health ----------------------------------------------------------
+# network-health (shared/README.md) runs every 5 minutes on every server and
+# writes network_health.prom. One run is one value, so a `for` of 15 minutes
+# means three bad runs in a row: single bad runs are common on WLAN and
+# behind the rack's WLAN uplink and are not alerted. No latency rule: the
+# WLAN Pis spend most of their time in a slow state (#133), and the rack
+# uplink has no fix. The network health row of the homelab overview shows
+# both.
+- name: network-health
+  rules:
+
+  # At least 5 of 50 pings lost. Toward the gateway too: the host's own link
+  # or the repeater; toward the internet only: the WAN, and the push waits
+  # until it is back.
+  - alert: NetworkPacketLoss
+    expr: network_health_ping_loss_ratio >= 0.1
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "{{ $labels.instance }}: {{ $value | humanizePercentage }} ping loss toward the {{ $labels.target }} ({{ $labels.address }})"
+      description: "Three network-health runs in a row lost at least 10 % of their pings. Run `network-health` on {{ $labels.instance }} for the current state."
+
+  # At least 2 of 5 lookups unanswered. The external resolver (1.1.1.1) is
+  # left out: it fails with the internet, which NetworkPacketLoss reports.
+  # A Pi-hole outage fires on every host of its site at once.
+  - alert: NetworkDnsFailing
+    expr: network_health_dns_success_ratio{role!="external"} < 0.8
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "{{ $labels.instance }}: DNS {{ $labels.server }} ({{ $labels.role }}) answers {{ $value | humanizePercentage }} of lookups"
+      description: "Three network-health runs in a row got no answer to at least 2 of 5 lookups. Role pihole: check Boreas (home network) or Zephyros (remote network); role system: the resolver in /etc/resolv.conf on {{ $labels.instance }}."
+
+  # Three missed runs: the timer stopped, or the root-owned copy in
+  # /usr/local/bin fails (a changed script needs the copy again on every
+  # host). A host without an RTC brings its pre-shutdown timestamp along
+  # after a boot; the first run, 2 minutes after the boot, clears it long
+  # before the `for` ends.
+  - alert: NetworkHealthStale
+    expr: time() - network_health_last_run_timestamp_seconds > 900
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: "{{ $labels.instance }}: network-health last ran {{ $value | humanizeDuration }} ago"
+      description: "Check `systemctl status network-health.timer network-health.service` and `journalctl -u network-health` on {{ $labels.instance }}."

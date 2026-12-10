@@ -226,6 +226,10 @@ network_health_throughput_bits_per_second{direction}   # manual runs only
 network_health_last_run_timestamp_seconds, network_health_run_duration_seconds
 ```
 
+Alerts (`alerts.yml`, group `network-health`): ping loss, failing DNS
+lookups and a timer that stopped running. There is no latency alert: the
+WLAN Pis spend most of their time in a slow state (#133).
+
 **Install** (every server in `host-setup.sh` lists it, `--apply` copies the
 files; Mnemosyne has no branch there and installs by hand):
 
