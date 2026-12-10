@@ -290,3 +290,11 @@ galatea.home {
         header_up X-Galatea-Token {env.GALATEA_API_TOKEN}
     }
 }
+
+# -- RomM -------------------------------------------------------------------------
+
+romm.home {
+    tls internal
+    import lan_only
+    reverse_proxy romm:8080
+}

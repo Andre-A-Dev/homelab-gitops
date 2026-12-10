@@ -66,6 +66,7 @@ from outside the private ranges and Tailscale; CI fails on a site without it.
 | `carousel.home` | `carousel:5000` | |
 | `rack.home` | `172.24.0.1:9120` | Rack display mirror, runs on the host under systemd |
 | `galatea.home` | `galatea:8000` | Basic auth; Caddy injects `X-Galatea-Token` from `.env` |
+| `romm.home` | `romm:8080` | RomM has its own login |
 | `pihole.home`, `pihole-boreas.home` | `http://192.168.1.11:80` | Boreas Pi-hole; `pihole.home` is site-local (each network's DNS points it at its own Pi-hole) |
 | `pihole-zephyros.home` | `http://100.y.y.y:8081` | Zephyros Pi-hole over Tailscale |
 | `fritz-zephyros.home` | `https://100.y.y.y` | Remote FritzBox, handed to Zephyros' Caddy: both LANs use the same subnet, so the box is not routable from here |

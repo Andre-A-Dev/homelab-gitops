@@ -175,3 +175,9 @@ rack.home {
 galatea.home {
     import mnemosyne galatea.home
 }
+
+# -- RomM -----------------------------------------------------------------
+
+romm.home {
+    import mnemosyne romm.home
+}

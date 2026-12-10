@@ -35,6 +35,7 @@ one-off operation.
 | [diun](diun/) | Container image update notifier | — | — |
 | [solar](solar/) | FusionSolar exporter (inactive profile) | — | — |
 | [galatea](galatea/) | Control platform for Pygmalion (Prusa MK4S) — in development | `galatea.home` | `./data` |
+| [romm](romm/) | ROM library with save sync (Game Boy dumps from the GB Operator) | `romm.home` | `/mnt/codex/romm/{data,db}` |
 | [discord-inactivity](discord-inactivity/) | Discord inactivity notifier — in development | — | `/mnt/codex/discord-inactivity` (inactive) |
 
 ---

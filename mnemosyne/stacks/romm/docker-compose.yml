@@ -1,0 +1,82 @@
+# -- Services -----------------------------------------------------------------------
+
+services:
+
+  # -- RomM ---------------------------------------------------------------------------
+
+  romm:
+    # Pinned to major (class A rule); RomM migrates its database schema on start.
+    image: rommapp/romm:5
+    container_name: romm
+    labels:
+      homelab.update-class: "A"
+      # Diun: new tags from the pinned one upward; move the lower bound with the tag.
+      diun.watch_mode: "all"
+      diun.include_tags: '^([5-9]|[1-9][0-9])$$'
+    environment:
+      - DB_HOST=romm-db
+      - DB_NAME=romm
+      - DB_USER=romm
+      - DB_PASSWD=${ROMM_DB_PASSWORD}
+      - ROMM_AUTH_SECRET_KEY=${ROMM_AUTH_SECRET_KEY}
+      # Metadata: Hasheous matches by ROM hash (no account), IGDB supplies
+      # the details and covers (Twitch developer app).
+      - HASHEOUS_API_ENABLED=true
+      - IGDB_CLIENT_ID=${IGDB_CLIENT_ID}
+      - IGDB_CLIENT_SECRET=${IGDB_CLIENT_SECRET}
+      - TZ=Europe/Berlin  # timestamps of uploaded saves
+    volumes:
+      # Backed up (backup-services.sh, "romm"): ROMs, saves/states, config.yml.
+      - /mnt/codex/romm/data/library:/romm/library
+      - /mnt/codex/romm/data/assets:/romm/assets
+      - /mnt/codex/romm/data/config:/romm/config
+      # Regenerable, hence named volumes: covers/screenshots from the
+      # metadata providers and the task queue of the built-in Valkey.
+      - romm-resources:/romm/resources
+      - romm-redis-data:/redis-data
+    networks:
+      - internal
+      - caddy_proxy
+    depends_on:
+      romm-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # -- RomM DB ------------------------------------------------------------------------
+
+  romm-db:
+    # Same minor pin as nextcloud-db: the lts tag silently jumps to the next LTS release.
+    image: mariadb:12.3
+    container_name: romm-db
+    labels:
+      homelab.update-class: "A"
+    environment:
+      - MARIADB_ROOT_PASSWORD=${ROMM_DB_ROOT_PASSWORD}
+      - MARIADB_DATABASE=romm
+      - MARIADB_USER=romm
+      - MARIADB_PASSWORD=${ROMM_DB_PASSWORD}
+    volumes:
+      - /mnt/codex/romm/db:/var/lib/mysql  # captured by mariadb-dump, never tar'd
+    networks:
+      - internal
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s  # give MariaDB time before first check
+
+# -- Volumes -------------------------------------------------------------------------
+
+volumes:
+  romm-resources:
+  romm-redis-data:
+
+# -- Networks ------------------------------------------------------------------------
+
+networks:
+  internal:
+    driver: bridge
+  caddy_proxy:
+    external: true

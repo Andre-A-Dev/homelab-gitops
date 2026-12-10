@@ -90,6 +90,7 @@ See `.gitea/workflows/validate.yml`, `mnemosyne/scripts/deploy-handler.sh` and `
 | Carousel | `https://carousel.home` | `carousel/` |
 | Rack display mirror | `https://rack.home` | `rack-display/` + systemd |
 | Galatea (in development) | `https://galatea.home` | `galatea/` |
+| RomM | `https://romm.home` | `romm/` |
 | Discord inactivity bot (in development, `inactive` profile) | — (Discord bot) | `discord-inactivity/` |
 | Diun | — (image update notifications via ntfy) | `diun/` |
 | Gitea Actions runner | — | `gitea-runner/` |
