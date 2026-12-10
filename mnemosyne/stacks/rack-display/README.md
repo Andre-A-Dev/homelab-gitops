@@ -136,10 +136,11 @@ reference. The keys that change behaviour:
 | `burn_in.*`                          | positional drift of everything drawn locally       |
 | `mirror.*`                           | browser mirror                                    |
 
-`hosts.yml` (collector) — display order and names only. Whether a host is
-expected to be up comes from Prometheus: `ephemeral="true"` on the target
-shows it grey when absent, otherwise red. A host with two sources (the dual
-boot of AstraeusNX) is up when either answers.
+`hosts.yml` (collector) — display order and names only, servers only: the
+workstations are mostly off and show on the Eos desk display instead.
+Whether a host is expected to be up comes from Prometheus: `ephemeral="true"`
+on the target shows it grey when absent, otherwise red. A host with several
+sources is up when any of them answers.
 
 Collector environment: `PROMETHEUS_URL`, `ALERTMANAGER_URL`, `HOSTS_FILE`,
 `REFRESH_SECONDS`, `SMART_EXPECTED_DEVICES`; `NETWORK_LOCATION` (default

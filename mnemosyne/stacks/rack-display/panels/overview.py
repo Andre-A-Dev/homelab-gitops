@@ -36,9 +36,7 @@ def _hosts(c: Canvas, state: dict, now: float) -> None:
         attention = hs in ("down", "critical", "warning")
         c.dot((52, y + 13), status_colour(hs), halo=attention,
               pulse=breath(now) if attention else None)
-        name = c.text(host.get("name", "?"), "host", T.text, (76, y))
-        if host.get("os") == "windows":
-            c.text("win", "tiny", T.muted, (name.right + 10, y + 8))
+        c.text(host.get("name", "?"), "host", T.text, (76, y))
 
         if hs == "up":
             cpu = host.get("cpu")

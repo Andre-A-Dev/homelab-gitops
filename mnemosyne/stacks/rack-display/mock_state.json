@@ -6,9 +6,7 @@
     { "name": "Boreas",     "state": "up",   "cpu": 6,   "mem": 38, "temp": 41 },
     { "name": "Hephaestus", "state": "up",   "cpu": 9,   "mem": 55, "temp": 39 },
     { "name": "Zephyros",   "state": "up",   "cpu": 3,   "mem": 27, "temp": 44 },
-    { "name": "Daidalos",   "state": "up",   "cpu": 22,  "mem": 71, "temp": 52 },
-    { "name": "AstraeusNX", "state": "off",  "cpu": null, "mem": null, "temp": null },
-    { "name": "Proteus",    "state": "off",  "cpu": null, "mem": null, "temp": null }
+    { "name": "Daidalos",   "state": "up",   "cpu": 22,  "mem": 71, "temp": 52 }
   ],
   "alerts": [],
   "backup": {

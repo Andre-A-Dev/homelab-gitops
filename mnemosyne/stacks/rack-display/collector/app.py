@@ -202,8 +202,6 @@ def fetch_alerts() -> tuple[list[dict], dict]:
 
 CPU_LINUX = ('100 - (avg by (instance) '
              '(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)')
-CPU_WINDOWS = ('100 - (avg by (instance) '
-               '(rate(windows_cpu_time_total{mode="idle"}[5m])) * 100)')
 MEM_LINUX = ('100 * (1 - node_memory_MemAvailable_bytes '
              '/ node_memory_MemTotal_bytes)')
 TEMP_LINUX = "max by (instance) (node_hwmon_temp_celsius)"
@@ -218,7 +216,7 @@ def fetch_hosts(config: dict) -> list[dict]:
     overall "critical" for a cycle."""
     series_up = query_or_none("up")
     if series_up is None:
-        return [{"name": entry["name"], "os": None, "cpu": None, "mem": None,
+        return [{"name": entry["name"], "cpu": None, "mem": None,
                  "temp": None, "state": "unknown"}
                 for entry in config.get("hosts", [])]
     up, ephemeral = {}, set()
@@ -231,7 +229,7 @@ def fetch_hosts(config: dict) -> list[dict]:
         if metric.get("ephemeral") == "true":
             ephemeral.add(instance)
 
-    cpu = {**by_instance(CPU_LINUX), **by_instance(CPU_WINDOWS)}
+    cpu = by_instance(CPU_LINUX)
     temp = by_instance(TEMP_LINUX)
     mem = by_instance(MEM_LINUX)
 
@@ -240,11 +238,11 @@ def fetch_hosts(config: dict) -> list[dict]:
         sources = entry.get("sources", [])
         live = next((s for s in sources
                      if up.get((s.get("job"), s.get("instance")))), None)
-        row = {"name": entry["name"], "os": None,
+        row = {"name": entry["name"],
                "cpu": None, "mem": None, "temp": None}
         if live is not None:
             key = live["instance"]
-            row.update(state="up", os=live.get("os"), cpu=cpu.get(key),
+            row.update(state="up", cpu=cpu.get(key),
                        mem=mem.get(key), temp=temp.get(key))
         else:
             declared = entry.get("expect")
