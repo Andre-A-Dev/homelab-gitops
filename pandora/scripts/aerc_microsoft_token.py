@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Get a Microsoft OAuth2 refresh token for aerc and write it to a file.
 
-For a personal Outlook.com account (IMAP and SMTP, XOAUTH2). aerc reads the
-file through source-cred-cmd and outgoing-cred-cmd and exchanges the refresh
-token for access tokens itself, see pandora/README.md "Mail (aerc)".
+For a personal Outlook.com account, IMAP only (XOAUTH2): Pandora reads mail
+but never sends it. aerc reads the file through source-cred-cmd and exchanges
+the refresh token for access tokens itself, see pandora/README.md "Mail
+(aerc)".
 
 Open the printed URL in any browser and sign in. Microsoft then redirects to
 http://127.0.0.1/?code=..., which fails to load: nothing listens there. Paste
@@ -28,11 +29,7 @@ CLIENT_ID = "9e5f94bc-e8a4-4e73-b8be-63364c29d753"
 AUTHORIZE_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
 TOKEN_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
 REDIRECT_URI = "http://127.0.0.1"
-SCOPES = (
-    "https://outlook.office.com/IMAP.AccessAsUser.All "
-    "https://outlook.office.com/SMTP.Send "
-    "offline_access"
-)
+SCOPES = "https://outlook.office.com/IMAP.AccessAsUser.All offline_access"
 
 
 def authorize_url(state, challenge, login_hint):

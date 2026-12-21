@@ -368,7 +368,9 @@ colours, reads better on the 5" panel and is a fraction of the size. The
 package comes from Debian (`host-setup.sh`), `aerc.desktop` puts it into
 fuzzel. `dotfiles/aerc/aerc.conf` holds only settings; the two accounts
 live in `~/.config/aerc/accounts.conf`, local only and mode 600: it holds
-the Google app password.
+the Google app password. Pandora only reads mail: the accounts have no
+`outgoing`, so aerc cannot send, not even by accident. Mail is sent from
+the other devices.
 
 The accounts sign in differently:
 
@@ -376,15 +378,16 @@ The accounts sign in differently:
   `myaccount.google.com/apppasswords`. Google revokes it when the account
   password changes. No OAuth client, no Cloud project.
 - **Microsoft:** personal Outlook.com accounts accept only OAuth2 for IMAP
-  and SMTP since September 2024. With `token_endpoint` in the URL aerc
+  since September 2024. With `token_endpoint` in the URL aerc
   exchanges a refresh token for access tokens itself; the first refresh
-  token comes from `scripts/aerc_microsoft_token.py`. It uses
+  token comes from `scripts/aerc_microsoft_token.py`, with the IMAP scope
+  only. It uses
   Thunderbird's public client ID, so no app registration of our own, but
   that ID is Thunderbird's, not ours: Microsoft may block it for other
   clients at any time. Then an own Entra app registration replaces it
   (`CLIENT_ID` in the script, `client_id` in `accounts.conf`).
   The token sits in `~/.config/aerc/microsoft-token` and reaches aerc
-  through the `*-cred-cmd` options, not inline in the URL: it contains
+  through `source-cred-cmd`, not inline in the URL: it contains
   characters that would need percent-encoding there, and copying it
   through the clipboard would leave it in cliphist's history.
 
@@ -413,29 +416,20 @@ dot in atom"), and a name with a dot goes in double quotes per RFC 5322
 ```ini
 [Google]
 source            = imaps://<user>%40gmail.com:<app password>@imap.gmail.com:993
-outgoing          = smtps://<user>%40gmail.com:<app password>@smtp.gmail.com:465
 from              = <name> <<user>@gmail.com>
 
 [Outlook]
 source            = imaps+xoauth2://<user>%40<domain>@outlook.office365.com:993?token_endpoint=https://login.microsoftonline.com/common/oauth2/v2.0/token&client_id=9e5f94bc-e8a4-4e73-b8be-63364c29d753&scope=https://outlook.office.com/IMAP.AccessAsUser.All
 source-cred-cmd   = cat ~/.config/aerc/microsoft-token
-outgoing          = smtp+xoauth2://<user>%40<domain>@smtp-mail.outlook.com:587?token_endpoint=https://login.microsoftonline.com/common/oauth2/v2.0/token&client_id=9e5f94bc-e8a4-4e73-b8be-63364c29d753&scope=https://outlook.office.com/SMTP.Send
-outgoing-cred-cmd = cat ~/.config/aerc/microsoft-token
 from              = <name> <<user>@<domain>>
 ```
-
-No `copy-to`: aerc copies sent mail nowhere by default, and Gmail files
-mail sent over its SMTP server in Sent itself; Outlook.com is expected to
-do the same (unverified). If a test mail is missing there, add
-`copy-to = <Sent folder>` to that account.
 
 aerc keeps using the refresh token from the file and does not store the
 new ones Microsoft hands out. Once Microsoft stops accepting it, aerc
 reports a sign-in error for the Outlook account: run the script again.
 
 Check: both accounts list their folders, an HTML-only mail renders as text
-(`html` filter, w3m), a test mail from each account arrives and shows up
-in Sent.
+(`html` filter, w3m).
 
 Thunderbird stays until aerc has been in use for a while. Then simulate
 first, as with every removal on this image ("Image leftovers"):
