@@ -16,6 +16,8 @@ if [[ ! -f /.dockerenv && ! -f /run/.containerenv ]]; then
   exit 1
 fi
 : "${HOST_UID:?set HOST_UID to own the results}" "${HOST_GID:?set HOST_GID}"
+# Also on failure, or the user cannot delete the root-owned results
+trap 'chown -R "$HOST_UID:$HOST_GID" "$OUT"' EXIT
 
 exec > >(tee "$OUT/build.log") 2>&1
 export DEBIAN_FRONTEND=noninteractive
@@ -79,8 +81,10 @@ echo "=== verification"
 main_deb=$(find "$OUT" -maxdepth 1 -name "waybar_${BPO_VERSION}_arm64.deb")
 dpkg-deb -I "$main_deb"
 echo "--- ext/workspaces module (man page):"
-dpkg-deb -c "$main_deb" | grep 'waybar-ext-workspaces.5' || echo "NOT FOUND"
+# meson drops the module silently when wayland-protocols is too old
+if ! dpkg-deb -c "$main_deb" | grep 'waybar-ext-workspaces.5'; then
+  echo "ext/workspaces missing: waybar-ext-workspaces.5 is not in the package" >&2
+  exit 1
+fi
 echo "--- sha256"
 sha256sum "$OUT"/*.deb
-
-chown -R "$HOST_UID:$HOST_GID" "$OUT"

@@ -189,9 +189,9 @@ sudo docker run --rm -e HOST_UID=$(id -u) -e HOST_GID=$(id -g) \
 ```
 
 The script prints `dpkg-deb -I`, the `waybar-ext-workspaces.5` man page
-(proof that the module is built) and the sha256 sums; `build.log` holds the
-rest. Copy `waybar_<version>_arm64.deb` to Pandora (the `dbgsym` package is
-not needed) and install it with
+(proof that the module is built; without it the script fails) and the
+sha256 sums; `build.log` holds the rest. Copy `waybar_<version>_arm64.deb`
+to Pandora (the `dbgsym` package is not needed) and install it with
 `sudo apt install ./waybar_<version>_arm64.deb`; the running bar keeps the
 old binary until waybar starts again.
 
