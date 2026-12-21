@@ -65,8 +65,9 @@ source:
   # query for the last 24 h on a 5 min grid. A failed fetch retries with the
   # next refresh and keeps the last copy meanwhile.
   history_refresh: 5m
-  # With it, the same for this host's CPU, RAM and SoC temperature (tap on
-  # the figures on the options page): the node exporter's hostname label.
+  # With it, the same for this host's CPU, RAM and SoC temperature and its
+  # network-health series (tap on the figures on the options page): the
+  # node exporter's hostname label.
   # Empty: no system history.
   system_host: eos
   # No homelab data within this window -> the footer says so.

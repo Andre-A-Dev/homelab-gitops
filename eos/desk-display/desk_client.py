@@ -105,13 +105,21 @@ PRINT_STATES = {"PRINTING": "Printing", "PAUSED": "Paused", "ATTENTION": "Attent
 # the Gitea page) and closed by the close icon top
 # right, as on the options page (Painter.close_icon); the notification
 # centre, a shade like on a phone, by any tap or a push up instead (from
-# below its list once the list scrolls). "network" is the host overlay's
-# second view (HOST_VIEWS).
+# below its list once the list scrolls). "network" and "system_network"
+# are the second views of the host and the system trends (VIEWS).
 DETAILS = ("week", "rooms", "trends", "notifications", "system", "host",
-           "network", "column", "issue")
-# The host overlay's views, in the order of its switch: a tap there or a
-# swipe changes between them, with the page slide (App.show_view).
-HOST_VIEWS = ("host", "network")
+           "network", "system_network", "column", "issue")
+# Overlays with a network view, (system view, network view) in the order of
+# their switch: a tap there or a swipe changes between them, with the page
+# slide (App.show_view). Only while the history has network-health data.
+VIEWS = (("host", "network"), ("system", "system_network"))
+
+
+def has_network(history: dict) -> bool:
+    """Whether a system or host history has network-health data: only then
+    does its overlay offer the network view."""
+    return any(v is not None for key in ("rtt_ms", "loss_gateway_pct", "loss_internet_pct")
+               for v in history.get(key) or ())
 # Overlays whose list scrolls under a finger (App.drag_feed).
 SCROLLS = ("notifications", "column")
 # The week's sync button says "Syncing…" at least this long: a fetch takes
@@ -248,13 +256,20 @@ class State:
         """The host trends overlay's history, {"host": name, ...}."""
         return self.data.get("host_history") or {}
 
-    def host_network(self, name: str | None) -> bool:
-        """Whether the host history of `name` has network-health data: only
-        then does its overlay offer the network view."""
-        history = self.host_history
-        return history.get("host") == name and any(
-            v is not None for key in ("rtt_ms", "loss_gateway_pct", "loss_internet_pct")
-            for v in history.get(key) or ())
+    def views(self, overlay: str | None, host: str | None) -> tuple[str, str] | None:
+        """The view pair (VIEWS) of the open overlay while its history has
+        network-health data, else None; host: the host overlay's host, whose
+        history must be the one in."""
+        for pair in VIEWS:
+            if overlay in pair:
+                if pair[0] == "host":
+                    history = self.host_history
+                    if history.get("host") != host:
+                        return None
+                else:
+                    history = self.system_history
+                return pair if has_network(history) else None
+        return None
 
     @property
     def heating(self) -> dict:
@@ -2224,31 +2239,47 @@ class Painter:
                          "Temperature · hottest sensor", f"No history for {name}")
 
     def network(self, state: State, f: Frame, top: int) -> None:
-        """The host overlay's network view (HOST_VIEWS): network-health's
-        gateway RTT, loss toward the gateway and the internet and, on a
-        WLAN host, the signal, on the system view's time axis. Fetched with
-        it (sources.HOST_NETWORK_QUERIES). RTT and loss start at 0, so a
-        slow link is not blown up to the full height. The two loss lines
-        take the validated pair of trend line colours."""
-        t = self.t
+        """The host overlay's network view (VIEWS), fetched with its system
+        view (sources.HOST_NETWORK_QUERIES)."""
         name = self.detail_host or "?"
         history = state.host_history
         if history.get("host") != name:
-            self.text("event", f"Loading {name} …", t.muted,
+            self.text("event", f"Loading {name} …", self.t.muted,
                       (self.width // 2, (top + self.content_bottom) // 2), "center")
             return
+        self.network_trends(history, f, top, "network",
+                            f"{name} · Gateway RTT · ms · last 24 h",
+                            f"No network history for {name}")
+
+    def system_network(self, state: State, f: Frame, top: int) -> None:
+        """This host's own network view of the system trends (VIEWS),
+        fetched with them (sources.SYSTEM_NETWORK_QUERIES): Eos is no row
+        of the homelab page. Its close icon goes back to the options page
+        too."""
+        self.network_trends(state.system_history, f, top, "system_network",
+                            "Gateway RTT · ms · last 24 h", "No network history")
+
+    def network_trends(self, history: dict, f: Frame, top: int, name: str,
+                       rtt_title: str, empty: str) -> None:
+        """network-health's gateway RTT, loss toward the gateway and the
+        internet and, on a WLAN host, the signal of a system or host
+        history on one time axis (network, system_network); name keys the
+        line cache. RTT and loss start at 0, so a slow link is not blown up
+        to the full height. The two loss lines take the validated pair of
+        trend line colours."""
+        t = self.t
         t0, t1 = self.trend_window(f)
         rtt, gateway, internet, signal = (
             self.trend_points(history, t0, t1, key)
             for key in ("rtt_ms", "loss_gateway_pct", "loss_internet_pct", "signal_dbm"))
         if not any(v is not None for _, v in rtt + gateway + internet):
-            self.text("event", f"No network history for {name}", t.muted,
+            self.text("event", empty, t.muted,
                       (self.width // 2, (top + self.content_bottom) // 2), "center")
             return
         wlan = any(v is not None for _, v in signal)
         share = 1 / 3 if wlan else 1 / 2
         charts = [
-            TrendChart(f"{name} · Gateway RTT · ms · last 24 h", [(rtt, t.accent)], 5, 3,
+            TrendChart(rtt_title, [(rtt, t.accent)], 5, 3,
                        "{:g}", "{:.1f} ms", share=share, floor=0, peak="max {:.1f} ms"),
             TrendChart("Packet loss · %", [(gateway, t.indoor), (internet, t.outdoor)],
                        10, 3, "{:g}%", "{:.0f} %", share=share, floor=0),
@@ -2257,16 +2288,16 @@ class Painter:
             charts.append(TrendChart("WLAN signal · dBm", [(signal, t.accent)], 5, 3,
                                      "{:g}", "{:.0f} dBm"))
         axes = self.trend_axes(f, top, t0, t1, charts)
-        self.trend_lines(axes, charts, "network", history)
+        self.trend_lines(axes, charts, name, history)
         self.trend_legend(axes.rects[1], (("Internet", t.outdoor), ("Gateway", t.indoor)))
 
-    def host_views(self, top: int, view: str) -> None:
-        """The host overlay's switch between its views, left of the close
+    def views(self, top: int, pair: tuple[str, str], view: str) -> None:
+        """The switch between an overlay's views (VIEWS), left of the close
         icon in the strip above the content; stays put while the views
         slide (App.draw_screen). 48 px high to fit the strip, its tap
         targets grown to HIT."""
         close_x = self.width - 64 - 20
-        self.segmented(close_x - self.HIT // 2 - 24, self.header_y(top), "host", HOST_VIEWS,
+        self.segmented(close_x - self.HIT // 2 - 24, self.header_y(top), pair[0], pair,
                        view, height=48, labels=("System", "Network"), action="view")
 
     def system_trends(self, history: dict, f: Frame, top: int, name: str,
@@ -5242,11 +5273,12 @@ class App:
         if self.mode == ACTIVE and self.focus_done:
             self.focus_done = None        # closes "Focus done", like a tap
             return
-        if (self.mode == ACTIVE and self.overlay in HOST_VIEWS
-                and self.source.state.host_network(self.painter.detail_host)):
+        pair = (self.source.state.views(self.overlay, self.painter.detail_host)
+                if self.mode == ACTIVE else None)
+        if pair:
             # Two views: either way goes to the other one, as pages wrap.
             # Never to another host.
-            self.show_view(HOST_VIEWS[1 - HOST_VIEWS.index(self.overlay)], now, direction)
+            self.show_view(pair[1 - pair.index(self.overlay)], now, direction)
             return
         if self.mode == ACTIVE and self.overlay:
             return                        # no paging under the options or a dialog
@@ -5266,13 +5298,14 @@ class App:
             self.tap(now)                 # a swipe wakes like a tap
 
     def show_view(self, view: str, now: float, direction: int | None = None) -> None:
-        """The host overlay changes to its other view (HOST_VIEWS) with the
-        page slide, from the side the swipe or the switch's order gives;
-        switch and close icon stay put (draw_screen)."""
-        if view == self.overlay or self.overlay not in HOST_VIEWS:
+        """An overlay with a network view changes to its other view (VIEWS)
+        with the page slide, from the side the swipe or the switch's order
+        gives; switch and close icon stay put (draw_screen)."""
+        pair = next((pair for pair in VIEWS if self.overlay in pair), None)
+        if view == self.overlay or pair is None or view not in pair:
             return
         if direction is None:
-            direction = 1 if HOST_VIEWS.index(view) > HOST_VIEWS.index(self.overlay) else -1
+            direction = 1 if pair.index(view) > pair.index(self.overlay) else -1
         if self.slide_s > 0:
             self.slide = (now, direction, self.overlay, 0.0)
         self.overlay = view
@@ -5595,13 +5628,14 @@ class App:
             if self.mode == ACTIVE and self.overlay in DETAILS and self.overlay != "notifications":
                 # The system trends were opened from the options page, an
                 # issue maybe from its column's list: back there.
-                p.close_icon(top, ("open", "options") if self.overlay == "system"
+                p.close_icon(top, ("open", "options")
+                             if self.overlay in ("system", "system_network")
                              else ("open", "column")
                              if self.overlay == "issue" and self.issue_from_column
                              else ("close",))
-                if (self.overlay in HOST_VIEWS
-                        and state.host_network(self.painter.detail_host)):
-                    p.host_views(top, self.overlay)
+                pair = state.views(self.overlay, self.painter.detail_host)
+                if pair:
+                    p.views(top, pair, self.overlay)
             edge = self.shade_at(now)
             if edge is not None:
                 self.compose_shade(state, frame, top, edge)
@@ -6316,11 +6350,13 @@ def snapshot(app: App, out_dir: Path) -> int:
     # Detail overlays, options page and the two steps of the power dialog.
     # The trends at the end of the mock's climate history (real data of
     # 2026-11-24/25, moved to end at 15:35 that day); the system trends the
-    # same (Eos, 2026-11-25/26, its own 15:30).
+    # same (Eos, 2026-11-25/26, its own 15:30), its network view Eos's data
+    # of 2026-12-15/16, moved to the same end.
     afternoon = datetime(2026, 11, 16, 15, 37)
     app.painter.detail_host = "Mnemosyne"         # as if its row was tapped
-    network_host = {"host": "Mnemosyne", **base["system_history"],
-                    **base["network_history"]}
+    network_host = {"host": "Mnemosyne", **base["system_history"]}
+    plain_host = {k: v for k, v in network_host.items()
+                  if k in ("host", "start", "step", "cpu_pct", "ram_pct", "temp_c")}
     for name, overlay, action, wall, data in (
             ("active-week", "week", None, day, fresh(base, day)),
             ("active-week-syncing", "week", None, day,
@@ -6331,14 +6367,15 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-rooms", "rooms", None, day, fresh(base, day)),
             ("active-trends", "trends", None, afternoon, fresh(base, afternoon)),
             ("active-system", "system", None, afternoon, fresh(base, afternoon)),
-            # The mock's Eos history standing in for Mnemosyne's.
+            ("active-system-network", "system_network", None, afternoon,
+             fresh(base, afternoon)),
+            # The mock's Eos history standing in for Mnemosyne's, first
+            # without network-health data, as on a workstation: no switch.
             ("active-host", "host", None, afternoon,
-             dict(fresh(base, afternoon),
-                  host_history={"host": "Mnemosyne", **base["system_history"]})),
+             dict(fresh(base, afternoon), host_history=plain_host)),
             ("active-host-loading", "host", None, afternoon, fresh(base, afternoon)),
-            # With network-health data the switch appears; the mock's Eos
-            # network history (2026-12-15/16, moved to the same end) again
-            # standing in, then without the signal as on a wired host.
+            # With network-health data the switch appears; then without the
+            # signal as on a wired host.
             ("active-host-views", "host", None, afternoon,
              dict(fresh(base, afternoon), host_history=network_host)),
             ("active-host-network", "network", None, afternoon,
@@ -6489,6 +6526,8 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("active-rooms", ACTIVE, 0, "rooms", None, day, fresh(base, day)),
             ("active-trends", ACTIVE, 0, "trends", None, afternoon, fresh(base, afternoon)),
             ("active-system", ACTIVE, 0, "system", None, afternoon, fresh(base, afternoon)),
+            ("active-system-network", ACTIVE, 0, "system_network", None, afternoon,
+             fresh(base, afternoon)),
             ("active-notifications", ACTIVE, 0, "notifications", None, day,
              critical(fresh(base, day))),
             ("options", ACTIVE, 0, "options", None, day, fresh(base, day)),

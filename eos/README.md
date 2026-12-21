@@ -38,7 +38,7 @@ background thread of the client, so a slow network never stalls the clock:
 | feed             | alerts as above (info included) plus Prometheus: backups, system updates, deploys | 15 s / 5 min |
 | climate          | Prometheus, Netatmo Exporter                            | 15 s  |
 | climate_history  | Prometheus range query, Netatmo Exporter, last 24 h     | 5 min |
-| system_history   | Prometheus range queries, Eos's Node Exporter, last 24 h | 5 min |
+| system_history   | Prometheus range queries, Eos's Node Exporter and network-health, last 24 h | 5 min |
 | host_history     | Prometheus range queries, one host's Node Exporter and network-health, last 24 h | on a tap, kept 5 min |
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
 | rooms            | Prometheus, Tado Exporter (scraped every minute)        | 15 s  |
@@ -563,9 +563,12 @@ queries against the Node Exporter, its `hostname` label from
 | `temp_c`  | `node_thermal_zone_temp{hostname="eos",zone="0"}` (`cpu-thermal`)  |
 
 CPU is the share of all modes, as on the options page; an `avg` over the
-idle and iowait series would halve the idle share. The mock holds Eos's
-real data of 2026-11-25/26 up to 15:30, moved like the climate history
-(snapshot `active-system`).
+idle and iowait series would halve the idle share. With them come Eos's
+own network-health series for the network view, the host overlay's four
+fields (below) by `hostname="eos"` instead of the instance, verified
+2026-12-16. The mock holds Eos's real data of 2026-11-25/26 up to 15:30,
+moved like the climate history, its network fields Eos's of 2026-12-15/16
+moved to the same end (snapshots `active-system`, `active-system-network`).
 
 A tap on the figures on the options page opens the system trends: CPU,
 RAM and temperature stacked on the trends overlay's time axis with the
@@ -573,7 +576,9 @@ night band, its close icon goes back to the options page. CPU and RAM
 start at 0 %, so a slow climb (a leak) is not blown up to the full
 height; CPU and temperature name their peak. One line per plot, in
 `accent`. Both overlays share the drawing (`Painter.trend_axes`,
-`trend_lines`).
+`trend_lines`). Eos is no row of the homelab page, so its own network
+view lives here: the same switch and swipe as on the host overlay below,
+and from either view the close icon goes back to the options page.
 
 The homelab page lists each host with its CPU, RAM and temperature in
 columns headed on the card's title line, from the source that answers
@@ -641,10 +646,9 @@ threshold (#102, #133).
 Snapshots `active-homelab-disk`, `active-host` (the mock's Eos history
 standing in for Mnemosyne's, without network data: no switch),
 `active-host-loading`, `active-host-views` (with the switch),
-`active-host-network` (the mock's `network_history`, Eos's real data of
-2026-12-15/16 moved to the same end), `active-host-network-wired` (without
-the signal), `active-host-network-critical` and `active-host-slide` (a
-third of the way from the system to the network view).
+`active-host-network`, `active-host-network-wired` (without the signal),
+`active-host-network-critical` and `active-host-slide` (a third of the
+way from the system to the network view).
 
 The notification centre is a shade over the page, like on a phone: a
 finger landing in the top 100 px and moving down pulls it, on `STANDBY`

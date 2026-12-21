@@ -178,6 +178,19 @@ HOST_NETWORK_QUERIES = {
     "signal_dbm": 'max(network_health_wlan_signal_dbm{{job="node-exporter",instance="{host}"}})',
 }
 
+# The same for the system trends' network view, fetched with SYSTEM_QUERIES:
+# {host} is the hostname label (source.system_host), as there. Verified
+# against Prometheus 2026-12-16: eos, 288 of 288 points each in 24 h.
+SYSTEM_NETWORK_QUERIES = {
+    "rtt_ms": ('1000 * max(network_health_ping_rtt_avg_seconds{{hostname="{host}",'
+               'target="gateway"}})'),
+    "loss_gateway_pct": ('100 * max(network_health_ping_loss_ratio{{hostname="{host}",'
+                         'target="gateway"}})'),
+    "loss_internet_pct": ('100 * max(network_health_ping_loss_ratio{{hostname="{host}",'
+                          'target="internet"}})'),
+    "signal_dbm": 'max(network_health_wlan_signal_dbm{{hostname="{host}"}})',
+}
+
 
 def _get(url: str, timeout: float = 5.0) -> Any:
     with urllib.request.urlopen(url, timeout=timeout) as response:
@@ -338,7 +351,7 @@ def fetch_climate_history(prometheus: str, now: float) -> dict:
 def fetch_system_history(prometheus: str, host: str, now: float,
                          queries: dict[str, str] = SYSTEM_QUERIES) -> dict:
     """The last HISTORY_SPAN of one host's CPU, RAM and temperature
-    (SYSTEM_QUERIES, or HOST_HISTORY_QUERIES with HOST_NETWORK_QUERIES),
+    (SYSTEM_QUERIES or HOST_HISTORY_QUERIES, each with its network queries),
     one range query each, on the climate history's grid:
     {"start", "step", "cpu_pct": [...], "ram_pct": [...], "temp_c": [...]},
     one list per query. A query without a series (host off the whole time)
@@ -1263,7 +1276,8 @@ class Collector:
         now = time.time()
         try:
             history = fetch_climate_history(self.prometheus, now)
-            system = (fetch_system_history(self.prometheus, self.system_host, now)
+            system = (fetch_system_history(self.prometheus, self.system_host, now,
+                                           SYSTEM_QUERIES | SYSTEM_NETWORK_QUERIES)
                       if self.system_host else None)
         except Exception as exc:  # noqa: BLE001 - any failure keeps the last copy
             LOG.warning("history fetch failed: %s", exc)
