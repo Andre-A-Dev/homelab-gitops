@@ -40,7 +40,8 @@
   --accent-l: 37%;
   --color-accent: #00beaa;
 
-  /* ANSI colours; the -rgb triples feed callouts */
+  /* ANSI colours; callouts, canvas and graph derive from these. The -rgb
+     triples feed the error and success backgrounds */
   --color-red: #ff4d6d;
   --color-red-rgb: 255, 77, 109;
   --color-yellow: #ebc85a;
@@ -93,6 +94,17 @@
   --tag-color-hover: #c3a5fa;
   --tag-background: rgba(160, 120, 230, 0.15);
   --tag-background-hover: rgba(160, 120, 230, 0.25);
+  /* Tags violet in the graph too; Obsidian's default there is green */
+  --graph-node-tag: #a078e6;
+
+  /* Markdown emphasis as in the Code - OSS theme and Konsole: bold in the
+     intense white, list markers violet, quotes grey italic */
+  --bold-color: #ebf2fa;
+  --list-marker-color: #a078e6;
+  --blockquote-color: #87909e;
+  --blockquote-font-style: italic;
+  /* The quote callout has a fixed grey of its own (#9e9e9e) */
+  --callout-quote: #87909e;
 
   /* Headings teal, as markdown headings in the Code - OSS theme */
   --h1-color: #00beaa;
@@ -115,4 +127,8 @@
   --code-string: #50dc82;
   --code-tag: #82b4ff;
   --code-value: #ebc85a;
+
+  /* Code in the Konsole font. Obsidian's font setting still wins; without
+     Hack installed it falls back to --font-monospace-default */
+  --font-monospace-theme: "Hack";
 }
