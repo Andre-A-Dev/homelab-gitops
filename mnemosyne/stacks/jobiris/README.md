@@ -228,12 +228,15 @@ Tested 2026-12-13:
 - The country goes into the `land` column
   (BA jobs: `adresse.land`); the board shows it outside Germany, the search
   box and the location filter match it ("Österreich, Schweiz",
-  "-Deutschland"), and the rating gets it as `Country`. Austrian jobs carry no city, only a NUTS code
-  such as `AT130`.
+  "-Deutschland"), and the rating gets it as `Country`. Austrian jobs carry no city, only a NUTS-3
+  code such as `AT312`: `ort` stores its region name (`Linz-Wels`), which the
+  search box, the location filter, the map and the rating use like a city.
+  Jobs stored with the code: `backfill_at_regions.py` (run instructions in
+  its header).
 - **Geocoding**: EURES has no coordinates. The detail's first location is
   geocoded once per new job with Nominatim (`nominatim.openstreetmap.org`),
   structured query by postcode and country, then by town; Austrian NUTS-3
-  codes map to their region's main town (`AT_NUTS3_TOWNS` in
+  codes map to their region's main town (`AT_NUTS3_REGIONS` in
   `job-monitor.py`). An earlier job with the same `land` and `ort` serves as
   the cache, so each place is looked up once. Requests keep 1 s apart and
   send their own User-Agent, as the Nominatim usage policy requires. This

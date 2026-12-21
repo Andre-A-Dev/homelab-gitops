@@ -65,44 +65,45 @@ COUNTRY_NAMES = {
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_USER_AGENT = "JobIris/1.0 (private homelab job board)"
 NOMINATIM_DELAY = 1.0
-# Austrian EURES jobs carry only a NUTS-3 region; it is geocoded as the
-# region's main town. Codes from the Eurostat NUTS classification.
-AT_NUTS3_TOWNS = {
-    "AT111": "Oberpullendorf",            # Mittelburgenland
-    "AT112": "Eisenstadt",                # Nordburgenland
-    "AT113": "Oberwart",                  # Südburgenland
-    "AT121": "Amstetten",                 # Mostviertel-Eisenwurzen
-    "AT122": "Wiener Neustadt",           # Niederösterreich-Süd
-    "AT123": "St. Pölten",                # Sankt Pölten
-    "AT124": "Krems an der Donau",        # Waldviertel
-    "AT125": "Mistelbach",                # Weinviertel
-    "AT126": "Korneuburg",                # Wiener Umland/Nordteil
-    "AT127": "Mödling",                   # Wiener Umland/Südteil
-    "AT130": "Wien",                      # Wien
-    "AT211": "Klagenfurt am Wörthersee",  # Klagenfurt-Villach
-    "AT212": "Spittal an der Drau",       # Oberkärnten
-    "AT213": "Wolfsberg",                 # Unterkärnten
-    "AT221": "Graz",                      # Graz
-    "AT222": "Liezen",                    # Liezen
-    "AT223": "Leoben",                    # Östliche Obersteiermark
-    "AT224": "Weiz",                      # Oststeiermark
-    "AT225": "Leibnitz",                  # West- und Südsteiermark
-    "AT226": "Judenburg",                 # Westliche Obersteiermark
-    "AT311": "Ried im Innkreis",          # Innviertel
-    "AT312": "Linz",                      # Linz-Wels
-    "AT313": "Freistadt",                 # Mühlviertel
-    "AT314": "Steyr",                     # Steyr-Kirchdorf
-    "AT315": "Vöcklabruck",               # Traunviertel
-    "AT321": "Tamsweg",                   # Lungau
-    "AT322": "Sankt Johann im Pongau",    # Pinzgau-Pongau
-    "AT323": "Salzburg",                  # Salzburg und Umgebung
-    "AT331": "Reutte",                    # Außerfern
-    "AT332": "Innsbruck",                 # Innsbruck
-    "AT333": "Lienz",                     # Osttirol
-    "AT334": "Imst",                      # Tiroler Oberland
-    "AT335": "Kufstein",                  # Tiroler Unterland
-    "AT341": "Bludenz",                   # Bludenz-Bregenzer Wald
-    "AT342": "Dornbirn",                  # Rheintal-Bodenseegebiet
+# Austrian EURES jobs carry only a NUTS-3 region: code -> (region name, main
+# town). The board shows the region name as ort, geocoding uses the main town.
+# Codes and names from the Eurostat NUTS classification.
+AT_NUTS3_REGIONS = {
+    "AT111": ("Mittelburgenland", "Oberpullendorf"),
+    "AT112": ("Nordburgenland", "Eisenstadt"),
+    "AT113": ("Südburgenland", "Oberwart"),
+    "AT121": ("Mostviertel-Eisenwurzen", "Amstetten"),
+    "AT122": ("Niederösterreich-Süd", "Wiener Neustadt"),
+    "AT123": ("Sankt Pölten", "St. Pölten"),
+    "AT124": ("Waldviertel", "Krems an der Donau"),
+    "AT125": ("Weinviertel", "Mistelbach"),
+    "AT126": ("Wiener Umland/Nordteil", "Korneuburg"),
+    "AT127": ("Wiener Umland/Südteil", "Mödling"),
+    "AT130": ("Wien", "Wien"),
+    "AT211": ("Klagenfurt-Villach", "Klagenfurt am Wörthersee"),
+    "AT212": ("Oberkärnten", "Spittal an der Drau"),
+    "AT213": ("Unterkärnten", "Wolfsberg"),
+    "AT221": ("Graz", "Graz"),
+    "AT222": ("Liezen", "Liezen"),
+    "AT223": ("Östliche Obersteiermark", "Leoben"),
+    "AT224": ("Oststeiermark", "Weiz"),
+    "AT225": ("West- und Südsteiermark", "Leibnitz"),
+    "AT226": ("Westliche Obersteiermark", "Judenburg"),
+    "AT311": ("Innviertel", "Ried im Innkreis"),
+    "AT312": ("Linz-Wels", "Linz"),
+    "AT313": ("Mühlviertel", "Freistadt"),
+    "AT314": ("Steyr-Kirchdorf", "Steyr"),
+    "AT315": ("Traunviertel", "Vöcklabruck"),
+    "AT321": ("Lungau", "Tamsweg"),
+    "AT322": ("Pinzgau-Pongau", "Sankt Johann im Pongau"),
+    "AT323": ("Salzburg und Umgebung", "Salzburg"),
+    "AT331": ("Außerfern", "Reutte"),
+    "AT332": ("Innsbruck", "Innsbruck"),
+    "AT333": ("Osttirol", "Lienz"),
+    "AT334": ("Tiroler Oberland", "Imst"),
+    "AT335": ("Tiroler Unterland", "Kufstein"),
+    "AT341": ("Bludenz-Bregenzer Wald", "Bludenz"),
+    "AT342": ("Rheintal-Bodenseegebiet", "Dornbirn"),
 }
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent / "search-profiles.yaml"
@@ -638,7 +639,10 @@ def normalize_eures_job(jv: dict, country: str) -> dict:
     location_map = jv.get("locationMap") or {}
     land_code = next(iter(location_map), None) or country
     regions = [r for codes in location_map.values() for r in (codes or []) if r]
-    ort = regions[0].upper() if regions else "(unknown)"  # NUTS code until the detail call
+    region = regions[0].upper() if regions else None
+    # NUTS code until the detail call sets the city; Austria has none, so its
+    # jobs keep the region name
+    ort = AT_NUTS3_REGIONS[region][0] if region in AT_NUTS3_REGIONS else region or "(unknown)"
 
     created = jv.get("creationDate")
     published_at = (
@@ -737,8 +741,9 @@ def locate_eures_job(conn: sqlite3.Connection, job: dict, locations: list,
     country = (location.get("countryCode") or "").lower()
     region = (location.get("region") or "").upper()
     postcode = location.get("postalCode")
-    town = location.get("cityName") or AT_NUTS3_TOWNS.get(region)
-    place = location.get("cityName") or region  # the ort of the job, without "(+N more)"
+    region_name, region_town = AT_NUTS3_REGIONS.get(region, (region, None))
+    town = location.get("cityName") or region_town
+    place = location.get("cityName") or region_name  # the ort of the job, without "(+N more)"
     if not country or not (town or postcode):
         log.warning("EURES location without town or postcode (country=%r, region=%r), "
                     "left without coordinates: %s", country, region, job.get("titel"))
