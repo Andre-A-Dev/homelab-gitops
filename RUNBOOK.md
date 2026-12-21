@@ -330,6 +330,15 @@ sudo update-ca-trust
 trust list --filter=ca-anchors | grep -A2 Caddy   # one entry per imported root
 ```
 
+**Debian (Pandora):** the file needs the `.crt` suffix, `update-ca-certificates` skips anything else. Firefox and Chromium don't read this store here (`libnssckbi.so` is Mozilla's own root list); Pandora's Firefox gets the roots from a policy file, see [pandora/README.md](pandora/README.md#caddy-root-ca).
+
+```bash
+sudo install -m 644 ~/caddy-root.crt /usr/local/share/ca-certificates/caddy-mnemosyne.crt
+sudo install -m 644 ~/caddy-zephyros.crt /usr/local/share/ca-certificates/caddy-zephyros.crt
+sudo update-ca-certificates   # 2 added; the rehash warning about ca-certificates.crt is harmless
+curl -sI https://grafana.home | head -1   # HTTP/2, no certificate error
+```
+
 **Electron apps** (VSCodium, Bitwarden desktop) ignore the system CA. Add the root to the NSS database, per user profile:
 
 ```bash

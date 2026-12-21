@@ -1,0 +1,10 @@
+{
+  "policies": {
+    "Certificates": {
+      "Install": [
+        "/usr/local/share/ca-certificates/caddy-mnemosyne.crt",
+        "/usr/local/share/ca-certificates/caddy-zephyros.crt"
+      ]
+    }
+  }
+}

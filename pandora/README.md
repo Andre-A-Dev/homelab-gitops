@@ -33,6 +33,7 @@ workstation; this folder holds what only Pandora needs.
 | `plymouth/initramfs-hook` | `/etc/initramfs-tools/hooks/pandora-splash` (copied) | Copies JetBrains Mono into the initramfs |
 | `plymouth/plymouthd.conf` | `/etc/plymouth/plymouthd.conf` (copied, a conffile) | Selects the theme |
 | `systemd/pandora-splash-info.service`, `systemd/pandora-splash-shutdown.service` | `/etc/systemd/system/` (copied) | Start `splash-info` at boot and at shutdown |
+| `firefox/policies.json` | `/etc/firefox/policies/policies.json` (copied) | Installs both Caddy roots into every Firefox profile, see "Caddy root CA" |
 
 The persistent journal comes from `shared/workstations/journald/` like on
 every workstation; on Pandora it also overrides the image's
@@ -64,6 +65,23 @@ Check after the next login, in a terminal on the device:
 `echo $SSH_AUTH_SOCK` prints `/run/user/<uid>/openssh_agent`, and the
 second `ssh mnemosyne true` opens a Yes/No dialog instead of asking for the
 passphrase.
+
+## Caddy root CA
+
+Both roots go into the system store as in the RUNBOOK ("Import Caddy root
+certificate on a new device", Debian), which covers curl, Git and Python.
+Firefox does not see them: Debian's `libnssckbi.so` is Mozilla's own root
+list, not p11-kit as on CachyOS, and the enterprise roots import works only
+on Windows and macOS. `firefox/policies.json` points Firefox at the two
+files in `/usr/local/share/ca-certificates/` instead:
+
+```bash
+sudo install -D -m 644 ~/Projects/Gitea/homelab-infra/pandora/firefox/policies.json /etc/firefox/policies/policies.json
+```
+
+Restart Firefox completely; `about:policies` lists `Certificates` as
+active. A file in `/etc/firefox/policies/` replaces one in Firefox's
+`distribution/` directory, it does not merge with it.
 
 ## Desktop
 
