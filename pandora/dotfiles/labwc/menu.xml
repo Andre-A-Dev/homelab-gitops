@@ -22,9 +22,12 @@
     <item label="Obsidian">
       <action name="Execute" command="obsidian"/>
     </item>
-    <!-- aerc is a terminal program: Execute opens no terminal by itself -->
+    <!--
+      aerc is a terminal program: Execute opens no terminal by itself. Own
+      app_id, so Super+E (rc.xml) finds this window too
+    -->
     <item label="Mail (aerc)">
-      <action name="Execute" command="foot aerc"/>
+      <action name="Execute" command="foot --app-id=aerc aerc"/>
     </item>
 
     <separator label="GO"/>
@@ -82,6 +85,10 @@
       </item>
       <item label="Cyberspace">
         <action name="Execute" command="xdg-open https://cyberspace.online/"/>
+      </item>
+      <!-- Pandora's own Syncthing GUI: the tray icon needs the trackball -->
+      <item label="Syncthing">
+        <action name="Execute" command="xdg-open http://127.0.0.1:8384"/>
       </item>
     </menu>
 

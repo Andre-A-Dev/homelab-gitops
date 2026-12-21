@@ -15,21 +15,21 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/fish/functions/claude.fish` | `~/.config/fish/functions/claude.fish` (linked by `install.sh`) | Starts Claude Code with `VISUAL=nvim`, so `Ctrl+G` writes the prompt in Neovim with spell check and word completion, see "Neovim". Only for `claude`: git prefers `VISUAL` over `EDITOR` and stays on nano |
 | `dotfiles/labwc/autostart` | `~/.config/labwc/autostart` | Starts kanshi, swaybg, waybar, dunst, the cliphist watchers and the XDG autostart entries, see "Desktop" |
 | `dotfiles/labwc/environment` | `~/.config/labwc/environment` | Environment of the session, carried over from the Pi session, see "Desktop" |
-| `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Keybinds (see "Keybinds"), every normal window opens maximized, without a titlebar; dialogs keep one with only minimize and close; the bar popups out of the window switcher; fonts, no corner radius; right button held plus trackball scrolls |
+| `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Keybinds (see "Keybinds"), run or raise for Firefox, Obsidian and aerc, notifications through `dunstctl`, every normal window opens maximized, without a titlebar; dialogs keep one with only minimize and close; the bar popups out of the window switcher; fonts, no corner radius; right button held plus trackball scrolls |
 | `dotfiles/labwc/speak-status` | `~/.config/labwc/speak-status` (linked by `install.sh`) | Speaks the time and the battery level in English with espeak-ng; a second press stops it, `--print` prints the sentence instead. Problems show up as a notification. Needs the `espeak-ng` package |
 | `dotfiles/labwc/speak-status.conf` | `~/.config/labwc/speak-status.conf` (linked by `install.sh`) | Voice (`SPEAK_VOICE`) and speed (`SPEAK_SPEED`) of `speak-status`; takes effect with the next key press |
 | `dotfiles/labwc/clipboard-history` | `~/.config/labwc/clipboard-history` (linked by `install.sh`) | `pick` or `delete` an entry of the clipboard history in fuzzel; `Esc` or an empty history changes nothing. The two `wl-paste --watch cliphist store` lines in `autostart` keep the newest 30 entries, in plain text in `~/.cache/cliphist/db`: also copied passwords, unless the source marks them sensitive. `cliphist wipe` empties it. Needs the `cliphist` package |
 | `dotfiles/labwc/night-light` | `~/.config/labwc/night-light` (linked by `install.sh`) | Switches a warm colour filter (3500 K) on or off, started from fuzzel as "Night light". The filter is a background `gammastep -O`: labwc drops the gamma ramps when it exits, so the next start kills it. Manual only, no schedule, and off again after a new login. Problems show up as a notification. Needs the `gammastep` package |
 | `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette, the menu sized and coloured like fuzzel with teal headings; large, spaced titlebar buttons for the trackball |
-| `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Desktop menu (right click on the desktop, click on `PANDORA`, `Super+M`) in three sections: APPS (terminal, Firefox, Obsidian, aerc), GO (window list, SSH to the servers over their `-ts` aliases, Homelab sites), SYSTEM (status, show desktop, extras: night light, calendar, fuzzel, reconfigure, restart bar, Konsole; lock, session). One column of 12 entries fills the height under the bar: labwc menus have no columns, a new entry goes into a submenu. Every entry has its own letter within its menu (labwc's accelerators): `Super+M`, `o` starts Obsidian, `Super+M`, `s`, `m` opens a shell on Mnemosyne |
+| `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Desktop menu (right click on the desktop, click on `PANDORA`, `Super+M`) in three sections: APPS (terminal, Firefox, Obsidian, aerc with its own app_id for `Super+E`), GO (window list, SSH to the servers over their `-ts` aliases, Homelab sites and Pandora's Syncthing GUI, since the tray icon needs the trackball), SYSTEM (status, show desktop, extras: night light, calendar, fuzzel, reconfigure, restart bar, Konsole; lock, session). One column of 12 entries fills the height under the bar: labwc menus have no columns, a new entry goes into a submenu. Every entry has its own letter within its menu (labwc's accelerators): `Super+M`, `o` starts Obsidian, `Super+M`, `s`, `m` opens a shell on Mnemosyne |
 | `dotfiles/labwc/menu-status` | `~/.config/labwc/menu-status` (linked by `install.sh`) | The menu's "Status" submenu, a labwc pipe menu run each time it opens: battery with an estimate of the time left, SSID, WLAN and Tailscale IP, uptime. A click on the battery opens the system monitor, on the WLAN `nmtui`, on an IP copies it. A value it cannot read shows `unknown`. With `--fuzzel` the bar picker (`Super+P`): one fuzzel row per bar module except the tray, Tab and Shift+Tab move, Enter acts like a click on the module, `Alt+1` like a right click |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
 | `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: `PANDORA` opens the desktop menu on a click (through `wtype`, see "Keybinds") and fuzzel on a right click, tray (Syncthing Tray), Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), time. No taskbar: every window is maximized, `Alt+Tab` switches. No gaps between the values (padding instead of spacing), so the trackball always hits one; WLAN, CPU and battery open the same status page and form one wide target. No tooltips: details open on click or key, see "Keybinds" |
 | `dotfiles/waybar/popup` | `~/.config/waybar/popup` | Opens or closes a foot page under the bar, maximized like every window: the status page (btop with CPU, battery and network) for WLAN, CPU and battery, a calendar for the time; a right click on WLAN opens `nmtui connect` to switch networks (NetworkManager never leaves a connected WLAN for a preferred one on its own). The `pandora-popup-*` window rule in `rc.xml` keeps the pages out of the window switcher. A second click or keypress, `q`, `Esc` (calendar) or Alt+F4 closes it |
 | `dotfiles/waybar/btop.conf` | `~/.config/waybar/btop.conf` | btop settings of the status page (theme `TTY` = foot's colours, CPU and network boxes). `popup` runs btop on a copy in `$XDG_RUNTIME_DIR`, so btop never writes into the repo |
-| `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon |
+| `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon; keys to copy without the trackball, see "Keybinds" |
 | `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher, text only (no icons), fuzzy matching on names and `Keywords=` |
-| `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications |
+| `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications; `dunstctl context` lists actions and links in fuzzel (`dmenu`), the default `dmenu` is not installed |
 | `dotfiles/aerc/aerc.conf` | `~/.config/aerc/aerc.conf` | Mail client: styleset, editor and viewer filters, no accounts, see "Mail (aerc)" |
 | `dotfiles/aerc/stylesets/pandora` | `~/.config/aerc/stylesets/pandora` | aerc's selection, borders and titles in the palette of `foot.ini`: the built-in defaults (colour 15 on 12) are near-white on light blue there |
 | `scripts/aerc_microsoft_token.py` | — (run from the checkout) | Gets the Microsoft refresh token for aerc, see "Mail (aerc)" |
@@ -44,7 +44,7 @@ workstation; this folder holds what only Pandora needs.
 | `plymouth/plymouthd.conf` | `/etc/plymouth/plymouthd.conf` (copied, a conffile) | Selects the theme |
 | `systemd/pandora-splash-info.service`, `systemd/pandora-splash-shutdown.service` | `/etc/systemd/system/` (copied) | Start `splash-info` at boot and at shutdown |
 | `systemd/prometheus-node-exporter.service.d/listen-tailscale.conf` | `/etc/systemd/system/prometheus-node-exporter.service.d/` (copied) | Node Exporter listens on the Tailscale IP only, see "Node Exporter" |
-| `firefox/policies.json` | `/etc/firefox/policies/policies.json` (copied) | Installs both Caddy roots into every Firefox profile, see "Caddy root CA" |
+| `firefox/policies.json` | `/etc/firefox/policies/policies.json` (copied) | Installs both Caddy roots into every Firefox profile, see "Caddy root CA", and Vimium for link hints, see "Keybinds" |
 
 The persistent journal comes from `shared/workstations/journald/` like on
 every workstation; on Pandora it also overrides the image's
@@ -259,6 +259,10 @@ is `Fn+Alt` on the uConsole, so most Super keys have a `Ctrl+Alt` twin.
 | `Alt+F4` or `Ctrl+Alt+Q` | Close the window | Default, own twin |
 | `Alt+Space` | Window menu | Labwc default |
 | `Ctrl+Alt+1`–`4` | Desktop 1–4, again: back to the last | Own |
+| `Ctrl+Alt+Shift+1`–`4` | Move the window to desktop 1–4 and follow it | Own |
+| `Super+F` or `Ctrl+Alt+F` | Firefox: to its window on any desktop, or start it | Own |
+| `Super+O` or `Ctrl+Alt+O` | Obsidian: to its window, or start it | Own |
+| `Super+E` or `Ctrl+Alt+E` | aerc: to its window, or start it in foot (app_id `aerc`) | Own |
 | `Super+Enter` or `Ctrl+Alt+T` | foot | Own |
 | `Super+Space` or `Ctrl+Alt+Space` | fuzzel | Own |
 | `Super+M` or `Ctrl+Alt+M` | Desktop menu under `PANDORA`, then an entry's letter (see `menu.xml`); the bar's click presses `Ctrl+Alt+M` with `wtype` | Own |
@@ -270,6 +274,10 @@ is `Fn+Alt` on the uConsole, so most Super keys have a `Ctrl+Alt` twin.
 | `Super+S` or `Ctrl+Alt+S` | Speak time and battery, again: stop | Own |
 | `Super+V` or `Ctrl+Alt+V` | Clipboard history: copy an older entry back, then `Ctrl+V` | Own |
 | `Super+Shift+V` or `Ctrl+Alt+Shift+V` | Clipboard history: delete an entry | Own |
+| `Super+N` or `Ctrl+Alt+N` | Close the newest notification | Own |
+| `Super+Shift+N` or `Ctrl+Alt+Shift+N` | Close all notifications | Own |
+| `Super+,` or `Ctrl+Alt+,` | Bring back the last closed notification | Own |
+| `Super+.` or `Ctrl+Alt+.` | Actions and links of the shown notifications in fuzzel | Own |
 | Volume, brightness keys | `wpctl`, `brightnessctl` with Rex's OSD scripts | Own, from the Pi desktop |
 | Right click on the desktop | Menu (`menu.xml`), also on `PANDORA` and `Super+M` | Own |
 
@@ -280,6 +288,28 @@ text only, app name and title, same font, size and selection bar.
 
 After a change to `rc.xml`: `labwc --reconfigure` in the session, or over
 SSH `pkill -HUP -x labwc`.
+
+Run or raise (`Super+F`, `O`, `E`) matches the Wayland app_id: aerc
+started from fuzzel (Debian's `aerc.desktop`, `Terminal=true`) runs as
+`foot` and is not found. Labwc takes these keys from every app.
+
+foot, without the trackball (`foot.ini`):
+
+| Keys | Action | Source |
+|---|---|---|
+| `Ctrl+Shift+O` | Open a visible URL by its jump label | foot default |
+| `Ctrl+Shift+Y` | Copy a visible URL by its jump label | Own |
+| `Ctrl+Shift+I` | Copy a visible IPv4 address by its jump label | Own |
+| `Ctrl+Shift+H` | Copy a visible git hash or sha256 by its jump label | Own |
+| `Ctrl+Shift+G` | Copy the output of the last command (fish marks it with OSC 133) | Own |
+| `Ctrl+Shift+R`, then `Shift+arrows` or `Ctrl+W`, `Ctrl+Shift+C` | Search the scrollback, extend the selection, copy it | foot default |
+| `Ctrl+Shift+Z`, `Ctrl+Shift+X` | Previous, next prompt | foot default |
+
+Firefox gets Vimium from `firefox/policies.json` (`ExtensionSettings`,
+force-installed, also in private windows): `f` labels every link, `j`/`k`
+scroll, `T` searches the tabs, `?` lists the keys. Install the file as in
+"Caddy root CA"; `about:policies` then lists `ExtensionSettings` too.
+Extensions do not run on `about:` pages and addons.mozilla.org.
 
 ## Obsidian
 

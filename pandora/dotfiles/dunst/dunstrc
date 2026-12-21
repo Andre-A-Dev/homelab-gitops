@@ -10,6 +10,9 @@
     corner_radius = 0
     padding = 10
     horizontal_padding = 12
+    # Menu of `dunstctl context` (Super+. in rc.xml): actions and links in
+    # fuzzel; the default dmenu is not installed
+    dmenu = /usr/bin/fuzzel --dmenu
 
 [urgency_low]
     background = "#111719"

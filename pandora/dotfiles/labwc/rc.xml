@@ -33,6 +33,19 @@
     <keybind key="C-A-4">
       <action name="GoToDesktop" to="4" toggle="yes"/>
     </keybind>
+    <!-- Move the window to desktop 1–4 and follow it -->
+    <keybind key="C-A-S-1">
+      <action name="SendToDesktop" to="1"/>
+    </keybind>
+    <keybind key="C-A-S-2">
+      <action name="SendToDesktop" to="2"/>
+    </keybind>
+    <keybind key="C-A-S-3">
+      <action name="SendToDesktop" to="3"/>
+    </keybind>
+    <keybind key="C-A-S-4">
+      <action name="SendToDesktop" to="4"/>
+    </keybind>
     <keybind key="XF86_AudioLowerVolume">
       <action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"/>
       <action name="Execute" command="~/.config/volume_osd.sh"/>
@@ -154,6 +167,81 @@
     </keybind>
     <keybind key="C-A-S-v">
       <action name="Execute" command="~/.config/labwc/clipboard-history delete"/>
+    </keybind>
+    <!--
+      Run or raise: focus the app's windows on any desktop, start it if none
+      is open (ForEach with a none branch, labwc-actions(5)). Identifiers are
+      Wayland app_ids; aerc gets its own from foot, as in menu.xml.
+    -->
+    <keybind key="W-f">
+      <action name="ForEach">
+        <query identifier="firefox"/>
+        <then><action name="Focus"/><action name="Raise"/></then>
+        <none><action name="Execute" command="firefox"/></none>
+      </action>
+    </keybind>
+    <keybind key="C-A-f">
+      <action name="ForEach">
+        <query identifier="firefox"/>
+        <then><action name="Focus"/><action name="Raise"/></then>
+        <none><action name="Execute" command="firefox"/></none>
+      </action>
+    </keybind>
+    <keybind key="W-o">
+      <action name="ForEach">
+        <query identifier="md.obsidian.Obsidian"/>
+        <then><action name="Focus"/><action name="Raise"/></then>
+        <none><action name="Execute" command="obsidian"/></none>
+      </action>
+    </keybind>
+    <keybind key="C-A-o">
+      <action name="ForEach">
+        <query identifier="md.obsidian.Obsidian"/>
+        <then><action name="Focus"/><action name="Raise"/></then>
+        <none><action name="Execute" command="obsidian"/></none>
+      </action>
+    </keybind>
+    <keybind key="W-e">
+      <action name="ForEach">
+        <query identifier="aerc"/>
+        <then><action name="Focus"/><action name="Raise"/></then>
+        <none><action name="Execute" command="foot --app-id=aerc aerc"/></none>
+      </action>
+    </keybind>
+    <keybind key="C-A-e">
+      <action name="ForEach">
+        <query identifier="aerc"/>
+        <then><action name="Focus"/><action name="Raise"/></then>
+        <none><action name="Execute" command="foot --app-id=aerc aerc"/></none>
+      </action>
+    </keybind>
+    <!--
+      Notifications (dunstctl): close the newest, close all, bring back the
+      last closed, actions and links of the shown ones in fuzzel (dunstrc dmenu)
+    -->
+    <keybind key="W-n">
+      <action name="Execute" command="dunstctl close"/>
+    </keybind>
+    <keybind key="C-A-n">
+      <action name="Execute" command="dunstctl close"/>
+    </keybind>
+    <keybind key="W-S-n">
+      <action name="Execute" command="dunstctl close-all"/>
+    </keybind>
+    <keybind key="C-A-S-n">
+      <action name="Execute" command="dunstctl close-all"/>
+    </keybind>
+    <keybind key="W-comma">
+      <action name="Execute" command="dunstctl history-pop"/>
+    </keybind>
+    <keybind key="C-A-comma">
+      <action name="Execute" command="dunstctl history-pop"/>
+    </keybind>
+    <keybind key="W-period">
+      <action name="Execute" command="dunstctl context"/>
+    </keybind>
+    <keybind key="C-A-period">
+      <action name="Execute" command="dunstctl context"/>
     </keybind>
     <!-- Ctrl+Alt fallbacks for the default W-a (maximize), A-F4 (close) and W-d (show desktop) -->
     <keybind key="C-A-Up">
