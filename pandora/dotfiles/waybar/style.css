@@ -37,6 +37,34 @@ window#waybar.hidden > * {
   background: #134E4A;
 }
 
+/* Desktops: GTK buttons, so the theme's gradient, shadow and hover come
+   off first. Padding instead of spacing, as below: the digits touch and
+   the trackball finds no gap. The protocol knows active, urgent and
+   hidden, not which desktops hold windows. */
+#workspaces {
+  border-right: 1px solid #23302F;
+}
+
+#workspaces button {
+  padding: 0 8px;
+  color: #8A9A98;
+  background: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+#workspaces button:hover {
+  background: #134E4A;
+}
+
+#workspaces button.active {
+  color: #2DD4BF;
+  font-weight: bold;
+  box-shadow: inset 0 -2px #2DD4BF;
+}
+
+#workspaces button.urgent { color: #F2B84B; }
+
 /* Padding instead of the bar's spacing: the click area of a value reaches
    its neighbour's, so the trackball finds no gap. WLAN, CPU and BAT open
    the same status page and form one wide target. */

@@ -3,7 +3,7 @@
   "position": "top",
   "height": 34,
   "spacing": 0,
-  "modules-left": ["custom/brand"],
+  "modules-left": ["custom/brand", "ext/workspaces"],
   "modules-center": [],
   "modules-right": ["tray", "custom/tailscale", "network", "temperature", "battery", "clock"],
 
@@ -12,6 +12,19 @@
     "on-click": "wtype -M ctrl -M alt -k m -m alt -m ctrl",
     "on-click-right": "fuzzel",
     "tooltip": false
+  },
+  // Desktops of labwc (ext-workspace-v1, needs the waybar backport, see
+  // pandora/README.md). Icons keyed by the names in labwc/rc.xml, so the
+  // bar shows digits while labwc's OSD and window list keep the names.
+  "ext/workspaces": {
+    "format": "{icon}",
+    "format-icons": {
+      "Desktop 1": "1",
+      "Desktop 2": "2",
+      "Desktop 3": "3",
+      "Desktop 4": "4"
+    },
+    "on-click": "activate"
   },
   "tray": {
     "icon-size": 22,
