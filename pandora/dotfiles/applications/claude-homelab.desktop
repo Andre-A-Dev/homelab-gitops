@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Claude homelab
+Comment=Claude Code in the homelab-infra checkout
+Exec=sh -c "cd \\$HOME/Projects/Gitea/homelab-infra && exec fish -c claude"
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;
+Keywords=claude;homelab;infra;

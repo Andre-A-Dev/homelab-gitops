@@ -35,6 +35,7 @@ workstation; this folder holds what only Pandora needs.
 | `scripts/aerc_microsoft_token.py` | — (run from the checkout) | Gets the Microsoft refresh token for aerc, see "Mail (aerc)" |
 | `dotfiles/applications/obsidian.desktop` | `~/.local/share/applications/obsidian.desktop` | Obsidian in fuzzel and as handler of `obsidian://` links, see "Obsidian" |
 | `dotfiles/applications/night-light.desktop` | `~/.local/share/applications/night-light.desktop` (linked by `install.sh`) | "Night light" in fuzzel, runs `labwc/night-light`. Fuzzel starts `Exec=` without a shell, hence `sh -c` for `$HOME` |
+| `dotfiles/applications/claude-homelab.desktop` | `~/.local/share/applications/claude-homelab.desktop` (linked by `install.sh`) | "Claude homelab" in fuzzel: Claude Code in foot, started in the checkout `~/Projects/Gitea/homelab-infra` through fish, so the `claude` function (nvim as prompt editor) applies. The window closes when Claude Code exits |
 | `dotfiles/background/grid.png` | `~/.local/share/backgrounds/pandora-grid.png` | 40x40 background tile: graphite with a faint teal grid line |
 | `plymouth/pandora/` | `/usr/share/plymouth/themes/pandora/` (copied) | Boot and shutdown splash, Plymouth script theme, see "Boot splash" |
 | `plymouth/render_background.py` | — | Writes the theme's `background.png` and progress line PNGs (standard library); `test_render_background.py` checks them |
