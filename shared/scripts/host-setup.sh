@@ -449,6 +449,7 @@ case "$HOST" in
       aerc                                   # mail, pandora/README.md "Mail (aerc)"
       libkf6notifications6 libkf6xmlgui6 libkf6coreaddons6   # ntfyDesktop: its .deb declares no
       libkf6i18n6 libkf6widgetsaddons6 libqt6sql6-sqlite     # dependencies (pandora/README.md, ntfy)
+      libfuse2t64 zlib1g-dev                 # Obsidian AppImage; -dev for the unversioned libz.so (pandora/README.md, Obsidian)
     )
     LINKS=(
       "shared/scripts/system-update.sh|/usr/local/bin/system-update"   # pandora/README.md "System updates"
@@ -479,7 +480,7 @@ case "$HOST" in
       "/usr/local/bin/amtool|GitHub release of prometheus/alertmanager in Mnemosyne's version, SHA256 checked"
       "/usr/local/bin/flux|GitHub release of fluxcd/flux2, SHA256 checked"
       "/usr/bin/prometheus-node-exporter|copy the drop-in first, then sudo apt-get install --no-install-recommends prometheus-node-exporter (pandora/README.md, Node Exporter)"
-      "/usr/local/bin/obsidian|arm64 AppImage from obsidian.md as ~/Applications/Obsidian.AppImage (needs libfuse2t64), then link it (pandora/README.md, Obsidian)"
+      "/usr/local/bin/obsidian|arm64 AppImage from obsidian.md as ~/Applications/Obsidian.AppImage, then link it (pandora/README.md, Obsidian)"
       "/usr/local/bin/nvim|GitHub release of neovim/neovim (arm64 tarball in /opt), not Debian's 0.10 (pandora/README.md, Neovim)"
       "/usr/bin/ntfyDesktop|aarch64 .deb from GitHub emmaexe/ntfyDesktop, SHA256 checked (pandora/README.md, ntfy)"
     )

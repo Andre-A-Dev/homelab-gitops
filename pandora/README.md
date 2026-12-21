@@ -274,13 +274,18 @@ SSH `pkill -HUP -x labwc`.
 
 ## Obsidian
 
-Obsidian has no .deb for arm64, only the AppImage from obsidian.md (needs
-`libfuse2t64`). It lives as `~/Applications/Obsidian.AppImage`, without the
-version in the name, so a new download replaces it and the link below
-stays valid. `Exec=` in a `.desktop` file expands neither `~` nor `$HOME`,
-so a link in `/usr/local/bin` puts it on the `PATH`: the `.desktop` file,
-the desktop menu and a terminal all call `obsidian`. Once, after
-`install.sh` linked the `.desktop` file:
+Obsidian has no .deb for arm64, only the AppImage from obsidian.md. It
+needs `libfuse2t64` and `zlib1g-dev`: the AppImage loads the unversioned
+`libz.so`, which only the `-dev` package provides. Both are in
+`host-setup.sh`, so they are marked manual and an `autoremove` keeps them;
+without `libz.so` Obsidian fails at once with `error while loading shared
+libraries`, and from fuzzel or the menu nothing appears at all. It lives
+as `~/Applications/Obsidian.AppImage`, without the version in the name,
+so a new download replaces it and the link below stays valid. `Exec=` in
+a `.desktop` file expands neither `~` nor `$HOME`, so a link in
+`/usr/local/bin` puts it on the `PATH`: the `.desktop` file, the desktop
+menu and a terminal all call `obsidian`. Once, after `install.sh` linked
+the `.desktop` file:
 
 ```bash
 sudo ln -s ~/Applications/Obsidian.AppImage /usr/local/bin/obsidian
