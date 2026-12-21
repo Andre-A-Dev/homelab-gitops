@@ -4,6 +4,66 @@ Milestones of this homelab. Every push to `main` deploys, so a release
 marks a finished theme, not a deployable version. Releases before
 v1.2.0 predate the public mirror and have no tag there.
 
+## v1.4.0 — Pandora Cyberdeck and Media Services (2026-12-21)
+
+Pandora, a ClockworkPi uConsole with a Raspberry Pi CM5, joins as a mobile
+cyberdeck workstation with a keyboard-first Labwc desktop, monitored like the
+servers while it is online. Mnemosyne now serves the DVD collection through
+Jellyfin and the dumped Game Boy cartridges through RomM, both inside the
+nightly backup. Eos follows the 3D printer and got a night sky, every server
+reports pending updates, and the workstations share one colour theme across
+desktop, terminal, editor and notes.
+
+### Pandora
+
+- Pandora runs Debian 13 on the uConsole and is registered like every workstation: shared dotfiles, a persistent journal, WLAN power save off, image leftovers removed, and `host-setup.sh` checks its settings read-only
+- Prometheus scrapes it over Tailscale while it is online, Eos lists it, and its system updates feed the update alerts, which no longer call an on-demand workstation overdue
+- A teal-on-graphite Labwc desktop for the small keyboard and trackball: maximized windows without titlebars, a bar with desktop indicator and a full-screen status page, and a sectioned desktop menu with one letter per entry
+- fuzzel as fuzzy launcher, clipboard history and picker for the bar's modules, with the window switcher in the same style, so everything on the bar is reachable without the trackball
+- A cross-build script backports a newer waybar for arm64 on the x86 workstation, so the bar can show the desktops
+- Trackball scrolling with the right button held, copy on select in the terminal, larger fonts and pointer, and time and battery spoken on a keybind
+- A boot and shutdown splash in the desktop's look, a fastfetch greeting with the Asteria mark and a night light toggle
+- Obsidian, a mail client for reading, desktop notifications, Firefox trusting the internal CA, and Claude Code started from the launcher with prompts written in Neovim; `pandora-clip` moves the clipboard between Pandora and the other workstations over SSH
+
+### Media services
+
+- Jellyfin serves the series and films ripped from the DVD shelf to the TV, the phone and the browser, at home and from the remote network
+- RomM holds the dumped Game Boy, Game Boy Color and Game Boy Advance cartridges with metadata, browser play and save sync across devices
+
+### Eos desk display
+
+- Shows Pygmalion's running print: a printer page, a status line in the footer, the night peek and the shade, and a feed entry when a print ends
+- The night peek sits on a deep blue sky with twinkling stars, a new one each night, the odd shooting star, meteor showers and the constellation of the month; a tap answers with a star ripple, and mode changes fade through the dark
+- The homelab page names servers that missed the monthly update window; alerts get their own page that exists only while something fires
+- A network view in the host overlay, and for Eos' own link in its system trends
+- The Gitea page lists the issues per board column and opens their details
+- The desk client backs off its restarts so a crash loop cannot flood the journal, and an alert fires when it dies
+- `eos-mock` runs the desk client against the mock data on a workstation; the README shows rendered screenshots
+
+### Monitoring and network
+
+- Every server reports pending apt updates, shown as a column on the overview dashboard
+- Alerts for packet loss, failing DNS lookups and a stalled network check, and a timeline of the WLAN access point and channel per host
+- An alert when the public DNS record drifts from the WAN address, checked against the authoritative servers every 5 minutes
+- WLAN hosts reactivate their connection when a roam leaves them on a slow link
+- The rack panel shows servers only; workstations live on Eos
+- Grafana runs 13.4, and the dashboards are exported in schema v2, grouped into numbered folders
+
+### Backups
+
+- Jellyfin's database and RomM's saves and library index are covered by backup, verification and restore
+- Every Syncthing folder is archived, so a new folder is covered without a script change
+- Workstations keep no unique data instead of running a backup client: what matters lives in the repo or in synced and self-hosted services
+- Single-service backup runs no longer write metrics that would hide the state of the nightly run
+
+### Workstations and repository
+
+- An Asteria Neon theme for KDE Plasma, Konsole, Code - OSS and Obsidian
+- Shared Neovim, Code - OSS and git settings, with Meld as diff and merge tool
+- `syscheck` checks a workstation after an update; `sysup` updates Flatpaks too, and every workstation keeps a larger journal
+- The Steam Controller works in RetroArch without Steam, and PrusaSlicer runs from Flathub
+- Claude Code can start the release and host lifecycle skills itself, follows Dockerfile rules for local builds and runs the container update check inside its sandbox
+
 ## v1.3.0 — Eos Desk Display (2026-12-03)
 
 Eos, a Raspberry Pi 4 with a 7" touch display, joins as a desk display:
