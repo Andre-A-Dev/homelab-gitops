@@ -164,6 +164,23 @@ for another reason than power save (#133). `wlan-relink.service`
 reactivates the connection when that lasts (`shared/README.md`,
 "wlan-relink.sh").
 
+The WLAN profile is pinned to the lower 5 GHz radio of the repeater the
+rack also hangs on (BSSID in the vault note `_Hephaestus_Übersicht.md`: a
+BSSID can be looked up to a location, and the export does not replace it).
+At −65 to −69 dBm wpa_supplicant scanned every 30 seconds (bgscan) and
+bounced between that repeater's two 5 GHz radios, so each relink was undone
+within a minute. With a BSSID set, NetworkManager passes no bgscan at all. Falling back to another AP gains
+little here: without that repeater Mnemosyne is unreachable anyway, and
+reading the heating needs no network. If the repeater is replaced, the pin
+keeps Hephaestus offline until it is changed. The profile holds the PSK and
+lives only on the host:
+
+```bash
+sudo nmcli connection modify <profile> 802-11-wireless.bssid <bssid>
+sudo nmcli connection up <profile>
+# undo: ... 802-11-wireless.bssid ""
+```
+
 ## Key constraints
 
 - **vcontrold is single-connection.** The KW2 serial protocol cannot multiplex.
