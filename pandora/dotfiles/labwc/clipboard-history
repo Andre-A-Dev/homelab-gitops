@@ -7,17 +7,19 @@
 #   clipboard-history pick     copy the chosen entry back to the clipboard
 #   clipboard-history delete   remove the chosen entry from the history
 #
-# Esc in fuzzel changes nothing: without the check, wl-copy would get empty
-# input and clear the clipboard.
+# Esc in fuzzel and an empty history change nothing: without the checks,
+# wl-copy would get empty input and clear the clipboard.
 set -u
 
 case ${1:-} in
   pick)
     sel=$(cliphist list | fuzzel --dmenu --prompt 'paste> ') || exit 0
+    [ -n "$sel" ] || exit 0
     printf '%s\n' "$sel" | cliphist decode | wl-copy
     ;;
   delete)
     sel=$(cliphist list | fuzzel --dmenu --prompt 'delete> ') || exit 0
+    [ -n "$sel" ] || exit 0
     printf '%s\n' "$sel" | cliphist delete
     ;;
   *)
