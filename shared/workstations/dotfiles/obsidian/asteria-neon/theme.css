@@ -1,0 +1,118 @@
+/*
+ * Asteria Neon: Obsidian theme from the palette of the Konsole and KDE
+ * schemes of the same name (../../konsole/Asteria-Neon.colorscheme,
+ * ../../kde/Asteria-Neon.colors): slate backgrounds, teal accent, the
+ * terminal's ANSI colours for links, tags, callouts and states. Code blocks
+ * follow the Code - OSS theme (../../code-oss/asteria-neon/).
+ *
+ * Dark only, like the KDE scheme: in light mode Obsidian's default applies.
+ * Only CSS variables, no selectors on Obsidian's markup, so app updates
+ * cannot break layout. Orange and pink are not in the terminal palette and
+ * keep Obsidian's defaults.
+ */
+
+.theme-dark {
+  /* Base scale: most derived variables read it. 00/10/20/30 are the KDE
+     View, Window, Header and Button backgrounds; 05, 25, 35 and 40 are
+     in-between shades of the same hue. 50/70/100 are the disabled,
+     inactive and normal foregrounds. */
+  --color-base-00: #0c0f14;
+  --color-base-05: #10131a;
+  --color-base-10: #141820;
+  --color-base-20: #181c25;
+  --color-base-25: #1c202a;
+  --color-base-30: #202530;
+  --color-base-35: #282e3c;
+  --color-base-40: #3e4656;
+  --color-base-50: #626c80;
+  --color-base-60: #777e92;
+  --color-base-70: #87909e;
+  --color-base-100: #c8d6e5;
+
+  /* Hover and active overlays are built from these */
+  --mono-rgb-0: 12, 15, 20;
+  --mono-rgb-100: 200, 214, 229;
+
+  /* Teal (0,190,170) as HSL, so the accent-1/accent-2 variants Obsidian
+     derives stay teal; --color-accent pins the exact value */
+  --accent-h: 174;
+  --accent-s: 100%;
+  --accent-l: 37%;
+  --color-accent: #00beaa;
+
+  /* ANSI colours; the -rgb triples feed callouts */
+  --color-red: #ff4d6d;
+  --color-red-rgb: 255, 77, 109;
+  --color-yellow: #ebc85a;
+  --color-yellow-rgb: 235, 200, 90;
+  --color-green: #50dc82;
+  --color-green-rgb: 80, 220, 130;
+  --color-cyan: #00beaa;
+  --color-cyan-rgb: 0, 190, 170;
+  --color-blue: #468cf0;
+  --color-blue-rgb: 70, 140, 240;
+  --color-purple: #a078e6;
+  --color-purple-rgb: 160, 120, 230;
+
+  /* Editor = KDE View, sidebars and title bar = KDE Window and its
+     header, so the title bar matches the KWin decoration */
+  --background-primary: #0c0f14;
+  --background-primary-alt: #141820;
+  --background-secondary: #141820;
+  --background-secondary-alt: #181c25;
+  --background-modifier-border: #202530;
+  --background-modifier-border-hover: #3e4656;
+  --background-modifier-border-focus: #00beaa;
+  --background-modifier-form-field: #0c0f14;
+  --titlebar-background: #141820;
+  --titlebar-background-focused: #181c25;
+
+  --text-normal: #c8d6e5;
+  --text-muted: #87909e;
+  --text-faint: #626c80;
+  --text-accent: #00beaa;
+  --text-accent-hover: #50e6d2;
+  /* Dark text on teal, as in the KDE selection: white would be unreadable */
+  --text-on-accent: #0c0f14;
+  --text-selection: rgba(0, 190, 170, 0.25);
+  --text-highlight-bg: rgba(235, 200, 90, 0.3);
+  --caret-color: #00beaa;
+
+  --interactive-normal: #202530;
+  --interactive-hover: #282e3c;
+  --interactive-accent-hover: #50e6d2;
+
+  /* Internal links in the accent, external ones blue like KDE links */
+  --link-color: #00beaa;
+  --link-color-hover: #50e6d2;
+  --link-unresolved-color: #00beaa;
+  --link-external-color: #468cf0;
+  --link-external-color-hover: #82b4ff;
+
+  --tag-color: #a078e6;
+  --tag-color-hover: #c3a5fa;
+  --tag-background: rgba(160, 120, 230, 0.15);
+  --tag-background-hover: rgba(160, 120, 230, 0.25);
+
+  /* Headings teal, as markdown headings in the Code - OSS theme */
+  --h1-color: #00beaa;
+  --h2-color: #00beaa;
+  --h3-color: #00beaa;
+  --h4-color: #00beaa;
+  --h5-color: #00beaa;
+  --h6-color: #00beaa;
+
+  /* Syntax colours of the Code - OSS theme */
+  --code-background: #141820;
+  --code-normal: #c8d6e5;
+  --code-comment: #87909e;
+  --code-function: #468cf0;
+  --code-important: #fae18c;
+  --code-keyword: #a078e6;
+  --code-operator: #b0bad2;
+  --code-property: #82b4ff;
+  --code-punctuation: #87909e;
+  --code-string: #50dc82;
+  --code-tag: #82b4ff;
+  --code-value: #ebc85a;
+}
