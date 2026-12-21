@@ -30,8 +30,10 @@ changes its soname.
 flatpak install flathub com.prusa3d.PrusaSlicer//stable
 ```
 
-Profiles live in `~/.var/app/com.prusa3d.PrusaSlicer/config/PrusaSlicer/`.
-`sysup` updates it with the other Flatpaks. The Flatpak owns the
+Profiles live in `~/.var/app/com.prusa3d.PrusaSlicer/config/PrusaSlicer/`;
+its `print/` presets are linked from
+`shared/workstations/dotfiles/prusaslicer/`. `sysup` updates PrusaSlicer with
+the other Flatpaks. The Flatpak owns the
 `prusaslicer://` URL scheme used by the browser sign-in.
 
 Pre-releases come from `flathub-beta` under the same app ID. Only the

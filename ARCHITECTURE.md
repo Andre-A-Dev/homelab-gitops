@@ -255,6 +255,8 @@ The backup strategy follows the 3-2-1 rule: three copies, two media types, one o
 
 Databases are dumped (`mariadb-dump`, `pg_dumpall`, `sqlite3 .backup`), never tarred live. Unchanged services are skipped and leave a `.SKIPPED` marker that points at the last real archive; a skip chain is capped below the retention window so a marker can never point at an archive that has already been deleted. An archive that is empty counts as a failure, not as a success.
 
+The workstations are not backed up; they are kept free of unique data instead. Their home directories are mostly caches and app data, and what matters already lives on a server (Nextcloud, Syncthing, Gitea; the slicer presets as linked dotfiles in this repo). A backup client on each workstation would add credentials, a timer and monitoring on machines that are often switched off, to protect a few small files that are copied by hand instead ([Backup strategy](wiki/Backup-Strategy.md)).
+
 Restore procedures are documented in the Runbook. A backup that has never been restored is not a backup.
 
 **Offsite: Hetzner Storage Box, not a general-purpose cloud**
