@@ -12,15 +12,15 @@
 # Sets Host header and TLS SNI so Mnemosyne's Caddy picks the right site/cert.
 
 (mnemosyne) {
-    tls internal
-    reverse_proxy https://100.x.x.x {
-        header_up Host {args[0]}
-        transport http {
-            # Mnemosyne uses its own internal CA; tunnel is encrypted by Tailscale
-            tls_insecure_skip_verify
-            tls_server_name {args[0]}
-        }
-    }
+	tls internal
+	reverse_proxy https://100.x.x.x {
+		header_up Host {args[0]}
+		transport http {
+			# Mnemosyne uses its own internal CA; tunnel is encrypted by Tailscale
+			tls_insecure_skip_verify
+			tls_server_name {args[0]}
+		}
+	}
 }
 
 # -- Snippet: read-only proxy to Mnemosyne --------------------------------
@@ -31,22 +31,22 @@
 # Only GET and HEAD pass; reading (UI, Room Climate plasmoid) keeps working.
 
 (mnemosyne_readonly) {
-    @write not method GET HEAD
-    respond @write "Read-only via Zephyros" 403
-    import mnemosyne {args[0]}
+	@write not method GET HEAD
+	respond @write "Read-only via Zephyros" 403
+	import mnemosyne {args[0]}
 }
 
 # -- Pihole ---------------------------------------------------------------
 
 pihole.home, pihole-zephyros.home {
-    tls internal
-    redir / /admin/ 301
-    reverse_proxy http://host.docker.internal:8081
+	tls internal
+	redir / /admin/ 301
+	reverse_proxy http://host.docker.internal:8081
 }
 
 # Boreas (home network) Pi-hole, routed through Mnemosyne's Caddy
 pihole-boreas.home {
-    import mnemosyne pihole-boreas.home
+	import mnemosyne pihole-boreas.home
 }
 
 # -- FritzBox -------------------------------------------------------------
@@ -54,21 +54,21 @@ pihole-boreas.home {
 # protection, 400), so send its IP instead.
 
 fritz-zephyros.home {
-    tls internal
-    reverse_proxy http://192.168.1.x {
-        header_up Host {upstream_hostport}
-    }
+	tls internal
+	reverse_proxy http://192.168.1.x {
+		header_up Host {upstream_hostport}
+	}
 }
 
 # -- Git ------------------------------------------------------------------
 
 git.home {
-    import mnemosyne git.home
+	import mnemosyne git.home
 }
 
 # -- Vault ----------------------------------------------------------------
 vault.home {
-    import mnemosyne vault.home
+	import mnemosyne vault.home
 }
 
 # -- Homepage -------------------------------------------------------------
@@ -82,35 +82,35 @@ vault.home {
 # -- Monitoring -----------------------------------------------------------
 
 grafana.home {
-    import mnemosyne grafana.home
+	import mnemosyne grafana.home
 }
 
 prometheus.home {
-    import mnemosyne_readonly prometheus.home
+	import mnemosyne_readonly prometheus.home
 }
 
 alertmanager.home {
-    import mnemosyne_readonly alertmanager.home
+	import mnemosyne_readonly alertmanager.home
 }
 
 alloy.home {
-    import mnemosyne_readonly alloy.home
+	import mnemosyne_readonly alloy.home
 }
 
 # -- Syncthing ------------------------------------------------------------
 
 syncthing.home {
-    import mnemosyne syncthing.home
+	import mnemosyne syncthing.home
 }
 
 # -- Calibre / kosync -----------------------------------------------------
 
 calibre.home {
-    import mnemosyne calibre.home
+	import mnemosyne calibre.home
 }
 
 kosync.home {
-    import mnemosyne kosync.home
+	import mnemosyne kosync.home
 }
 
 # -- Viessmann ------------------------------------------------------------
@@ -136,54 +136,54 @@ kosync.home {
 # -- Immich ---------------------------------------------------------------
 
 immich.home {
-    import mnemosyne immich.home
+	import mnemosyne immich.home
 }
 
 # -- Carousel -------------------------------------------------------------
 
 carousel.home {
-    import mnemosyne carousel.home
+	import mnemosyne carousel.home
 }
 
 # -- Jobiris --------------------------------------------------------------
 
 jobiris.home {
-    import mnemosyne jobiris.home
+	import mnemosyne jobiris.home
 }
 
 # -- Wakapi ---------------------------------------------------------------
 
 wakapi.home {
-    import mnemosyne wakapi.home
+	import mnemosyne wakapi.home
 }
 
 # -- Aether Weather -------------------------------------------------------
 
 weather.home {
-    import mnemosyne weather.home
+	import mnemosyne weather.home
 }
 
 # -- Rack display ---------------------------------------------------------
 
 rack.home {
-    import mnemosyne rack.home
+	import mnemosyne rack.home
 }
 
 # -- Galatea --------------------------------------------------------------
 # Basic auth is enforced by Mnemosyne's Caddy; the header passes through.
 
 galatea.home {
-    import mnemosyne galatea.home
+	import mnemosyne galatea.home
 }
 
 # -- RomM -----------------------------------------------------------------
 
 romm.home {
-    import mnemosyne romm.home
+	import mnemosyne romm.home
 }
 
 # -- Jellyfin -------------------------------------------------------------
 
 jellyfin.home {
-    import mnemosyne jellyfin.home
+	import mnemosyne jellyfin.home
 }
