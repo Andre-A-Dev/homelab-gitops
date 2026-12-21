@@ -8,10 +8,11 @@
 #
 #   popup cpu        btop: CPU graph, load, battery
 #   popup net        btop: network graph
+#   popup wlan       nmtui: switch to another known or visible WLAN
 #   popup calendar   three months and the time
 set -eu
 
-kind=${1:?usage: popup cpu|net|calendar}
+kind=${1:?usage: popup cpu|net|wlan|calendar}
 app="pandora-popup-$kind"
 
 # Second click on the same module: close and stop
@@ -67,6 +68,11 @@ case $kind in
     mkdir -p "$dir/btop"
     sed "s/^shown_boxes = .*/shown_boxes = \"$kind\"/" "$HOME/.config/waybar/btop.conf" > "$dir/btop/btop.conf"
     exec "$@" env XDG_CONFIG_HOME="$dir" btop
+    ;;
+  wlan)
+    # NetworkManager stays on a connected network even when one with a
+    # higher autoconnect-priority comes into range; this is the manual switch
+    exec "$@" nmtui connect
     ;;
   calendar)
     # Python's calendar instead of cal: Debian's cal cannot start weeks on Monday

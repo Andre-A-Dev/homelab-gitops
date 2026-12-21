@@ -37,6 +37,7 @@
     "format-disconnected": "OFFLINE",
     "interval": 30,
     "on-click": "\"$HOME/.config/waybar/popup\" net",
+    "on-click-right": "\"$HOME/.config/waybar/popup\" wlan",
     "tooltip": false
   },
   "temperature": {
