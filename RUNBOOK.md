@@ -591,7 +591,7 @@ Every client needs a working key first (workstations, phone). Check that no pass
 journalctl --since -30d -q -t sshd-session | grep "Accepted password"
 ```
 
-Per host (Mnemosyne, Boreas, Hephaestus, Zephyros, Daidalos, Eos), with a second SSH session open as fallback:
+Per host (Mnemosyne, Boreas, Hephaestus, Zephyros, Daidalos, Eos, and the workstation Pandora with its checkout under `~/Projects/Gitea/homelab-infra`), with a second SSH session open as fallback:
 
 ```bash
 sudo install -m 644 -o root -g root ~/homelab-infra/shared/ssh/10-no-password.conf /etc/ssh/sshd_config.d/
