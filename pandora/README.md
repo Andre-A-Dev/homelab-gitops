@@ -124,6 +124,23 @@ ss -tln | grep 9100   # only 100.x.x.x:9100
 At boot the bind fails until `tailscaled` has the address; systemd retries
 every 5 s, so one or two failed starts in the journal are expected.
 
+## System updates
+
+`system-update` (`shared/scripts/system-update.sh`, linked by
+`host-setup.sh --apply`) runs the apt cycle by hand, when Pandora is due;
+`scripts/update-hosts.sh` covers the servers only. There is no
+`/etc/system-update.conf`: no `system_update.prom`, so the update alerts in
+`alerts.yml` never see Pandora, and no ntfy push. The warning about the
+missing textfile directory at the end of every run is expected.
+
+The reboot check misses kernel updates here: Rex's kernel comes from the
+package `akrex-kernel` (fixed `kernel8.img`, `kernel_2712.img`), not from a
+`linux-image-*` package, and `uname -r` carries no flavour after the `+`.
+After a run that upgraded `akrex-kernel`, reboot even though the script
+reports "No reboot required". Before any reboot after a run, run
+`host-setup.sh`: it fails if a staged EEPROM update lost `SD_QUIRKS=1`,
+without which the CM5 does not boot from the card.
+
 ## Desktop
 
 Pandora runs the plain `labwc` session, not the Pi session `rpd-labwc`

@@ -433,7 +433,8 @@ case "$HOST" in
   pandora)
     # Workstation, ClockworkPi uConsole (CM5) on Rex's Debian 13 image:
     # pandora/README.md. Dotfiles come from shared/workstations/install.sh,
-    # not from here. No webhook, cron or apticron: updates by hand.
+    # not from here. No webhook, cron or apticron: updates by hand with
+    # system-update, without /etc/system-update.conf (no metrics, no ntfy).
     APT_PACKAGES=(
       git fish shellcheck socat bubblewrap   # repo work, Claude Code sandbox
       python3-yaml python3-jinja2            # scripts/ci/check_configs.py
@@ -443,6 +444,9 @@ case "$HOST" in
       fonts-jetbrains-mono fonts-inter papirus-icon-theme
       plymouth plymouth-label                # boot splash
       syncthing syncthingtray                # vault sync (3_Homelab only, #150)
+    )
+    LINKS=(
+      "shared/scripts/system-update.sh|/usr/local/bin/system-update"   # pandora/README.md "System updates"
     )
     COPIES=(
       "shared/workstations/journald/50-journal-size.conf|/etc/systemd/journald.conf.d/50-journal-size.conf"   # overrides the image's Storage=volatile
@@ -494,6 +498,7 @@ case "$HOST" in
       "$HOME/.kube/config|claude-ro kubeconfig, same RUNBOOK section, Kubernetes"
       "$HOME/.config/gitea-cli/hosts.yml|gt auth login --credential-store file, RUNBOOK \"Gitea CLI for issues\""
       "$REPO_ROOT/.claude/settings.local.json|vault path for Claude Code, RUNBOOK \"Harden a workstation for Claude Code\""
+      "/var/log/system-update.log|shared/README.md, Installation (or the first system-update run creates it)"
     )
     CHECKS=(
       # The image's keys carry root@clockworkpi; ssh-keygen -A names them root@<hostname>
