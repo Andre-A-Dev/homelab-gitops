@@ -16,11 +16,12 @@ Parent=FALLBACK/
 TerminalCenter=true
 TerminalMargin=8
 
-[Scrolling]
-ScrollBarPosition=2
-
 [Interaction Options]
 AutoCopySelectedText=true
+
+[Scrolling]
+HistorySize=10000
+ScrollBarPosition=2
 
 [Terminal Features]
 AnimatingCursorEnabled=true

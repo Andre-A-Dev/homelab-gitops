@@ -1,95 +1,100 @@
-[General]
-Description=Asteria Neon
-Blur=true
-Opacity=0.95
-ColorRandomization=false
-
 [Background]
+Color=12,15,20
+
+[BackgroundFaint]
 Color=12,15,20
 
 [BackgroundIntense]
 Color=20,24,32
 
-[BackgroundFaint]
-Color=12,15,20
-
-[Foreground]
-Color=200,214,229
-
-[ForegroundIntense]
-Color=235,242,250
-
-[ForegroundFaint]
-Color=135,144,158
-
 [Color0]
 Color=24,28,37
-
-[Color0Intense]
-Color=98,108,128
 
 [Color0Faint]
 Color=19,23,30
 
+[Color0Intense]
+Color=98,108,128
+
 [Color1]
 Color=255,77,109
-
-[Color1Intense]
-Color=255,125,150
 
 [Color1Faint]
 Color=170,55,80
 
+[Color1Intense]
+Color=255,125,150
+
 [Color2]
 Color=80,220,130
-
-[Color2Intense]
-Color=140,240,175
 
 [Color2Faint]
 Color=57,148,94
 
+[Color2Intense]
+Color=140,240,175
+
 [Color3]
 Color=235,200,90
-
-[Color3Intense]
-Color=250,225,140
 
 [Color3Faint]
 Color=157,135,68
 
+[Color3Intense]
+Color=250,225,140
+
 [Color4]
 Color=70,140,240
-
-[Color4Intense]
-Color=130,180,255
 
 [Color4Faint]
 Color=50,96,165
 
+[Color4Intense]
+Color=130,180,255
+
 [Color5]
 Color=160,120,230
-
-[Color5Intense]
-Color=195,165,250
 
 [Color5Faint]
 Color=109,83,159
 
+[Color5Intense]
+Color=195,165,250
+
 [Color6]
 Color=0,190,170
-
-[Color6Intense]
-Color=80,230,210
 
 [Color6Faint]
 Color=5,129,120
 
+[Color6Intense]
+Color=80,230,210
+
 [Color7]
 Color=176,186,210
+
+[Color7Faint]
+Color=119,126,146
 
 [Color7Intense]
 Color=235,242,250
 
-[Color7Faint]
-Color=119,126,146
+[Foreground]
+Color=200,214,229
+
+[ForegroundFaint]
+Color=135,144,158
+
+[ForegroundIntense]
+Color=235,242,250
+
+[General]
+Anchor=0.5,0.5
+Blur=true
+ColorRandomization=false
+Description=Asteria Neon
+FillStyle=Tile
+Opacity=0.9
+Wallpaper=
+WallpaperFlipType=NoFlip
+WallpaperOpacity=1
