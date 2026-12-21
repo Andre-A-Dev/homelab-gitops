@@ -1,0 +1,63 @@
+#!/bin/sh
+# speak-status — speaks the time and the battery level in German with
+# espeak-ng. Bound to Super+S and Ctrl+Alt+S in labwc/rc.xml; a second press
+# while it speaks stops it.
+#
+#   speak-status           speak
+#   speak-status --print   print the sentence instead (test, SSH)
+#
+# Battery from the same sysfs node as waybar and plymouth/splash-info.
+# SPEAK_BAT_DIR exists for testing with a fake node.
+set -u
+
+bat_dir=${SPEAK_BAT_DIR:-/sys/class/power_supply/axp20x-battery}
+
+# "14 Uhr 32", "14 Uhr" on the full hour; no leading zeros, espeak-ng
+# reads "05" digit by digit.
+hour=$(date +%H)
+minute=$(date +%M)
+hour=${hour#0}
+minute=${minute#0}
+if [ "$minute" = 0 ]; then
+  time_text="$hour Uhr"
+else
+  time_text="$hour Uhr $minute"
+fi
+
+# "Akku 78 Prozent, lädt"; a missing node is said, not skipped.
+battery_text="Akku unbekannt"
+if [ -r "$bat_dir/capacity" ] && read -r capacity < "$bat_dir/capacity"; then
+  case $capacity in
+    '' | *[!0-9]*) ;;
+    *)
+      battery_text="Akku $capacity Prozent"
+      state=''
+      [ -r "$bat_dir/status" ] && read -r state < "$bat_dir/status"
+      case $state in
+        Charging) battery_text="$battery_text, lädt" ;;
+        Full) battery_text="$battery_text, voll" ;;
+      esac
+      ;;
+  esac
+fi
+
+text="$time_text. $battery_text."
+
+if [ "${1:-}" = --print ]; then
+  printf '%s\n' "$text"
+  exit 0
+fi
+
+# Second press while speaking: stop and do not start again. Only the
+# espeak-ng CLI of this user; speech-dispatcher runs its own sd_espeak-ng.
+if pkill -x -u "$(id -u)" espeak-ng; then
+  exit 0
+fi
+
+# Started from a keybind nobody sees stderr: say what is missing.
+if ! command -v espeak-ng > /dev/null; then
+  notify-send "speak-status" "espeak-ng is not installed (apt install espeak-ng)"
+  exit 1
+fi
+
+exec espeak-ng -v de "$text"

@@ -63,6 +63,13 @@
     <keybind key="C-A-b">
       <action name="Execute" command="pkill --signal USR1 -x waybar"/>
     </keybind>
+    <!-- Speak time and battery; a second press stops it (labwc/speak-status) -->
+    <keybind key="W-s">
+      <action name="Execute" command="~/.config/labwc/speak-status"/>
+    </keybind>
+    <keybind key="C-A-s">
+      <action name="Execute" command="~/.config/labwc/speak-status"/>
+    </keybind>
   </keyboard>
   <windowRules>
     <!--
