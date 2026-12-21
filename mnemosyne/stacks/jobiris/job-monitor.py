@@ -105,6 +105,15 @@ AT_NUTS3_REGIONS = {
     "AT341": ("Bludenz-Bregenzer Wald", "Bludenz"),
     "AT342": ("Rheintal-Bodenseegebiet", "Dornbirn"),
 }
+# Place names EURES sends in capitals (NL): words kept lower case after the
+# first one (Koog aan de Zaan, Frankfurt am Main), and the Dutch province
+# suffixes that tell towns of the same name apart (Hengelo OV)
+PLACE_PARTICLES = {"aan", "am", "an", "bij", "de", "den", "der", "het", "im", "in",
+                   "op", "ten", "ter", "van"}
+PLACE_PROVINCES = {"DR", "FL", "FR", "GLD", "GR", "LB", "NB", "NH", "OV", "UT", "ZH", "ZL"}
+# Nominatim address fields that name the place of a postcode, most specific
+# first; Danish postcodes carry only the municipality (Aarhus Kommune)
+NOMINATIM_PLACE_FIELDS = ("city", "town", "village", "municipality")
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent / "search-profiles.yaml"
 DEFAULT_DB = Path("/mnt/vault/jobiris/seen_jobs.db")
@@ -632,6 +641,32 @@ def _country_name(code: str | None) -> str | None:
     return COUNTRY_NAMES.get(code.lower(), code.upper())
 
 
+def place_case(name: str) -> str:
+    """A place name sent in capitals ('S-HERTOGENBOSCH, HENGELO OV) in its
+    usual spelling ('s-Hertogenbosch, Hengelo OV). Names with lower-case
+    letters stay as sent."""
+    if not name.isupper():
+        return name
+
+    def part(text: str) -> str:
+        lower = text.lower()
+        if lower in ("'s", "'t"):
+            return lower
+        if lower.startswith("ij"):  # Dutch digraph: IJmuiden, IJssel
+            return "IJ" + lower[2:]
+        return lower.capitalize()
+
+    words = []
+    for i, word in enumerate(name.split(" ")):
+        if i and word in PLACE_PROVINCES:
+            words.append(word)
+        elif i and word.lower() in PLACE_PARTICLES:
+            words.append(word.lower())
+        else:
+            words.append("-".join(part(p) for p in word.split("-")))
+    return " ".join(words)
+
+
 def normalize_eures_job(jv: dict, country: str) -> dict:
     """Board fields from a search hit. Salary and city need the detail
     endpoint: add_eures_detail fills them in for new jobs only."""
@@ -706,9 +741,10 @@ def eures_profile(detail: dict) -> dict:
 _last_nominatim_call = 0.0
 
 
-def _nominatim(params: dict) -> tuple[float, float] | None:
-    """(lat, lon) of the first hit of a structured Nominatim query, or None.
-    Keeps NOMINATIM_DELAY between requests, whichever caller sends them."""
+def _nominatim(params: dict) -> tuple[float, float, str | None] | None:
+    """(lat, lon, place name) of the first hit of a structured Nominatim
+    query, or None. Keeps NOMINATIM_DELAY between requests, whichever caller
+    sends them."""
     global _last_nominatim_call
     wait = _last_nominatim_call + NOMINATIM_DELAY - time.monotonic()
     if wait > 0:
@@ -717,13 +753,17 @@ def _nominatim(params: dict) -> tuple[float, float] | None:
     try:
         resp = requests.get(
             NOMINATIM_URL,
-            params={**params, "format": "jsonv2", "limit": 1},
+            params={**params, "format": "jsonv2", "limit": 1, "addressdetails": 1},
             headers={"User-Agent": NOMINATIM_USER_AGENT},
             timeout=REQUEST_TIMEOUT,
         )
         resp.raise_for_status()
         hits = resp.json()
-        return (float(hits[0]["lat"]), float(hits[0]["lon"])) if hits else None
+        if not hits:
+            return None
+        address = hits[0].get("address") or {}
+        name = next((address[f] for f in NOMINATIM_PLACE_FIELDS if address.get(f)), None)
+        return float(hits[0]["lat"]), float(hits[0]["lon"]), name
     except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
         log.warning("Nominatim request failed (%s): %s", params, exc)
         return None
@@ -734,16 +774,19 @@ def locate_eures_job(conn: sqlite3.Connection, job: dict, locations: list,
     """Set lat, lon and the home distance of an EURES job from the location
     its ort names. Coordinates come from an earlier job with the same land and
     place, else from Nominatim: postcode first, then town. Austrian jobs have
-    only a NUTS-3 region, geocoded as its main town. Returns True if placed."""
+    only a NUTS-3 region, geocoded as its main town. A job with neither city
+    nor Austrian region gets the place of its postcode as ort. Returns True
+    if placed."""
     if not locations:
         return False
     location = next((loc for loc in locations if loc.get("cityName")), locations[0])
     country = (location.get("countryCode") or "").lower()
     region = (location.get("region") or "").upper()
     postcode = location.get("postalCode")
+    city = place_case(location.get("cityName") or "")
     region_name, region_town = AT_NUTS3_REGIONS.get(region, (region, None))
-    town = location.get("cityName") or region_town
-    place = location.get("cityName") or region_name  # the ort of the job, without "(+N more)"
+    town = city or region_town
+    place = city or region_name  # the ort of the job, without "(+N more)"
     if not country or not (town or postcode):
         log.warning("EURES location without town or postcode (country=%r, region=%r), "
                     "left without coordinates: %s", country, region, job.get("titel"))
@@ -754,16 +797,23 @@ def locate_eures_job(conn: sqlite3.Connection, job: dict, locations: list,
         "AND lat IS NOT NULL AND lon IS NOT NULL LIMIT 1",
         (job.get("land"), place, place),
     ).fetchone()
-    coords = (row[0], row[1]) if row else None
-    if coords is None and postcode:
-        coords = _nominatim({"postalcode": postcode, "country": country})
-    if coords is None and town:
-        coords = _nominatim({"city": town, "country": country})
-    if coords is None:
+    hit = (row[0], row[1], None) if row else None
+    if hit is None and postcode:
+        hit = _nominatim({"postalcode": postcode, "country": country})
+    if hit is None and town:
+        hit = _nominatim({"city": town, "country": country})
+    if hit is None:
         log.warning("No coordinates for %s/%s/%s: %s", country, postcode, town, job.get("titel"))
         return False
 
-    job["lat"], job["lon"] = coords
+    job["lat"], job["lon"], postcode_place = hit
+    if not town:  # ort is still the NUTS code of the search hit
+        if postcode_place:
+            more = f" (+{len(locations) - 1} more)" if len(locations) > 1 else ""
+            job["ort"] = f"{postcode_place}{more}"
+        else:
+            log.warning("No place name for %s/%s, ort stays %s: %s",
+                        country, postcode, job.get("ort"), job.get("titel"))
     if home_lat and home_lon:
         job["distance_home_km"] = _haversine_km(home_lat, home_lon, *coords)
         job["distance_home"] = f"{job['distance_home_km']} km"
@@ -780,7 +830,7 @@ def add_eures_detail(job: dict, conn: sqlite3.Connection, home_lat, home_lon) ->
     profile = eures_profile(detail)
 
     locations = profile.get("locations") or []
-    cities = [loc.get("cityName") for loc in locations if loc.get("cityName")]
+    cities = [place_case(loc["cityName"]) for loc in locations if loc.get("cityName")]
     if cities:
         job["ort"] = cities[0]
         if len(locations) > 1:

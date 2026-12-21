@@ -225,7 +225,9 @@ Tested 2026-12-13:
   whose text contains the term itself plus one of the profile's
   `require_any` words.
 - Detail (`GET …/jv/id/<id>`), called once per new job: city and structured
-  salary (amount, currency, `month` or no interval). Only EUR amounts without
+  salary (amount, currency, `month` or no interval). Cities sent in capitals
+  (NL: `'S-HERTOGENBOSCH`, `HENGELO OV`) are stored in their usual spelling
+  (`'s-Hertogenbosch`, `Hengelo OV`). Only EUR amounts without
   a monthly interval go into `salary_from`, so the salary sort stays
   comparable.
 - The country goes into the `land` column
@@ -234,13 +236,16 @@ Tested 2026-12-13:
   "-Deutschland"), and the rating gets it as `Country`. Austrian jobs carry no city, only a NUTS-3
   code such as `AT312`: `ort` stores its region name (`Linz-Wels`), which the
   search box, the location filter, the map and the rating use like a city.
-  Jobs stored with the code: `backfill_at_regions.py` (run instructions in
-  its header).
+  Jobs stored with the code or a city in capitals: `backfill_eures_places.py`
+  (run instructions in its header).
 - **Geocoding**: EURES has no coordinates. The detail's first location is
   geocoded once per new job with Nominatim (`nominatim.openstreetmap.org`),
   structured query by postcode and country, then by town; Austrian NUTS-3
   codes map to their region's main town (`AT_NUTS3_REGIONS` in
-  `job-monitor.py`). An earlier job with the same `land` and `ort` serves as
+  `job-monitor.py`). A job from another country without a city gets the
+  place of its postcode as `ort` (Nominatim `city`, else `town`, `village`,
+  `municipality`); without a postcode its NUTS code stays and the monitor
+  logs a warning. An earlier job with the same `land` and `ort` serves as
   the cache, so each place is looked up once. Requests keep 1 s apart and
   send their own User-Agent, as the Nominatim usage policy requires. This
   fills `lat`, `lon` and the home distance, so EURES jobs show on the map
