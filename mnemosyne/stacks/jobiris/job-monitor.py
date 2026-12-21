@@ -2,9 +2,10 @@
 """
 job-monitor.py (JobIris)
 
-Polls the Bundesagentur fuer Arbeit "Jobsuche" API for configured search
-profiles, deduplicates results against a local SQLite database, and sends
-a digest notification via ntfy for any newly discovered postings.
+Polls the Bundesagentur fuer Arbeit "Jobsuche" API and the EURES job search
+for configured search profiles, deduplicates results against a local SQLite
+database, and sends a digest notification via ntfy for any newly discovered
+postings (per profile, see "notify" in search-profiles.yaml).
 
 Usage:
     job-monitor.py --schedule daily
@@ -13,12 +14,14 @@ Usage:
 """
 
 import argparse
+import html
 import logging
 import os
 import sqlite3
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+from html.parser import HTMLParser
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -35,6 +38,24 @@ USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 )
+
+# EURES (EU job mobility portal): the portal's own search endpoints. Public,
+# no key, but undocumented and unsupported - they may change without notice.
+# Reverse-engineered: https://github.com/rorar/EURES-API-Documentation
+EURES_SEARCH_URL = "https://europa.eu/eures/api/jv-searchengine/public/jv-search/search"
+EURES_DETAIL_URL = "https://europa.eu/eures/api/jv-searchengine/public/jv/id/{id}"
+EURES_PORTAL_URL = "https://europa.eu/eures/portal/jv-se/jv-details/{id}?lang=de"
+EURES_PAGE_SIZE = 50  # API maximum
+EURES_MAX_PAGES = 10  # per term and country; search_eures warns on truncation
+EURES_REFNR_PREFIX = "eures-"  # keeps EURES ids apart from BA refnrs
+# Country names stored in the land column; other codes are stored upper-case
+COUNTRY_NAMES = {
+    "de": "Deutschland",
+    "at": "Österreich",
+    "ch": "Schweiz",
+    "nl": "Niederlande",
+    "dk": "Dänemark",
+}
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent / "search-profiles.yaml"
 DEFAULT_DB = Path("/mnt/vault/jobiris/seen_jobs.db")
@@ -182,6 +203,8 @@ def init_db(db_path: Path) -> sqlite3.Connection:
         "lat":               "REAL",
         "lon":               "REAL",
         "search_term":       "TEXT",
+        "land":              "TEXT",
+        "description":       "TEXT",
     })
     return conn
 
@@ -198,18 +221,19 @@ def mark_seen(conn: sqlite3.Connection, job: dict, profile_name: str) -> None:
     conn.execute(
         """
         INSERT OR IGNORE INTO seen_jobs
-            (refnr, titel, arbeitgeber, ort, url, lat, lon,
+            (refnr, titel, arbeitgeber, ort, land, url, lat, lon,
              distance_home_km, distance_home, published_at,
-             salary, salary_from, home_office,
+             salary, salary_from, home_office, description,
              ignore_match, notes, profile, tag, search_term,
              status, status_changed_at, applied_at, first_seen)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, NULL, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, NULL, ?)
         """,
         (
             job["refnr"],
             job["titel"],
             job["arbeitgeber"],
             job["ort"],
+            job.get("land"),
             job["url"],
             job.get("lat"),
             job.get("lon"),
@@ -219,6 +243,7 @@ def mark_seen(conn: sqlite3.Connection, job: dict, profile_name: str) -> None:
             job.get("salary"),
             job.get("salary_from"),
             job.get("home_office"),
+            job.get("description"),
             job.get("_ignore_match"),
             profile_name,
             job.get("_tag", profile_name),
@@ -396,6 +421,7 @@ def normalize_job(
 
     locations = raw.get("stellenlokationen") or []
     lat = lon = None
+    land = None
     if locations:
         ort_full = _location_name(locations[0])
         ort = ort_full.split(",")[0].strip()
@@ -403,6 +429,10 @@ def normalize_job(
             ort = f"{ort} (+{len(locations) - 1} more)"
         lat = locations[0].get("breite")
         lon = locations[0].get("laenge")
+        # Upper-case enum such as "DEUTSCHLAND"
+        land_raw = (locations[0].get("adresse") or {}).get("land")
+        if land_raw:
+            land = land_raw.replace("_", " ").title()
     else:
         ort = "(unknown)"
 
@@ -423,6 +453,7 @@ def normalize_job(
         "titel": raw.get("stellenangebotsTitel", "(no title)"),
         "arbeitgeber": raw.get("firma", "(unknown)"),
         "ort": ort,
+        "land": land,
         "url": url,
         "lat": lat,
         "lon": lon,
@@ -433,6 +464,228 @@ def normalize_job(
         "salary_from": salary_from,
         "home_office": _format_home_office(raw),
     }
+
+
+# --------------------------------------------------------------------------- #
+# EURES job search
+# --------------------------------------------------------------------------- #
+
+def search_eures(term: str, country: str, publication_period: str | None):
+    """Returns a list of EURES vacancy dicts for one keyword and country,
+    or None if a request failed. The search ORs the words of a term and
+    matches loosely, so callers filter the text themselves (eures_matches)."""
+    jobs = []
+    for page in range(1, EURES_MAX_PAGES + 1):
+        # The portal sends every filter list, empty or not; sent the same way
+        body = {
+            "resultsPerPage": EURES_PAGE_SIZE,
+            "page": page,
+            "sortSearch": "MOST_RECENT",
+            "keywords": [{"keyword": term, "specificSearchCode": "EVERYWHERE"}],
+            "publicationPeriod": publication_period,  # LAST_DAY ... LAST_MONTH, None = all
+            "locationCodes": [country],
+            "occupationUris": [],
+            "skillUris": [],
+            "requiredExperienceCodes": [],
+            "positionScheduleCodes": [],
+            "sectorCodes": [],
+            "educationAndQualificationLevelCodes": [],
+            "positionOfferingCodes": [],
+            "euresFlagCodes": [],
+            "otherBenefitsCodes": [],
+            "requiredLanguages": [],
+            "minNumberPost": None,
+            "sessionId": "jobiris",
+            "requestLanguage": "de",
+        }
+        try:
+            resp = requests.post(EURES_SEARCH_URL, json=body, timeout=REQUEST_TIMEOUT)
+            resp.raise_for_status()
+            data = resp.json()
+        except (requests.RequestException, ValueError) as exc:
+            log.warning("EURES request failed (term=%r, country=%r): %s", term, country, exc)
+            return None
+
+        batch = data.get("jvs") or []
+        jobs.extend(batch)
+        total = data.get("numberRecords") or 0
+        if not batch or len(jobs) >= total:
+            return jobs
+        time.sleep(REQUEST_DELAY)
+
+    log.warning(
+        "EURES results truncated (term=%r, country=%r): %d of %d fetched",
+        term, country, len(jobs), total,
+    )
+    return jobs
+
+
+def fetch_eures_detail(eures_id: str) -> dict | None:
+    """Full vacancy from the EURES detail endpoint (salary, city), or None."""
+    try:
+        resp = requests.get(EURES_DETAIL_URL.format(id=eures_id), timeout=REQUEST_TIMEOUT)
+        resp.raise_for_status()
+        return resp.json()
+    except (requests.RequestException, ValueError) as exc:
+        log.warning("EURES detail fetch failed for %s: %s", eures_id, exc)
+        return None
+
+
+class _TextExtractor(HTMLParser):
+    """Collects the text of an HTML fragment, one line per block element."""
+
+    BLOCK_TAGS = {"p", "br", "li", "div", "tr", "h1", "h2", "h3", "h4", "ul", "ol"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+
+def html_to_text(fragment: str) -> str:
+    """EURES descriptions are HTML; the board shows and the rating reads plain text."""
+    parser = _TextExtractor()
+    parser.feed(fragment)
+    parser.close()
+    lines = (line.strip() for line in html.unescape("".join(parser.parts)).splitlines())
+    return "\n".join(line for line in lines if line)
+
+
+def _eures_title_and_text(jv: dict) -> tuple[str, str]:
+    """Title and description of a search hit; translations as fallback."""
+    title = jv.get("title") or ""
+    description = jv.get("description") or ""
+    for translation in (jv.get("translations") or {}).values():
+        title = title or translation.get("title") or ""
+        description = description or translation.get("description") or ""
+    return title, description
+
+
+def eures_matches(jv: dict, term: str, require_any: list) -> bool:
+    """Local filter for the loose EURES search: the term itself must occur in
+    title or description, plus one of require_any if that list is set."""
+    title, description = _eures_title_and_text(jv)
+    text = f"{title}\n{description}".lower()
+    if term.lower() not in text:
+        return False
+    return not require_any or any(word.lower() in text for word in require_any)
+
+
+def _country_name(code: str | None) -> str | None:
+    if not code:
+        return None
+    return COUNTRY_NAMES.get(code.lower(), code.upper())
+
+
+def normalize_eures_job(jv: dict, country: str) -> dict:
+    """Board fields from a search hit. Salary and city need the detail
+    endpoint: add_eures_detail fills them in for new jobs only."""
+    title, description = _eures_title_and_text(jv)
+    location_map = jv.get("locationMap") or {}
+    land_code = next(iter(location_map), None) or country
+    regions = [r for codes in location_map.values() for r in (codes or []) if r]
+    ort = regions[0].upper() if regions else "(unknown)"  # NUTS code until the detail call
+
+    created = jv.get("creationDate")
+    published_at = (
+        datetime.fromtimestamp(created / 1000, tz=timezone.utc).date().isoformat()
+        if created else None
+    )
+
+    return {
+        "refnr": f"{EURES_REFNR_PREFIX}{jv['id']}",
+        "titel": title or "(no title)",
+        "arbeitgeber": (jv.get("employer") or {}).get("name") or "(unknown)",
+        "ort": ort,
+        "land": _country_name(land_code),
+        "url": EURES_PORTAL_URL.format(id=jv["id"]),
+        "lat": None,  # EURES has region codes, no coordinates
+        "lon": None,
+        "distance_home_km": None,
+        "distance_home": None,
+        "published_at": published_at,
+        "salary": None,
+        "salary_from": None,
+        "home_office": None,
+        "description": html_to_text(description) or None,
+        "_eures_id": jv["id"],
+    }
+
+
+def _format_eures_salary(salaries: list) -> tuple[str | None, int | None]:
+    """Display string and sortable EUR amount from EURES salary entries.
+    The amount is only set for EUR without a monthly interval, so the salary
+    sort stays comparable with the BA's EUR/Jahr values."""
+    for entry in salaries:
+        low, high = entry.get("minimumSalary"), entry.get("maximumSalary")
+        if low is None and high is None:
+            continue
+        currency = (entry.get("currencyCode") or "").upper()
+        interval = entry.get("payingIntervalCode")  # "month", "year" or None
+        # "EUR/Monat", "CHF/Jahr", "EUR" (no interval given), "/Monat" (no currency)
+        unit = currency + {"year": "/Jahr", "month": "/Monat"}.get(interval, "")
+
+        def fmt(value: float) -> str:
+            return f"{int(value):,}".replace(",", ".")
+
+        if low and high:
+            text = f"{fmt(low)}–{fmt(high)}"
+        elif low:
+            text = f"ab {fmt(low)}"
+        else:
+            text = f"bis {fmt(high)}"
+        amount = int(low) if low and currency == "EUR" and interval in (None, "year") else None
+        return f"{text} {unit}".strip().replace(" /", "/"), amount
+    return None, None
+
+
+def add_eures_detail(job: dict) -> None:
+    """Fill city and salary of a new EURES job from the detail endpoint.
+    A failed call keeps the search fields; the rating then reads the text."""
+    detail = fetch_eures_detail(job["_eures_id"])
+    if not detail:
+        return
+    profiles = detail.get("jvProfiles") or {}
+    profile = profiles.get(detail.get("preferredLanguage")) or next(iter(profiles.values()), {})
+
+    locations = profile.get("locations") or []
+    cities = [loc.get("cityName") for loc in locations if loc.get("cityName")]
+    if cities:
+        job["ort"] = cities[0]
+        if len(locations) > 1:
+            job["ort"] = f"{cities[0]} (+{len(locations) - 1} more)"
+
+    salaries = (profile.get("offeredRemunerationPackage") or {}).get("salaries") or []
+    job["salary"], job["salary_from"] = _format_eures_salary(salaries)
+
+
+def collect_jobs(profile: dict, term: str, location: dict, defaults: dict,
+                 home_lat, home_lon) -> tuple[int, list] | None:
+    """One search of a profile's source. Returns (postings checked, normalized
+    jobs), or None if the request failed."""
+    if profile.get("source", "ba") == "eures":
+        raw_jobs = search_eures(term, location["country"], profile.get("publication_period"))
+        if raw_jobs is None:
+            return None
+        require_any = profile.get("require_any") or []
+        return len(raw_jobs), [
+            normalize_eures_job(jv, location["country"])
+            for jv in raw_jobs if eures_matches(jv, term, require_any)
+        ]
+
+    raw_jobs = search_jobs(term, location, defaults, profile.get("veroeffentlichtseit"))
+    if raw_jobs is None:
+        return None
+    return len(raw_jobs), [
+        normalize_job(raw, search_wo=location.get("wo"), home_lat=home_lat, home_lon=home_lon)
+        for raw in raw_jobs
+    ]
 
 
 # --------------------------------------------------------------------------- #
@@ -553,6 +806,7 @@ def run(config: dict, conn: sqlite3.Connection, schedule: str, dry_run: bool) ->
     log.info("Starting JobIris run (schedule=%s, %d profile(s))", schedule, len(profiles_to_run))
 
     new_jobs_by_profile = {}
+    silent_profiles: set[str] = set()  # profiles with notify: false
     seen_this_run: set[str] = set()   # dedup within one run (needed for dry runs, no DB writes)
     total_checked = 0
     total_errors = 0
@@ -560,8 +814,9 @@ def run(config: dict, conn: sqlite3.Connection, schedule: str, dry_run: bool) ->
     for profile in profiles_to_run:
         terms = resolve_terms(config, profile["terms"])
         locations = resolve_locations(config, profile["location"])
-        veroeffentlichtseit = profile.get("veroeffentlichtseit")
         tag = profile.get("tag", profile["name"])
+        if not profile.get("notify", True):
+            silent_profiles.add(profile["name"])
 
         profile_checked = 0
         profile_new = 0
@@ -569,21 +824,19 @@ def run(config: dict, conn: sqlite3.Connection, schedule: str, dry_run: bool) ->
 
         for term in terms:
             for location in locations:
-                raw_jobs = search_jobs(term, location, defaults, veroeffentlichtseit)
-                if raw_jobs is None:
+                result = collect_jobs(profile, term, location, defaults, home_lat, home_lon)
+                if result is None:
                     profile_errors += 1
                 else:
-                    profile_checked += len(raw_jobs)
-                    for raw in raw_jobs:
-                        job = normalize_job(
-                            raw,
-                            search_wo=location.get("wo"),
-                            home_lat=home_lat,
-                            home_lon=home_lon,
-                        )
+                    checked, jobs = result
+                    profile_checked += checked
+                    for job in jobs:
                         if job["refnr"] in seen_this_run or is_known(conn, job["refnr"]):
                             continue
                         seen_this_run.add(job["refnr"])
+                        if job.get("_eures_id"):
+                            add_eures_detail(job)
+                            time.sleep(REQUEST_DELAY)
                         job["_tag"] = tag
                         # First term that found the job; later matches are deduped
                         job["_search_term"] = term
@@ -660,7 +913,12 @@ def run(config: dict, conn: sqlite3.Connection, schedule: str, dry_run: bool) ->
         log.info("Dry run - skipping notification and database writes.")
         return
 
-    send_ntfy_notifications(new_jobs_by_profile)
+    for name in silent_profiles & new_jobs_by_profile.keys():
+        log.info("Profile '%s': notify is off, %d new job(s) only on the board.",
+                 name, len(new_jobs_by_profile[name]))
+    send_ntfy_notifications({
+        name: jobs for name, jobs in new_jobs_by_profile.items() if name not in silent_profiles
+    })
 
     pruned = prune_excess_entries(conn)
     if pruned:

@@ -1,7 +1,8 @@
 # JobIris
 
-Polls the Bundesagentur fuer Arbeit Jobsuche API against configured search
-profiles and sends new matches as ntfy notifications. Includes a web board
+Polls the Bundesagentur fuer Arbeit Jobsuche API and, for jobs abroad, the
+EURES job search against configured search profiles and sends new matches as
+ntfy notifications (per profile, `notify: false` keeps them on the board). Includes a web board
 to view, sort and triage all jobs ever found.
 
 Runs as two Docker services from a shared image:
@@ -112,6 +113,7 @@ stacks/jobiris/
 | What | Where | Rebuild? |
 |---|---|---|
 | Search terms, radii, profiles | `search-profiles.yaml` | No |
+| Source per profile (`ba`, `eures`), EURES countries and text filter, ntfy per profile | `search-profiles.yaml` | No |
 | Board design / layout | `templates/board.html`, `templates/run.html` | No (deploy handler recreates the board) |
 | ntfy topic/token | `.env` | No |
 | Schedule | `mnemosyne/systemd/jobiris/jobiris-monitor-*.timer` (`OnCalendar`), then copy and `daemon-reload` | No |
@@ -188,6 +190,37 @@ Key quirks of the Jobsuche API v6 (reverse-engineered, undocumented):
 - No hard rate limit observed; `X-API-BLOCKED: 0` header present.
 
 Full API reference: `BA_Jobsuche_API_v6.md`
+
+### EURES
+
+Jobs in other countries come from the job search of the EURES portal
+(`source: eures` in `search-profiles.yaml`). Its endpoints are the portal's
+own: public and without a key, but undocumented and unsupported, so they may
+change without notice. Reverse-engineered reference:
+[rorar/EURES-API-Documentation](https://github.com/rorar/EURES-API-Documentation).
+Tested 2026-12-13:
+
+- Search: `POST europa.eu/eures/api/jv-searchengine/public/jv-search/search`,
+  one request per country code (`locationCodes`), at most 50 results per page,
+  `publicationPeriod` `LAST_DAY` … `LAST_MONTH`. The response carries the full
+  description (HTML, stored as plain text in `description`).
+- **Loose matching**: the words of a keyword are ORed, quotes change nothing,
+  and single words match unrelated jobs. The monitor therefore keeps only hits
+  whose text contains the term itself plus one of the profile's
+  `require_any` words.
+- Detail (`GET …/jv/id/<id>`), called once per new job: city and structured
+  salary (amount, currency, `month` or no interval). Only EUR amounts without
+  a monthly interval go into `salary_from`, so the salary sort stays
+  comparable.
+- No coordinates, so no distance. The country goes into the `land` column
+  (BA jobs: `adresse.land`); the board shows it outside Germany and the
+  rating gets it as `Country`. Austrian jobs carry no city, only a NUTS code
+  such as `AT130`.
+- Employer names are often missing or "siehe Beschreibung", so
+  `ignore_employers` rarely catches staffing agencies there; only the AI
+  rating can spot them in the text.
+- Job links: `europa.eu/eures/portal/jv-se/jv-details/<id>?lang=de`; refnrs
+  are stored as `eures-<id>`.
 
 ---
 

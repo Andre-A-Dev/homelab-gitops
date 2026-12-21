@@ -845,15 +845,17 @@
         </td>
         <td data-label="Arbeitgeber">{{ row['arbeitgeber'] }}</td>
         <td data-label="Ort">
+          {# Country only outside Germany; BA rows without it are German #}
+          {% set land = row['land'] if row['land'] and row['land'] != 'Deutschland' else '' %}
           {% if row['lat'] and row['lon'] %}
             <a href="https://www.openstreetmap.org/?mlat={{ row['lat'] }}&mlon={{ row['lon'] }}&zoom=13"
                target="_blank" rel="noopener" class="osm-link" title="Auf OpenStreetMap anzeigen">
-              {{ row['ort'] }} 🗺
+              {{ row['ort'] }}{% if land %} ({{ land }}){% endif %} 🗺
             </a>
           {% elif row['ort'] %}
-            <a href="https://www.openstreetmap.org/search?query={{ row['ort'] | urlencode }}"
+            <a href="https://www.openstreetmap.org/search?query={{ (row['ort'] ~ (', ' ~ land if land else '')) | urlencode }}"
                target="_blank" rel="noopener" class="osm-link" title="Auf OpenStreetMap suchen">
-              {{ row['ort'] }} 🗺
+              {{ row['ort'] }}{% if land %} ({{ land }}){% endif %} 🗺
             </a>
           {% else %}—{% endif %}
         </td>
@@ -910,7 +912,7 @@
               </div>
             </div>
 
-            {# Description entered by hand, only when present #}
+            {# Description entered by hand or from EURES, only when present #}
             {% if row['description'] %}
             <details class="notes-block">
               <summary class="notes-label">Stellenbeschreibung</summary>

@@ -415,6 +415,7 @@ def get_connection() -> sqlite3.Connection:
         "ai_score":          "INTEGER",
         "ai_summary":        "TEXT",
         "description":       "TEXT",
+        "land":              "TEXT",
     }.items():
         if col not in existing:
             conn.execute(f"ALTER TABLE seen_jobs ADD COLUMN {col} {definition}")
@@ -1070,6 +1071,8 @@ def _build_job_text(row: sqlite3.Row, detail: dict | None) -> str:
         parts.append(f"Company: {row['arbeitgeber']}")
     if row["ort"]:
         parts.append(f"Location: {row['ort']}")
+    if row["land"]:
+        parts.append(f"Country: {row['land']}")
     if row["distance_home"]:
         parts.append(f"Distance from home: {row['distance_home']}")
     if row["salary"]:
@@ -1079,7 +1082,8 @@ def _build_job_text(row: sqlite3.Row, detail: dict | None) -> str:
     if row["tag"]:
         parts.append(f"Search profile tag: {row['tag']}")
 
-    # A description pasted in by hand wins over the BA detail endpoint
+    # A stored description (pasted in by hand, or from EURES) wins over the
+    # BA detail endpoint
     if row["description"]:
         parts.append(f"\n--- Job description ---\n{row['description'][:3000]}")
     # Append the description from the detail endpoint when available
@@ -1152,9 +1156,9 @@ def _run_rating(refnr: str) -> None:
         return
 
     # Optionally enrich with full description from BA API. Skipped when a
-    # description was entered by hand or the refnr is a generated one.
+    # description is stored or the refnr is not a BA one (generated, EURES).
     detail = None
-    if not row["description"] and not refnr.startswith("manual-"):
+    if not row["description"] and not refnr.startswith(("manual-", "eures-")):
         detail = _fetch_job_detail(refnr)
 
     job_text     = _build_job_text(row, detail)
