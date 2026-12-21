@@ -261,6 +261,7 @@ is `Fn+Alt` on the uConsole, so most Super keys have a `Ctrl+Alt` twin.
 | `Super+Enter` or `Ctrl+Alt+T` | foot | Own |
 | `Super+Space` or `Ctrl+Alt+Space` | fuzzel | Own |
 | `Super+M` or `Ctrl+Alt+M` | Desktop menu under `PANDORA`, then an entry's letter (see `menu.xml`); the bar's click presses `Ctrl+Alt+M` with `wtype` | Own |
+| `Super+W` or `Ctrl+Alt+W` | Open windows on all desktops, under the bar; the menu's Windows presses it with `wtype` | Own |
 | `Super+B` or `Ctrl+Alt+B` | Show or hide the bar | Own |
 | `Super+I` or `Ctrl+Alt+I` | Status page (btop: CPU, battery, network), again: close | Own |
 | `Super+K` or `Ctrl+Alt+K` | Calendar, again: close | Own |

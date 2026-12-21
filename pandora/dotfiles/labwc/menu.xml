@@ -28,15 +28,14 @@
     </item>
 
     <separator label="GO"/>
-    <!-- labwc's own window list, under the bar like this menu -->
+    <!--
+      labwc's own list of the open windows on all desktops (Super+W, rc.xml).
+      labwc fills it only when ShowMenu opens it: as a submenu it stays
+      empty, and a ShowMenu item does nothing from this menu. Menu actions
+      run after the menu closed, so the entry presses the keybind with wtype.
+    -->
     <item label="Windows">
-      <action name="ShowMenu">
-        <menu>client-list-combined-menu</menu>
-        <position>
-          <x>0</x>
-          <y>34</y>
-        </position>
-      </action>
+      <action name="Execute" command="wtype -M ctrl -M alt -k w -m alt -m ctrl"/>
     </item>
     <!--
       Shells on the servers. The -ts aliases (shared ssh_config) work at home

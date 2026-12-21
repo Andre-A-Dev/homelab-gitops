@@ -96,6 +96,25 @@
         </position>
       </action>
     </keybind>
+    <!-- Open windows on all desktops, under the bar; menu.xml's Windows presses it -->
+    <keybind key="W-w">
+      <action name="ShowMenu">
+        <menu>client-list-combined-menu</menu>
+        <position>
+          <x>0</x>
+          <y>34</y>
+        </position>
+      </action>
+    </keybind>
+    <keybind key="C-A-w">
+      <action name="ShowMenu">
+        <menu>client-list-combined-menu</menu>
+        <position>
+          <x>0</x>
+          <y>34</y>
+        </position>
+      </action>
+    </keybind>
     <!-- Status page and calendar of the bar; again: close (waybar/popup) -->
     <keybind key="W-i">
       <action name="Execute" command="~/.config/waybar/popup sys"/>
