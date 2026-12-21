@@ -540,7 +540,7 @@ gt config set ssh_host git.home:2222 --host https://git.home
 gt auth status --verify
 ```
 
-Pandora uses `--credential-store file` instead: without a KDE login nothing unlocks a wallet, so the first `gt` call of a session, often Claude's, would wait for its password. The file is shielded from Claude like the keyring (sandbox hides `~`, the file tools stay in the repo, `gt auth *` is denied), but lies unencrypted on the SD card: on losing Pandora, delete the token in Gitea.
+Pandora uses `--credential-store file` instead: without a KDE login nothing unlocks a wallet, so the first `gt` call of a session, often Claude's, would wait for its password. The token lands in `~/.config/gitea-cli/credentials/` (mode 600, `hosts.yml` holds no secret). The file is shielded from Claude like the keyring (sandbox hides `~`, the file tools stay in the repo, `gt auth *` is denied), but lies unencrypted on the SD card: on losing Pandora, delete the token in Gitea.
 
 Don't make `gt` the git credential helper: git uses SSH.
 
