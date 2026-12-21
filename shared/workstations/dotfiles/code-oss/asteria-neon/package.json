@@ -1,0 +1,24 @@
+{
+  "name": "asteria-neon",
+  "displayName": "Asteria Neon",
+  "description": "Colour theme from the Asteria Neon palette of the Konsole and KDE schemes",
+  "version": "1.0.0",
+  "publisher": "local",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "label": "Asteria Neon",
+        "uiTheme": "vs-dark",
+        "path": "./themes/asteria-neon-color-theme.json"
+      }
+    ]
+  }
+}
