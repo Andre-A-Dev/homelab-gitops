@@ -114,7 +114,7 @@ Caddy on Mnemosyne also proxies the Pi-hole admin UIs (`pihole.home`, `pihole-bo
 | AstraeusNX | Ollama (`astraeus_nx/stacks/ollama/`), hardware health checks (`shared/workstations/scripts/health_checks/`, the disk check also on Proteus), Node Exporter; on the Windows boot the Windows Exporter (port `9182`) and a diagnostics script (`astraeus_win/scripts/win_diag/`) |
 | Proteus | Node Exporter; zswap with a swapfile instead of zram and systemd-oomd (`proteus/`) |
 
-The workstation dotfiles (KDE, OpenRGB, CoolerControl) are version-controlled in this repository as well and symlinked into place by an install script. They are personal and not published to the public mirror; files for all workstations (shell and SSH config, the Room Climate panel widget, a larger journal) are in `shared/workstations/`.
+The workstation dotfiles (KDE, OpenRGB, CoolerControl) are version-controlled in this repository as well and symlinked into place by an install script. They are personal and not published to the public mirror; files for all workstations (shell and SSH config, the Room Climate panel widget, a larger journal, a Steam Controller setup for RetroArch) are in `shared/workstations/`.
 
 Ports, DNS records, storage paths and symlinks per host: [`SERVICES.md`](SERVICES.md).
 

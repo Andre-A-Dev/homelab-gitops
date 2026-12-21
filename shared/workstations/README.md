@@ -8,20 +8,21 @@ for the servers, or for servers and workstations alike, live directly in
 | Path | Contents |
 |---|---|
 | [`install.sh`](install.sh) | Symlinks the dotfiles below plus the host's own into place (private, not in the public mirror) |
-| [`dotfiles/`](dotfiles/README.md) | fish config, SSH client config, session-wide `ssh-agent`, Claude Code user config, autostart entries, Kando menus |
+| [`dotfiles/`](dotfiles/README.md) | fish config, SSH client config, session-wide `ssh-agent`, Claude Code user config, autostart entries, Kando menus, RetroArch controller profile |
 | [`plasmoids/local.homelab.roomclimate/`](plasmoids/local.homelab.roomclimate/README.md) | Room Climate panel widget (Netatmo values from Prometheus) |
 | [`scripts/health_checks/`](scripts/health_checks/README.md) | Hardware health checks; `disk_health.py` runs on every workstation, AIO and GPU checks need the AstraeusNX hardware |
 | `scripts/obsidian_export.py` | Export the Obsidian vault flat for Claude project knowledge; not linked, run with `python3` (private) |
 | [`scripts/video_split/`](scripts/video_split/README.md) | Split a digitized tape into clips at its black or noise gaps and encode them; not linked (private) |
 | `systemd/disk-health.{service,timer}` | Weekly SMART snapshot via `/usr/local/bin/disk-health`, see the health checks README (private) |
 | `journald/50-journal-size.conf` | journald drop-in: `SystemMaxUse=500M` instead of the CachyOS cap of 50M, see "journald" |
+| `modprobe.d/hid-steam.conf` | `hid-steam` option: Steam Controller without lizard mode, see "Steam Controller" |
 
 ## install.sh
 
 Links the workstation dotfiles from the repo checkout into `$HOME`. A file
 for every workstation is listed in `COMMON_LINKS` (Room Climate plasmoid,
 fish, SSH config, `ssh-agent`, Claude Code, autostart of Syncthing Tray and
-ntfyDesktop); a host's own configs (OpenRGB, CoolerControl,
+ntfyDesktop, RetroArch controller profile); a host's own configs (OpenRGB, CoolerControl,
 KDE, EasyEffects on AstraeusNX) live in `<host>/dotfiles/` and are added by
 the `case` on the hostname. An unknown hostname aborts: add the host there
 first.
@@ -74,3 +75,41 @@ sudo systemctl restart systemd-journald
 Check: `systemd-analyze cat-config systemd/journald.conf` lists
 `50-journal-size.conf` after the CachyOS `00-journal-size.conf`, and
 `journalctl --disk-usage` grows past 50M over the next days.
+
+## Steam Controller
+
+The Steam Controller (2026, Bluetooth) plays RomM games through Ludo and
+RetroArch **without Steam**. With Steam running, Steam Input decides by the
+focused window which layout applies; it does not see native Wayland windows
+and falls back to the desktop layout (A = Enter, B = Escape). Forcing Ludo
+and RetroArch onto X11 fixed Ludo but not RetroArch.
+
+Without Steam, the kernel driver `hid-steam` exposes a plain gamepad
+(`Steam Controller`, `28DE:1303`), independent of the focused window. It
+also keeps lizard mode on, which sends Enter and Escape alongside the
+gamepad buttons; `modprobe.d/hid-steam.conf` turns it off. Trade-off: with
+Steam closed, the controller no longer moves the desktop mouse. Steam, once
+started, takes the controller over as before, so Steam games are not
+affected.
+
+RetroArch has no profile for this device;
+`dotfiles/retroarch/steam-controller-hid-steam.cfg` maps it by label (the
+button marked A is A), and `install.sh` links it. Change the mapping in
+that file, not with "Save Controller Profile", which writes a second
+profile for the same device next to it.
+
+The modprobe option is read as root, like the journald drop-in: copy it
+once per workstation, from the repo root:
+
+```
+sudo install -Dm644 shared/workstations/modprobe.d/hid-steam.conf /etc/modprobe.d/hid-steam.conf
+echo N | sudo tee /sys/module/hid_steam/parameters/lizard_mode
+```
+
+The second line applies it until the next boot; reconnect the controller
+afterwards (Steam+B+R1 for about 2 s).
+
+Check: `cat /sys/module/hid_steam/parameters/lizard_mode` prints `N`. With
+Steam closed, `/proc/bus/input/devices` lists `Steam Controller` with a
+`js` handler, the right trackpad no longer moves the mouse, and RetroArch
+reports the controller as configured.
