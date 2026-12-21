@@ -303,6 +303,36 @@ terminal: fish passes the SIGHUP on to its background jobs. The vault is
 `~/Documents/ObsidianVault/Main`, synced by Syncthing (`3_Homelab` only,
 #150).
 
+## ntfy
+
+Pandora receives ntfy notifications with ntfyDesktop, like the other
+workstations: `lxsession-xdg-autostart` starts it from the shared autostart
+entry, dunst shows the notifications. Debian 13 packages only the `ntfy`
+CLI, so the aarch64 `.deb` comes from the GitHub releases of
+emmaexe/ntfyDesktop. That `.deb` declares no dependencies: apt neither
+pulls in nor keeps the KF6 and Qt libraries the binary links against, so
+`host-setup.sh --apply` installs them (`APT_PACKAGES`). By hand, with the
+version of the current release:
+
+```bash
+cd "$(mktemp -d)"
+curl -fLO https://github.com/emmaexe/ntfyDesktop/releases/download/v1.6.0/ntfyDesktop-1.6.0-aarch64.deb
+curl -fLO https://github.com/emmaexe/ntfyDesktop/releases/download/v1.6.0/ntfyDesktop-1.6.0-aarch64.deb.sha256
+sha256sum -c ntfyDesktop-1.6.0-aarch64.deb.sha256
+sudo apt-get install --no-install-recommends libkf6notifications6 libkf6xmlgui6 libkf6coreaddons6 libkf6i18n6 libkf6widgetsaddons6 libqt6sql6-sqlite
+sudo apt install ./ntfyDesktop-1.6.0-aarch64.deb
+```
+
+No apt repo behind it: neither apt nor `system-update` sees a new release.
+Repeat the steps with the new version; `apt install` upgrades in place.
+
+The topics are not in the repo: on ntfy.sh the topic name is the secret.
+Subscribe to them in ntfyDesktop's window, the same set as on the other
+workstations.
+
+Check: `pgrep -a ntfyDesktop` shows it after a login, its icon sits in the
+bar's tray, and a message to a subscribed topic opens a dunst popup.
+
 ## Neovim
 
 The shared config (`shared/workstations/dotfiles/README.md` "Neovim")

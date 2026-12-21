@@ -434,7 +434,8 @@ case "$HOST" in
     # Workstation, ClockworkPi uConsole (CM5) on Rex's Debian 13 image:
     # pandora/README.md. Dotfiles come from shared/workstations/install.sh,
     # not from here. No webhook, cron or apticron: updates by hand with
-    # system-update, metrics for the update alerts, no ntfy.
+    # system-update, metrics for the update alerts, no ntfy push (receiving
+    # ntfy is ntfyDesktop, see EXECUTABLES).
     APT_PACKAGES=(
       git fish shellcheck socat bubblewrap   # repo work, Claude Code sandbox
       python3-yaml python3-jinja2            # scripts/ci/check_configs.py
@@ -445,6 +446,8 @@ case "$HOST" in
       plymouth plymouth-label                # boot splash
       syncthing syncthingtray                # vault sync (3_Homelab only, #150)
       lazygit ripgrep python3-pylsp          # Neovim, shared/workstations/dotfiles/README.md
+      libkf6notifications6 libkf6xmlgui6 libkf6coreaddons6   # ntfyDesktop: its .deb declares no
+      libkf6i18n6 libkf6widgetsaddons6 libqt6sql6-sqlite     # dependencies (pandora/README.md, ntfy)
     )
     LINKS=(
       "shared/scripts/system-update.sh|/usr/local/bin/system-update"   # pandora/README.md "System updates"
@@ -477,6 +480,7 @@ case "$HOST" in
       "/usr/bin/prometheus-node-exporter|copy the drop-in first, then sudo apt-get install --no-install-recommends prometheus-node-exporter (pandora/README.md, Node Exporter)"
       "/usr/local/bin/obsidian|arm64 AppImage from obsidian.md as ~/Applications/Obsidian.AppImage (needs libfuse2t64), then link it (pandora/README.md, Obsidian)"
       "/usr/local/bin/nvim|GitHub release of neovim/neovim (arm64 tarball in /opt), not Debian's 0.10 (pandora/README.md, Neovim)"
+      "/usr/bin/ntfyDesktop|aarch64 .deb from GitHub emmaexe/ntfyDesktop, SHA256 checked (pandora/README.md, ntfy)"
     )
     UNITS=(
       "tailscaled.service|enabled"
