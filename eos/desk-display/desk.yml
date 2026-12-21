@@ -430,9 +430,12 @@ animation:
   # Its rest frames come at 10 fps instead of once a second, only while the
   # peek shows. 0: a still sky.
   twinkle: 6s
-  # Night peek: one peek in five gets a shooting star crossing the sky this
-  # fast, at display.animation_fps while it flies. Deliberately quick: a
-  # slow one does not read as a shooting star. 0: none.
+  # Night peek: about one peek in five gets a shooting star crossing the
+  # sky this fast, at display.animation_fps while one flies. Deliberately
+  # quick: a slow one does not read as a shooting star. In a meteor
+  # shower's nights more, from its radiant, each 0.8-1.2x this by the
+  # length of its way (rates and showers in the code, see the README).
+  # 0: none.
   meteor: 800ms
   # Night peek: a tap answers with a ripple over the stars from where the
   # finger landed (no touch glow at night). Each star it reaches lifts to

@@ -58,7 +58,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from datetime import time as dtime
 from pathlib import Path
 from typing import Any, ClassVar
@@ -83,7 +83,10 @@ BOOT_PARTS = ("clock", "date", "calendar", "climate0", "climate1", "climate2", "
 BOOT_STAGGER = {"date": 0.1, "climate1": 0.12, "climate2": 0.24, "footer": 0.3}
 GLOW_FPS = 30                       # the glow drifts slowly; 60 would only cost
 TWINKLE_FPS = 10                    # the peek's stars dim over seconds
-METEOR_CHANCE = 0.2                 # a shooting star in a night peek
+METEOR_RATE = 0.2                   # shooting stars per night peek, normal nights
+METEOR_GAP = 1.2                    # s at least between two starts: up to an
+                                    # animation.meteor of 1 s, one flies at a time
+METEOR_MAX = 6                      # at most this many per peek_timeout
 PAGES = ("home", "homelab")
 # Vitotronic operating mode (viessmann_operating_mode_m1). The heating page
 # joins PAGES only in the modes that heat: in summer the controller runs on
@@ -730,6 +733,96 @@ def moon_phase(wall: datetime) -> float:
     return (wall.timestamp() - NEW_MOON_UNIX) / 86400 / SYNODIC_DAYS % 1.0
 
 
+@dataclass(frozen=True)
+class Meteor:
+    """A shooting star of the night peek: when it starts, the seed of its
+    way and look, and the radiant it runs away from on a shower's night
+    (panel pixels, off the frame); None: a random direction."""
+
+    start: float
+    seed: int
+    radiant: tuple[float, float] | None = None
+
+
+@dataclass(frozen=True)
+class Shower:
+    """A meteor shower: its nights of activity and the night of its
+    maximum as (month, day) of the evening, and where its shooting stars
+    come from. The radiant is a design choice, the same every year: a point
+    just off the frame (the panel does not face north)."""
+
+    name: str
+    first: tuple[int, int]
+    last: tuple[int, int]
+    peak: tuple[int, int]
+    strong: bool
+    radiant: tuple[float, float]
+
+
+# The major showers, from the IMO Meteor Shower Calendar 2027 (Table 5,
+# https://www.imo.net/files/meteor-shower/cal2027.pdf). The maximum moves
+# by about a day from year to year, which the peak's ±1 night covers. IMO
+# gives the UT date of the maximum; the night here is the one ending that
+# morning, by its evening. Strong: ZHR 80 and more; the Ursids (ZHR 10)
+# look like any other night and are left out.
+SHOWERS = (
+    Shower("Quadrantids", (12, 28), (1, 12), (1, 3), True, (1340.0, -60.0)),
+    Shower("Lyrids", (4, 14), (4, 30), (4, 22), False, (380.0, -100.0)),
+    Shower("Eta Aquariids", (4, 19), (5, 28), (5, 5), False, (-80.0, 240.0)),
+    Shower("Perseids", (7, 17), (8, 24), (8, 12), True, (900.0, -100.0)),
+    Shower("Orionids", (10, 2), (11, 7), (10, 21), False, (1360.0, 240.0)),
+    Shower("Leonids", (11, 6), (11, 30), (11, 17), False, (-80.0, 120.0)),
+    Shower("Geminids", (12, 4), (12, 20), (12, 13), True, (-60.0, -60.0)),
+)
+# Shooting stars per night peek, strong and medium: at the maximum ±1 night,
+# ±2-3 nights, the rest of the activity. Stylized, not real rates: even the
+# Geminids bring one or two a minute outdoors, mostly none in 15 s.
+SHOWER_RATES = {True: (4.0, 2.0, 0.5), False: (2.0, 1.0, 0.3)}
+
+
+def evening_of(wall: datetime, end: dtime) -> date:
+    """The date a night began on: the wall clock less the night's end time
+    (23:30 and 03:00 give the same evening), as the sky's seed counts."""
+    return (wall - timedelta(hours=end.hour, minutes=end.minute)).date()
+
+
+def days_to_peak(shower: Shower, evening: date) -> int:
+    """Nights from evening to the shower's maximum, the nearest one across
+    the year's end: negative once past it."""
+    return min(((date(year, *shower.peak) - evening).days
+                for year in (evening.year - 1, evening.year, evening.year + 1)), key=abs)
+
+
+def shower_tonight(evening: date) -> tuple[Shower, float, bool] | None:
+    """The shower active in the night that began on evening, with its
+    shooting stars per peek and whether it is at its maximum (±1 night).
+    Of two at once (Lyrids and Eta Aquariids), the one with more."""
+    found = None
+    for shower in SHOWERS:
+        night = (evening.month, evening.day)
+        if shower.first <= shower.last:
+            active = shower.first <= night <= shower.last
+        else:                             # across the year's end
+            active = night >= shower.first or night <= shower.last
+        if not active:
+            continue
+        days = abs(days_to_peak(shower, evening))
+        peak, near, rest = SHOWER_RATES[shower.strong]
+        rate = peak if days <= 1 else near if days <= 3 else rest
+        if found is None or rate > found[1]:
+            found = (shower, rate, days <= 1)
+    return found
+
+
+def next_shower(evening: date) -> Shower:
+    """The shower whose maximum comes next, one going on (±1 night)
+    included."""
+    def ahead(shower: Shower) -> int:
+        days = days_to_peak(shower, evening)
+        return days if days >= -1 else days + 365
+    return min(SHOWERS, key=ahead)
+
+
 def age_text(seconds: float) -> str:
     minutes = int(seconds // 60)
     return f"{minutes} min" if minutes < 120 else f"{minutes // 60} h"
@@ -834,7 +927,8 @@ class Frame:
     clock_tap: bool = False      # a tap on the clock opens the focus dialog
     calendar_sync: str | None = None   # the week's sync button: "syncing", "failed"
     gitea_stale_after: float = 3600.0
-    meteor: tuple[float, int] | None = None   # night peek: shooting star (start, seed)
+    meteors: tuple[Meteor, ...] = ()   # night peek: its shooting stars, see App.update_meteors
+    shower_hint: str | None = None     # night peek: "Geminids tonight" at a shower's maximum
     # Night peek: star ripple from a touch (origin, start, waking), see ripple_at.
     ripple: tuple[tuple[int, int], float, bool] | None = None
     due_days: int = 30           # the Gitea page lists issues due within this
@@ -2589,6 +2683,9 @@ class Painter:
             tone = t.text if job in ("ATTENTION", "ERROR") else t.muted
             drawn.append(self.print_mark(state, f, (mid, y + self.text_mid("date")), "date",
                                          tone, "center", ring_colour=tone))
+            y += 64
+        if f.shower_hint:
+            drawn.append(self.text("date", f.shower_hint, t.muted, (mid, y), "midtop"))
         self.peek_fade_in(drawn, f)
         self.sky(drawn, f)
 
@@ -2637,10 +2734,10 @@ class Painter:
 
     def sky(self, keep_out: list[pygame.Rect], f: Frame) -> None:
         """The night peek's sky around the drawn rects keep_out: the stars,
-        and a shooting star while one flies."""
+        and the shooting stars that fly."""
         self.stars(keep_out, f)
-        if f.meteor:
-            self.meteor(keep_out, f)
+        for meteor in f.meteors:
+            self.meteor(keep_out, f, meteor)
 
     # The night peek's sky: a new one each night, the same all night.
     # Diameters in px with their weights: 2/3/5 and 3/4.5/7.5 px read too
@@ -2714,40 +2811,78 @@ class Painter:
                 bright.set_alpha(round(255 * shown * lift))
                 self.s.blit(bright, rect)
 
-    # A shooting star (App.roll_meteor): a head in the stars' brightest
-    # colour, never brighter than the clock, and a tail that thins and fades
-    # towards its end. Its way runs 20-50° below the horizontal from the
-    # upper 40 % and keeps STAR_MARGIN clear of the text like the stars.
+    # A shooting star (App.update_meteors): a head in the stars' colours,
+    # never brighter than the clock, and a tail that thins and fades
+    # towards its end. It keeps STAR_MARGIN clear of the text like the
+    # stars. On a normal night its way runs 20-50° below the horizontal
+    # from the upper 40 %, in the stars' brightest colour, meteor_s long.
     METEOR_WAY = (250, 400)               # px
     METEOR_TAIL = (80, 160)               # px
     METEOR_HEAD = 6.0                     # px across; the tail thins from 4.5 to 2
+    # On a shower's night it starts anywhere and runs away from the
+    # shower's radiant, give or take SHOWER_SPREAD: short near the radiant,
+    # long far from it (foreshortening, as outdoors), and over sooner the
+    # shorter it is, SHOWER_PACE of meteor_s. Its tail a share of its way;
+    # mostly star_faint, rarely star.
+    SHOWER_WAY = (100, 420)               # px, from the radiant to the far corner
+    SHOWER_SPREAD = 10.0                  # degrees
+    SHOWER_PACE = (0.8, 1.2)
+    SHOWER_TAIL = (0.3, 0.45)
 
-    def meteor(self, keep_out: list[pygame.Rect], f: Frame) -> None:
-        """The shooting star f.meteor (start, seed) at f.now, if it flies:
-        the head eases out along its way, fades in over the first 10 % of
-        meteor_s and out over the last 30 %. Way and tail come from the
-        seed, so every frame of one shooting star draws the same; a way
-        that would cross keep_out is rolled again, up to 20 times."""
-        start, seed = f.meteor
-        share = (f.now - start) / self.meteor_s if self.meteor_s else 1.0
-        if not 0 <= share < 1:
+    def meteor_span(self, shower: bool) -> float:
+        """The longest a shooting star flies: what App schedules with."""
+        return self.meteor_s * (self.SHOWER_PACE[1] if shower else 1.0)
+
+    def meteor(self, keep_out: list[pygame.Rect], f: Frame, meteor: Meteor) -> None:
+        """The shooting star meteor at f.now, if it flies: the head eases
+        out along its way, fades in over the first 10 % of its time and out
+        over the last 30 %. Way, look and time come from the seed, so every
+        frame of one shooting star draws the same; a way that would cross
+        keep_out or leave the frame is rolled again, up to 20 times."""
+        if not meteor.start <= f.now < meteor.start + self.meteor_span(bool(meteor.radiant)):
             return
-        rng = random.Random(seed)
+        rng = random.Random(meteor.seed)
         blocked = [rect.inflate(2 * self.STAR_MARGIN, 2 * self.STAR_MARGIN)
                    for rect in keep_out]
         for _ in range(20):
-            way = rng.uniform(*self.METEOR_WAY)
-            angle = math.radians(rng.uniform(20, 50))
-            dx, dy = math.cos(angle) * rng.choice((-1, 1)), math.sin(angle)
-            x0, y0 = rng.uniform(24, self.width - 24), rng.uniform(24, 0.4 * self.height)
+            if meteor.radiant:
+                x0, y0 = rng.uniform(24, self.width - 24), rng.uniform(24, self.height - 24)
+                rx, ry = meteor.radiant
+                angle = math.atan2(y0 - ry, x0 - rx) + math.radians(
+                    rng.uniform(-self.SHOWER_SPREAD, self.SHOWER_SPREAD))
+                dx, dy = math.cos(angle), math.sin(angle)
+                far = min(1.0, math.hypot(x0 - rx, y0 - ry) / math.hypot(self.width, self.height))
+                low, high = self.SHOWER_WAY
+                way = (low + (high - low) * far) * rng.uniform(0.9, 1.1)
+            else:
+                way = rng.uniform(*self.METEOR_WAY)
+                angle = math.radians(rng.uniform(20, 50))
+                dx, dy = math.cos(angle) * rng.choice((-1, 1)), math.sin(angle)
+                x0, y0 = rng.uniform(24, self.width - 24), rng.uniform(24, 0.4 * self.height)
             end = (round(x0 + dx * way), round(y0 + dy * way))
-            if (24 <= end[0] <= self.width - 24 and end[1] <= self.height - 24
+            if (24 <= end[0] <= self.width - 24 and 24 <= end[1] <= self.height - 24
                     and not any(rect.clipline((round(x0), round(y0)), end)
                                 for rect in blocked)):
                 break
         else:
             return                        # no clear way for this one
-        tail = rng.uniform(*self.METEOR_TAIL)
+        if meteor.radiant:
+            low, high = self.SHOWER_WAY
+            short = min(1.0, max(0.0, (way - low) / (high - low)))
+            pace_lo, pace_hi = self.SHOWER_PACE
+            duration = self.meteor_s * (pace_lo + (pace_hi - pace_lo) * short)
+            tail = way * rng.uniform(*self.SHOWER_TAIL)
+            # Mostly faint; in quarters, so blit_dot caches five colours.
+            bright = round(4 * rng.random() ** 3) / 4
+            colour = tuple(round(a + (b - a) * bright)
+                           for a, b in zip(self.t.star_faint, self.t.star))
+        else:
+            duration = self.meteor_s
+            tail = rng.uniform(*self.METEOR_TAIL)
+            colour = self.t.star
+        share = (f.now - meteor.start) / duration if duration else 1.0
+        if not 0 <= share < 1:
+            return
         done = way * (1 - (1 - share) ** 2)          # ease-out
         fade = min(1.0, share / 0.1, (1 - share) / 0.3)
         hx, hy = x0 + dx * done, y0 + dy * done
@@ -2758,8 +2893,8 @@ class Painter:
         for i in range(steps, 0, -1):
             k = i / steps                 # 1 at the tail's end, towards 0 at the head
             self.blit_dot(hx - dx * tail * k, hy - dy * tail * k, 4.5 - 2.5 * k,
-                          self.t.star, 0.8 * fade * (1 - k))
-        self.blit_dot(hx, hy, self.METEOR_HEAD, self.t.star, fade)
+                          colour, 0.8 * fade * (1 - k))
+        self.blit_dot(hx, hy, self.METEOR_HEAD, colour, fade)
 
     def blit_dot(self, x: float, y: float, d: float, colour, alpha: float) -> None:
         """A soft dot d px across (to 0.5 px) centred on x, y, at alpha;
@@ -4159,10 +4294,15 @@ class App:
         self.dim_s = parse_duration(config.get("animation.dim"), 1.5)
         # The night peek's stars, at TWINKLE_FPS while the peek shows.
         self.painter.twinkle_s = parse_duration(config.get("animation.twinkle"), 6.0)
-        # The night peek's shooting star, (start, seed) when the peek got
-        # one (roll_meteor), at animation_fps while it flies.
+        # The night peek's shooting stars (update_meteors), at animation_fps
+        # while any flies; rolled up to meteors_until (None: from the
+        # start), with tonight's shower or None. shower_demo: the window's
+        # M plays a shower's maximum.
         self.painter.meteor_s = parse_duration(config.get("animation.meteor"), 0.8)
-        self.meteor: tuple[float, int] | None = None
+        self.meteors: list[Meteor] = []
+        self.meteors_until: float | None = None
+        self.shower: tuple[Shower, float, bool] | None = None
+        self.shower_demo = False
         # The night peek's answer to a tap: a ripple over the stars, (origin,
         # start, waking), see start_ripple; at animation_fps while it runs.
         self.painter.ripple_s = parse_duration(config.get("animation.ripple"), 0.5)
@@ -4333,21 +4473,53 @@ class App:
             self.mode = target
             self.entered_at = now
             if target == NIGHT_PEEK:
-                self.meteor = self.roll_meteor(now)
+                self.meteors, self.meteors_until = [], None   # rolled anew, see update_meteors
+            else:
+                self.shower_demo = False
             # The brightness ramp to the new level starts now. At rest the
             # last frame may be a second old, and ramp_level would cover that
             # second in one step: a jump instead of a dim.
             self.level_at = now
 
-    def roll_meteor(self, now: float) -> tuple[float, int] | None:
-        """Whether a night peek starting now gets a shooting star
-        (METEOR_CHANCE), and when: from 2 s in to 2 s before the peek ends.
-        Its own random, not the sky's seed: the sky stays all night,
-        shooting stars surprise."""
-        latest = self.peek_timeout - self.painter.meteor_s - 2.0
-        if self.painter.meteor_s <= 0 or latest < 2.0 or random.random() >= METEOR_CHANCE:
-            return None
-        return now + random.uniform(2.0, latest), random.getrandbits(32)
+    def update_meteors(self, wall: datetime) -> None:
+        """Roll the night peek's shooting stars ahead for as long as it
+        shows: on entering it for its length, and on for the time a tap
+        adds (entered_at moves). A random schedule at tonight's rate
+        (METEOR_RATE, or a shower's per SHOWER_RATES, per peek), starts
+        from 2 s in until the last would end 2 s before the peek does; at
+        least METEOR_GAP apart and at most METEOR_MAX within any
+        peek_timeout. Its own random, not the sky's
+        seed: the sky stays all night, shooting stars surprise."""
+        if self.mode != NIGHT_PEEK or self.painter.meteor_s <= 0:
+            return
+        if self.meteors_until is None:
+            evening = evening_of(wall, self.night_end)
+            if self.shower_demo:
+                demo = next_shower(evening)
+                self.shower = (demo, SHOWER_RATES[demo.strong][0], True)
+            else:
+                self.shower = shower_tonight(evening)
+            self.meteors_until = self.entered_at + 2.0
+        span = self.painter.meteor_span(self.shower is not None)
+        window = self.peek_timeout - 4.0 - span     # where a peek's stars may start
+        latest = self.entered_at + self.peek_timeout - 2.0 - span
+        if window <= 0 or latest <= self.meteors_until:
+            return
+        # Exponential waits beyond METEOR_GAP after the last start, their
+        # mean shortened by it so a peek keeps its count: pushing a short
+        # wait to the gap instead ticked like a metronome at a maximum.
+        wait = max(window / (self.shower[1] if self.shower else METEOR_RATE) - METEOR_GAP,
+                   0.1)
+        radiant = self.shower[0].radiant if self.shower else None
+        at = self.meteors_until
+        while True:
+            if self.meteors:
+                at = max(at, max(m.start for m in self.meteors) + METEOR_GAP)
+            if (at := at + random.expovariate(1 / wait)) >= latest:
+                break
+            if sum(m.start > at - self.peek_timeout for m in self.meteors) < METEOR_MAX:
+                self.meteors.append(Meteor(at, random.getrandbits(32), radiant))
+        self.meteors_until = latest
 
     def start_ripple(self, pos: tuple[int, int] | None, now: float, waking: bool) -> None:
         """A tap in the night: a ripple over the stars from where the finger
@@ -4370,8 +4542,9 @@ class App:
 
     def meteor_flying(self, now: float) -> bool:
         """A shooting star crosses the night peek: animation_fps."""
-        return (self.mode == NIGHT_PEEK and self.meteor is not None
-                and self.meteor[0] <= now < self.meteor[0] + self.painter.meteor_s)
+        p = self.painter
+        return self.mode == NIGHT_PEEK and any(
+            m.start <= now < m.start + p.meteor_span(bool(m.radiant)) for m in self.meteors)
 
     @staticmethod
     def clock_synced() -> bool:
@@ -5096,8 +5269,18 @@ class App:
                     self.stop()
                 elif event.key == pygame.K_0:
                     self.forced = None
+                elif event.key == pygame.K_m and event.mod & pygame.KMOD_SHIFT:
+                    # A shower peek at its maximum: tonight's shower, else
+                    # the next one.
+                    self.shower_demo = True
+                    self.forced = NIGHT_PEEK
+                    if self.mode == NIGHT_PEEK:
+                        self.entered_at = now
+                        self.meteors, self.meteors_until = [], None
+                    else:
+                        self.transition(NIGHT_PEEK, now)
                 elif event.key == pygame.K_m and self.mode == NIGHT_PEEK:
-                    self.meteor = (now, random.getrandbits(32))
+                    self.meteors.append(Meteor(now, random.getrandbits(32)))
                 mapping = {pygame.K_1: STANDBY, pygame.K_2: ACTIVE,
                            pygame.K_3: NIGHT, pygame.K_4: NIGHT_PEEK}
                 if event.key in mapping:
@@ -5228,7 +5411,10 @@ class App:
             wlan=wlan,
             wlan_arcs=self.wlan_arcs,
             gitea_stale_after=self.gitea_stale_after,
-            meteor=self.meteor if self.mode == NIGHT_PEEK else None,
+            meteors=tuple(self.meteors) if self.mode == NIGHT_PEEK else (),
+            shower_hint=(f"{self.shower[0].name} tonight"
+                         if self.mode == NIGHT_PEEK and self.shower and self.shower[2]
+                         else None),
             ripple=self.ripple if self.mode == NIGHT_PEEK else None,
             due_days=self.due_days,
             progress_column=self.progress_column,
@@ -5706,6 +5892,7 @@ class App:
                 touched = self.handle_events(now)
                 self.source.poll(now)
                 self.transition(self.resolve(now, wall), now)
+                self.update_meteors(wall)
                 self.update_focus(now, wall)
                 self.expire_overlay(now)
                 self.update_shade(now)
@@ -5963,12 +6150,29 @@ def snapshot(app: App, out_dir: Path) -> int:
     # A shooting star in the night peek, 40 % of its way along.
     app.mode, app.page, app.level = NIGHT_PEEK, 0, None
     app.source.state.data = fresh(base, night)
-    app.meteor = (now - 0.4 * app.painter.meteor_s, 3)
+    app.meteors = [Meteor(now - 0.4 * app.painter.meteor_s, 3)]
     app.render(now, night)
-    app.meteor = None
+    app.meteors = []
     path = out_dir / f"night-peek-meteor{suffix}"
     pygame.image.save(app.surface, str(path))
     print(path)
+    # The snapshots' night is at the Leonids' maximum: the hint, and three
+    # of its shooting stars at once, more than fly together at 800 ms, to
+    # show the common radiant. Then the hint below a print.
+    app.shower = shower_tonight(evening_of(night, app.night_end))
+    radiant = app.shower[0].radiant
+    for name, data, meteors in (
+            ("night-peek-shower", fresh(base, night),
+             [Meteor(now - share * app.painter.meteor_s, seed, radiant)
+              for share, seed in ((0.3, 5), (0.5, 8), (0.7, 13))]),
+            ("night-peek-shower-printing", printer(fresh(base, night), night), [])):
+        app.source.state.data, app.meteors, app.level = data, meteors, None
+        app.render(now, night)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    app.shower, app.meteors = None, []
+    app.source.state.data = fresh(base, night)
     # A tap's star ripple from the lower left, its front a third of the way
     # across: waking (sky lighting up, text fading in) and in the peek.
     for name, waking, since in (("night-peek-ripple-waking", True, 0.2),

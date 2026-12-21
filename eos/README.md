@@ -131,11 +131,37 @@ Around it a sky of 70 stars, a new one each night and the same all night
 read too small on the panel), mostly faint warm white between `muted` and the
 clock in luminance, one in six cool white, none within 28 px of the text
 or the moon. Drawn once per night and palette and cached. About one in
-four twinkles (`twinkle` below). One peek in five gets a shooting star
-(`meteor` below), rolled when the peek starts with its own random, not
-the sky's seed. A tap answers with a ripple over the stars from where the
-finger landed (`ripple` below): the touch glow stays off at night, and a
-finger hides what lights up under it.
+four twinkles (`twinkle` below). About one peek in five gets a shooting
+star (`meteor` below), rolled with its own random, not the sky's seed. A
+tap answers with a ripple over the stars from where the finger landed
+(`ripple` below): the touch glow stays off at night, and a finger hides
+what lights up under it.
+
+In the nights of a meteor shower the peek shows a shower instead:
+stylized, a real rate brings mostly none in 15 s. All its shooting stars
+run away from the shower's radiant, a point just off the frame, the same
+every year (a design choice: the panel does not face north). Shooting
+stars per 15 s peek, from 2 s in until the last ends 2 s before the peek
+does, rolled on for the time a tap adds:
+
+| Nights                       | Strong (Quadrantids, Perseids, Geminids) | Medium (Lyrids, Eta Aquariids, Orionids, Leonids) |
+|------------------------------|------------------------------------------|---------------------------------------------------|
+| maximum ±1                   | 4 (at most 6)                            | 2                                                 |
+| ±2–3                         | 2                                        | 1                                                 |
+| rest of the activity period  | 0.5                                      | 0.3                                               |
+| no shower                    | 0.2, random direction                    |                                                   |
+
+Random waits: 1.2 s at least between two starts, the rest exponential
+with its mean shortened by those 1.2 s, so a peek keeps its count (a
+plain Poisson schedule pushed to the gap ticked like a metronome); at
+most six per peek. The gap is longer than a flight (0.96 s at most), so
+one flies at a time; overlaps would need a shorter gap.
+The table of showers (`SHOWERS`, from the IMO Meteor Shower Calendar, ±1
+night for the maximum's drift from year to year) and the rates are
+constants in the code; a night counts by its evening, as the sky's seed.
+At the maximum ±1 night a line in `muted` below the others names it
+("Geminids tonight"), part of the text's keep-out like the lines above.
+The Ursids (ZHR 10) look like any other night and are left out.
 
 Animations (`animation.*` in `desk.yml`, 0 disables each;
 `display.animation_fps`
@@ -155,7 +181,7 @@ change, input polled at 20 Hz):
 | `wake` / `dim` | backlight ramps instead of jumping: up in 250 ms, down in 1.5 s (full range) | yes, softens the step to 5 % |
 | `fade` | mode changes that would cut fade instead, easing in and out, 500 ms: into black on the way to `NIGHT` or `DARK` (the peek's and `ACTIVE`'s timeouts, `STANDBY` at `night.start`, the moon), and from the peek to `ACTIVE` through the background, the peek out into `ACTIVE`'s ground (the blue going with it), then the page in, half each (a direct fade laid the two clocks over each other). The backlight follows, never faster than the fade (5 % to 0 would take 75 ms); a slower ramp such as the moon's from full brightness keeps its pace | yes |
 | `twinkle` | night peek: a twinkling star dims to 60 % and back on a cosine, each on its own cycle of 4–8 s (2/3 to 4/3 of 6 s) and phase, so only a few dim at a time; the peek's rest frames come at 10 fps instead of 1, input still at 20 Hz | peek only |
-| `meteor` | night peek, one peek in five: a shooting star 250–400 px long, 20–50° below the horizontal from the upper 40 %, clear of the text; head 6 px in the stars' brightest colour, a tail of 80–160 px that thins and fades; eases out, fades in over 10 % and out over the last 30 % of 800 ms, at a random moment from 2 s in to 2 s before the peek ends; 60 fps while it flies (deliberately fast: a slow one does not read as a shooting star) | peek only |
+| `meteor` | night peek, about one peek in five: a shooting star 250–400 px long, 20–50° below the horizontal from the upper 40 %, clear of the text; head 6 px in the stars' brightest colour, a tail of 80–160 px that thins and fades; eases out, fades in over 10 % and out over the last 30 % of 800 ms, at a random moment from 2 s in to 2 s before the peek ends; 60 fps while one flies (deliberately fast: a slow one does not read as a shooting star). In a shower's nights more (see above), each from a random point away from the radiant, ±10°: 100–420 px by its distance from it (short near it, as outdoors), over in 0.8–1.2× this (the shorter the sooner), a tail of 30–45 % of its way, mostly in `star_faint`, rarely `star` | peek only |
 | `ripple` | night peek, on a tap: a front runs from where the finger landed at 1600 px/s (the panel in 0.5–0.9 s); each star it reaches lifts to the brightest colour of its kind (`star` or `star_cool`, never above the clock) and settles back, easing in and out over 500 ms. The waking tap lights the sky that way, each star dark until the front comes, while the text and moon fade in over 300 ms; a tap in the peek lifts the stars it keeps lit. A new tap replaces a running ripple; 60 fps while it runs | peek only |
 
 Behind the `ACTIVE` swipe pages (also under the power and focus dialogs and,
@@ -276,10 +302,12 @@ desktop scaling included, which only a ruler gets right. Calibrate once:
 
 `DESK_DISPLAY_NOW` starts the clock at the mock's moment so its calendar
 dates stay current; the clock keeps ticking. Also handy for night mode
-(`2026-11-16T22:59`). Leave it out to run on real time.
+(`2026-11-16T22:59`, also the Leonids' maximum: the peek shows a shower
+and its hint). Leave it out to run on real time.
 
 Keys: `1` standby, `2` active, `3` night, `4` night peek, `m` a shooting
-star (in the night peek), `0` automatic, `q` quit. The mouse stands in
+star (in the night peek), `M` (Shift+m) a night peek at the maximum of
+tonight's or the next meteor shower, `0` automatic, `q` quit. The mouse stands in
 for touch; drag sideways to swipe; at night (`DESK_DISPLAY_NOW`) a click
 wakes the peek with its star ripple, another one sends a ripple through
 it. Brightness
@@ -969,6 +997,11 @@ Still open:
   and is not too bright or too fast (`animation.meteor`,
   `Painter.METEOR_*`). On the panel it comes only by chance, one peek in
   five; the window's `m` shows one at once.
+- Meteor showers: whether a shower peek reads as one (common radiant) and
+  does not turn into fireworks, first in the window (`M`), then on the
+  panel at night, the first real one the Quadrantids (night of 3 January);
+  tune `SHOWER_RATES`, `Painter.SHOWER_*` and the radiants in `SHOWERS`.
+  The peek's CPU from the client metrics during a shower peek.
 - Mode fades: at night, whether 500 ms into black and from the peek to
   `ACTIVE` read as calm rather than slow (`animation.fade`), and whether
   the last step of the ramp, from level 1 to off, still shows as one.
