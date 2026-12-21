@@ -26,7 +26,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/waybar/popup` | `~/.config/waybar/popup` | Opens or closes a foot popup under the bar: btop for WLAN, CPU and battery, a calendar for the clock; a right click on WLAN opens `nmtui connect` to switch networks (NetworkManager never leaves a connected WLAN for a preferred one on its own). Placed by the `pandora-popup-*` window rule in `rc.xml`, without a titlebar: a second click on the value, `q`, `Esc` (calendar) or Alt+F4 closes it |
 | `dotfiles/waybar/btop.conf` | `~/.config/waybar/btop.conf` | btop settings of the popups (theme `TTY` = foot's colours). `popup` runs btop on a copy in `$XDG_RUNTIME_DIR`, so btop never writes into the repo |
 | `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon |
-| `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher |
+| `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher, text only (no icons) |
 | `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications |
 | `dotfiles/aerc/aerc.conf` | `~/.config/aerc/aerc.conf` | Mail client: styleset, editor and viewer filters, no accounts, see "Mail (aerc)" |
 | `dotfiles/aerc/stylesets/pandora` | `~/.config/aerc/stylesets/pandora` | aerc's selection, borders and titles in the palette of `foot.ini`: the built-in defaults (colour 15 on 12) are near-white on light blue there |
