@@ -13,6 +13,12 @@ Read-only. Combines three sources:
 
     update_check.py                     report: digest updates, new tags
                                         beyond the pin, class C, errors
+    update_check.py --prom-dir DIR      the same report, with the Prometheus
+                                        results read from DIR/<key>.json
+                                        instead of over SSH (keys: see
+                                        PROM_QUERIES). For the Claude Code
+                                        sandbox, where ssh only works as a
+                                        top-level command.
     update_check.py --image REF [--digest sha256:...]
                                         resolve one image: version behind the
                                         tag now, and behind DIGEST if given
@@ -42,6 +48,12 @@ import yaml
 REPO = Path(__file__).resolve().parents[4]
 STACKS = REPO / "mnemosyne" / "stacks"
 PROM_HOST = "mnemosyne-ro"
+# key (file name for --prom-dir) -> PromQL; SKILL.md lists the same queries
+PROM_QUERIES = {
+    "update_available": "container_image_update_available",
+    "check_status": "container_image_check_status >= 2",
+    "check_timestamp": "container_update_check_timestamp_seconds",
+}
 ARCH = "arm64"                      # Mnemosyne is a Pi 5
 FLOATING = {"latest", "stable", "release", "lts"}
 MAX_PROBES = 40                     # HEAD requests per digest-to-tag lookup
@@ -218,13 +230,24 @@ def version_of(reg, api, repo, digest, cands, want_labels=True):
     return "unknown", created, source
 
 
-def prom(query):
-    cmd = ("curl -s http://localhost:9090/api/v1/query --data-urlencode "
-           + shlex.quote("query=" + query))
-    r = subprocess.run(["ssh", PROM_HOST, cmd], capture_output=True, text=True, timeout=60)
-    if r.returncode != 0:
-        raise RuntimeError(f"ssh {PROM_HOST}: rc={r.returncode} {r.stderr.strip()}")
-    data = json.loads(r.stdout)
+def prom(key, prom_dir=None):
+    query = PROM_QUERIES[key]
+    if prom_dir:
+        path = Path(prom_dir) / f"{key}.json"
+        try:
+            data = json.loads(path.read_text())
+        except FileNotFoundError:
+            raise RuntimeError(f"{path} missing: save the API response of "
+                               f"the query '{query}' there") from None
+        except json.JSONDecodeError as e:
+            raise RuntimeError(f"{path}: not valid JSON: {e}") from None
+    else:
+        cmd = ("curl -s http://localhost:9090/api/v1/query --data-urlencode "
+               + shlex.quote("query=" + query))
+        r = subprocess.run(["ssh", PROM_HOST, cmd], capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            raise RuntimeError(f"ssh {PROM_HOST}: rc={r.returncode} {r.stderr.strip()}")
+        data = json.loads(r.stdout)
     if data.get("status") != "success":
         raise RuntimeError(f"Prometheus: {data}")
     return data["data"]["result"]
@@ -253,18 +276,18 @@ def short(d):
     return d.split(":", 1)[-1][:12] if d else "-"
 
 
-def report(reg):
+def report(reg, prom_dir=None):
     index = compose_index()
-    rows = prom("container_image_update_available")
+    rows = prom("update_available", prom_dir)
     # Running containers only. Status 3 with no "/" in the image is a local
     # build with an explicit tag (carousel:latest) that the metrics script
     # misfiles as a registry error.
     builds, errors = [], []
-    for r in prom("container_image_check_status >= 2"):
+    for r in prom("check_status", prom_dir):
         m = r["metric"]
         local = r["value"][1] == "2" or "/" not in m.get("image", "")
         (builds if local else errors).append(m)
-    ts = prom("container_update_check_timestamp_seconds")
+    ts = prom("check_timestamp", prom_dir)
     if ts:
         age_h = (time.time() - float(ts[0]["value"][1])) / 3600
         print(f"Metric check ran {age_h:.1f} h ago ({len(rows)} containers checked).")
@@ -354,13 +377,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--image", help="resolve one image reference instead of the report")
     ap.add_argument("--digest", help="with --image: also resolve this digest")
+    ap.add_argument("--prom-dir", metavar="DIR",
+                    help="read the Prometheus results from DIR/<key>.json instead of "
+                         "over SSH; keys: " + ", ".join(PROM_QUERIES))
     args = ap.parse_args()
     reg = Registry()
     try:
         if args.image:
             single(reg, args.image, args.digest)
         else:
-            report(reg)
+            report(reg, args.prom_dir)
     except (RuntimeError, OSError, yaml.YAMLError, RegistryError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1

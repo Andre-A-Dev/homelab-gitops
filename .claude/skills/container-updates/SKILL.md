@@ -21,9 +21,38 @@ the wiki wins; tell the user about the drift.
 
 ### 1. Collect
 
+In the Claude Code sandbox the script cannot reach Mnemosyne itself: `ssh
+mnemosyne-ro` only works as a top-level command. Fetch the three Prometheus
+results first, one call each:
+
 ```
-python3 .claude/skills/container-updates/scripts/update_check.py
+ssh mnemosyne-ro 'curl -s http://localhost:9090/api/v1/query --data-urlencode "query=container_image_update_available"'
+ssh mnemosyne-ro 'curl -s http://localhost:9090/api/v1/query --data-urlencode "query=container_image_check_status >= 2"'
+ssh mnemosyne-ro 'curl -s http://localhost:9090/api/v1/query --data-urlencode "query=container_update_check_timestamp_seconds"'
 ```
+
+Write each output unchanged with the Write tool (a `>` redirect puts the line
+back into the sandbox) into the scratchpad as `update_available.json`,
+`check_status.json` and `check_timestamp.json`, then:
+
+```
+python3 .claude/skills/container-updates/scripts/update_check.py --prom-dir <scratchpad>
+```
+
+The registry part needs these hosts in the network allowlist
+(`allowed_domains` of the command in auto mode):
+
+- Docker Hub: `registry-1.docker.io`, `auth.docker.io`,
+  `production.cloudfront.docker.com` (blobs)
+- GitHub: `ghcr.io`, `pkg-containers.githubusercontent.com` (blobs),
+  `lscr.io` (redirects to ghcr.io)
+
+Without the blob hosts the build dates are missing and versions that only
+the OCI label resolves stay `unknown`. A compose file with a new registry
+adds its hosts: the sandbox names the denied host; add it to this list.
+
+Outside the sandbox the script runs the queries over SSH itself; leave out
+`--prom-dir`.
 
 It prints four sections; take them as facts, don't re-derive them by hand:
 
