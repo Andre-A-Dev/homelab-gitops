@@ -85,13 +85,17 @@ stacks/jobiris/
 ├── job-monitor.py               # Monitor: API polling, dedup, ntfy
 ├── board.py                     # Board: Flask routes, DB queries, run trigger
 ├── templates/
-│   ├── _header.html             # App header of every page: nav, theme switch
-│   ├── board.html               # Board UI: metrics bar, table
+│   ├── _header.html             # App header of every page: nav, actions, theme
+│   ├── board.html               # Jobs page: metrics bar, list or map view
+│   ├── _toolbar.html            # Saved views, search, filters, view switch
+│   ├── _table.html              # List view: job table, bulk action bar
+│   ├── _map.html                # Map view (Leaflet, OSM)
 │   ├── charts.html              # Charts (Chart.js)
-│   ├── run.html                 # Live run output page
-│   └── map.html                 # Map of the filtered jobs (Leaflet, OSM)
+│   └── run.html                 # Live run output page
 ├── static/jobiris.css           # Shared tokens, base and components
 ├── static/theme.js              # Colour theme (dark by default)
+├── static/view.js               # Jobs view: list or map
+├── static/map.js, map.css       # Map view: grouping, popups, styles
 ├── static/chartjs/              # Vendored Chart.js 4.4.1 (MIT)
 ├── static/leaflet/              # Vendored Leaflet 1.9.4 (BSD-2-Clause)
 ├── search-profiles.yaml         # Search profiles (terms, radii, tiers)
@@ -137,19 +141,20 @@ Web UI at `jobiris.home` with:
   Home-Office — all clickable (filter table or sort by column)
 -  **Sortable columns**: date, title, company, location, distance, salary,
   tag, status
-- **Header**: the same on every page (`templates/_header.html`): Board,
-  Charts and Karte as one segmented control, the current page highlighted;
-  Board and Karte keep the current filters
+- **Header**: a sticky bar, the same on every page (`templates/_header.html`):
+  Jobs and Charts as one segmented control, the current page highlighted;
+  Jobs keeps the current filters. On the jobs page it also holds
+  + Stelle eintragen and Suche starten
 - **Colour theme**: dark by default; the Hell / Dunkel switch top-right
   stores the choice in `localStorage`
 - **Status dropdown**: Neu / Interessant / Beworben / Feedback ausstehend /
   Absage erhalten / Nicht relevant / Archiviert per row ("Archiviert" is set
   by the monitor's auto-archive). Absage erhalten, Nicht relevant and
   Archiviert are hidden by default but kept in the DB, so they won't re-notify
-- **Run trigger**: ▶ Run daily / ▶ Run weekly / ▶ Run abroad + dry-run
-  checkbox, live output via JSON polling (works through any proxy). The run
-  is a subprocess of the board: a recreate of `jobiris-board` (deploy) ends
-  it, and the page reports the run as lost
+- **Run trigger**: Suche starten opens a menu: Täglich / Wöchentlich /
+  Ausland + dry-run checkbox, live output via JSON polling (works through
+  any proxy). The run is a subprocess of the board: a recreate of
+  `jobiris-board` (deploy) ends it, and the page reports the run as lost
 - **+ Stelle eintragen**: adds a job found outside the BA search (title
   required; company, location, URL, salary, distance, home office, status,
   notes, description). Stored with `profile = manual` and tag `Manuell`,
@@ -157,8 +162,11 @@ Web UI at `jobiris.home` with:
   jobdetail URL reuses its refnr, so the monitor won't report the job again.
   The optional description feeds the AI rating instead of the BA detail call.
   Entries can't be edited or deleted from the board.
-- **Karte** (`/map`): the jobs of the current table view (same filters
-  and saved views) on an OpenStreetMap map. Jobs closer than 40 px on
+- **Liste / Karte**: the switch in the toolbar shows the filtered jobs as
+  the table or on an OpenStreetMap map, without a reload; filters, saved
+  views and search work the same for both. The browser keeps the last
+  choice (`localStorage`); `/?view=map` opens the map, and the old `/map`
+  redirects there with its filters. Jobs closer than 40 px on
   screen merge into one circle, regrouped on every zoom: zoomed out a
   circle covers a region, zoomed in a street. The number in the circle
   counts its jobs, the colour is the most advanced status among them, the
@@ -219,7 +227,7 @@ Full API reference: `BA_Jobsuche_API_v6.md`
 
 Jobs in other countries come from the job search of the EURES portal
 (`source: eures` in `search-profiles.yaml`), in their own schedule `abroad`
-(timer Mondays 07:30, button ▶ Run abroad), so a manual run doesn't trigger
+(timer Mondays 07:30, Suche starten → Ausland), so a manual run doesn't trigger
 the BA weekly profiles and their notifications. Its endpoints are the portal's
 own: public and without a key, but undocumented and unsupported, so they may
 change without notice. Reverse-engineered reference:

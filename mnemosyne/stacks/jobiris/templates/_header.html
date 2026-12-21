@@ -1,14 +1,27 @@
-{# App header of every page. Board and map links keep the current filters. #}
+{# App header of every page. The Jobs link keeps the current filters. The
+   actions show on the board only: the add dialog lives there. #}
 {% set page = request.endpoint %}
 <header class="app-header">
   <h1 class="brand">Job<span>Iris</span></h1>
   <nav class="segmented" aria-label="Seiten">
-    <a href="/{{ qs() }}"{% if page == 'board' %} class="active" aria-current="page"{% endif %}>Board</a>
+    <a href="/{{ qs() }}"{% if page == 'board' %} class="active" aria-current="page"{% endif %}>Jobs</a>
     <a href="/charts"{% if page == 'charts' %} class="active" aria-current="page"{% endif %}>Charts</a>
-    <a href="/map{{ qs() }}"{% if page == 'job_map' %} class="active" aria-current="page"{% endif %}
-       title="Die gefilterten Jobs auf der Karte">Karte</a>
   </nav>
   <span class="spacer"></span>
+  {% if page == 'board' %}
+  <div class="app-actions">
+    <button type="button" class="btn btn-secondary" id="add-job-btn">+ Stelle eintragen</button>
+    <details class="menu" id="run-menu">
+      <summary class="btn btn-primary">Suche starten</summary>
+      <form method="post" action="{{ url_for('start_run') }}" class="menu-panel">
+        <button class="menu-item" name="schedule" value="daily">Täglich</button>
+        <button class="menu-item" name="schedule" value="weekly">Wöchentlich</button>
+        <button class="menu-item" name="schedule" value="abroad">Ausland</button>
+        <label class="menu-check"><input type="checkbox" name="dry_run" value="1"> Dry run</label>
+      </form>
+    </details>
+  </div>
+  {% endif %}
   <div class="segmented round" role="group" aria-label="Farbschema">
     <button type="button" data-theme-set="light" aria-pressed="false">Hell</button>
     <button type="button" data-theme-set="dark" aria-pressed="true">Dunkel</button>

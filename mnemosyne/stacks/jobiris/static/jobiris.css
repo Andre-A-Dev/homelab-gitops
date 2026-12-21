@@ -12,7 +12,9 @@
   --border:     #e0e0e6;
   --accent:     #5b4b8a;
   --accent-dim: #efe9fb;
+  --on-accent:  #ffffff;
   --shadow:     0 1px 3px rgba(0,0,0,0.08);
+  --shadow-pop: 0 14px 40px rgba(0,0,0,0.35);
   --radius:     8px;
 }
 [data-theme="dark"] {
@@ -23,6 +25,7 @@
   --border:     #2e2e3e;
   --accent:     #9d85d4;
   --accent-dim: #2a2040;
+  --on-accent:  #16161e;
   --shadow:     0 1px 3px rgba(0,0,0,0.4);
 }
 
@@ -41,15 +44,57 @@ body {
 a { color: var(--accent); }
 
 /* ------------------------------------------------------------------ */
-/* App header: brand, page navigation, theme switch                     */
+/* App header: a sticky bar across the full width (body padding undone) */
 /* ------------------------------------------------------------------ */
 .app-header {
+  position: sticky; top: 0; z-index: 500;
   display: flex; align-items: center; flex-wrap: wrap;
-  gap: 0.6rem 1.25rem; margin-bottom: 1rem;
+  gap: 0.6rem 1.25rem;
+  margin: -1rem -1rem 1rem; padding: 0.6rem 1rem;
+  background: var(--bg-card); border-bottom: 1px solid var(--border);
 }
 .brand { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
 .brand span { color: var(--accent); }
 .app-header .spacer { flex: 1; }
+.app-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+
+/* ------------------------------------------------------------------ */
+/* Buttons                                                              */
+/* ------------------------------------------------------------------ */
+.btn {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.4rem 0.85rem; border: 1px solid transparent; border-radius: var(--radius);
+  font: inherit; font-size: 0.85rem; font-weight: 600;
+  cursor: pointer; text-decoration: none; transition: opacity 0.15s;
+}
+.btn:hover     { opacity: 0.85; }
+.btn-primary   { background: var(--accent); color: var(--on-accent); }
+.btn-secondary { background: var(--bg-card); color: var(--fg); border-color: var(--border); }
+
+/* ------------------------------------------------------------------ */
+/* Menu: a <details> whose <summary> is the button                      */
+/* ------------------------------------------------------------------ */
+.menu { position: relative; }
+.menu > summary { list-style: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 600;
+  display: flex; flex-direction: column; gap: 2px;
+  min-width: 13rem; margin: 0; padding: 0.4rem;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: var(--shadow-pop);
+}
+.menu-item {
+  padding: 0.5rem 0.6rem; border: none; border-radius: 6px;
+  background: transparent; color: var(--fg);
+  font: inherit; font-size: 0.85rem; text-align: left; cursor: pointer;
+}
+.menu-item:hover { background: var(--accent-dim); }
+.menu-check {
+  display: flex; align-items: center; gap: 0.45rem;
+  margin-top: 0.2rem; padding: 0.5rem 0.6rem 0.3rem;
+  border-top: 1px solid var(--border); color: var(--muted); font-size: 0.82rem;
+}
 
 /* ------------------------------------------------------------------ */
 /* Segmented control: one group, the active entry filled                */

@@ -1,0 +1,31 @@
+{# Map view: the same filtered jobs as the table, drawn by static/map.js #}
+<section class="map-only" aria-label="Karte">
+  <div class="legend">
+    <span>{{ points|length }} {{ 'Adresse' if points|length == 1 else 'Adressen' }}{% if unplaced %},
+      {{ unplaced|length }} ohne Koordinaten{% endif %}</span>
+    {% for status, colour in colours.items() if status not in hidden_statuses %}
+      <span><span class="dot" style="background:{{ colour }}"></span>{{ status }}</span>
+    {% endfor %}
+    <span><span class="dot" style="background:#8a8a96"></span>{{ hidden_statuses|sort|join(', ') }}</span>
+    <span>Zahl = Jobs in der Gegend, beim Hineinzoomen teilen sich die Kreise auf</span>
+  </div>
+
+  <div id="map"></div>
+
+  {% if unplaced %}
+  <div class="card unplaced">
+    <h2>Ohne Koordinaten ({{ unplaced|length }})</h2>
+    <ul>
+      {% for job in unplaced %}
+      <li>
+        <span class="dot" style="background:{{ colours.get(job.status, '#8a8a96') }}"></span>
+        {% if job.url %}<a href="{{ job.url }}" target="_blank" rel="noopener">{{ job.title }}</a>{% else %}{{ job.title }}{% endif %}
+        <span class="sub">· {{ job.company }} · {{ job.place }} · {{ job.status }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <script id="map-data" type="application/json">{{ {"points": points, "colours": colours, "order": colours|list}|tojson }}</script>
+</section>

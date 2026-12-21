@@ -1,0 +1,68 @@
+{# Saved views as tabs, then search, filter chips, view switch and sort #}
+<!-- Views: saved filter sets as tabs -->
+<nav class="views" aria-label="Ansichten">
+  {% for v in views %}
+  <span class="view-wrap">
+    <a class="view-tab {{ 'active' if v.active }}" href="{{ v.href }}">
+      {{ v.label }} <span class="view-count">{{ v.count }}</span>
+    </a>
+    {% if v.custom %}
+    <button type="button" class="view-del" data-view-id="{{ v.db_id }}"
+            aria-label="Ansicht {{ v.label }} löschen" title="Ansicht löschen">×</button>
+    {% endif %}
+  </span>
+  {% endfor %}
+  <button type="button" class="view-save" id="view-save"
+          {{ 'disabled' if not chips }} title="Aktuelle Filter als Ansicht speichern">+ Ansicht speichern</button>
+</nav>
+
+<!-- Toolbar: search, filter chips, add filter, sort -->
+<div class="toolbar" id="toolbar">
+  <form class="search" id="search-form" role="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+    </svg>
+    <input type="search" name="f_q" value="{{ f.get('f_q', '') }}" aria-label="Suche"
+           placeholder="Titel, Firma, Ort, Land · Komma = oder · -Begriff = ohne">
+  </form>
+
+  {% for c in chips %}
+  <span class="chip">
+    <button type="button" class="chip-body" data-edit="{{ c.field }}">
+      <span class="chip-label">{{ c.label }}:</span>
+      <span class="chip-value">{{ c.value }}</span>
+    </button>
+    <a class="chip-x" href="{{ c.href }}" aria-label="Filter {{ c.label }} entfernen">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true">
+        <path d="M6 6l12 12M18 6 6 18"></path>
+      </svg>
+    </a>
+  </span>
+  {% endfor %}
+
+  <button type="button" class="add-filter" id="add-filter">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+      <path d="M12 5v14M5 12h14"></path>
+    </svg>
+    Filter
+  </button>
+  {% if chips %}
+  <a class="flt-clear" href="?sort={{ sort_key }}&dir={{ direction }}">Alle entfernen</a>
+  {% endif %}
+
+  <div class="toolbar-right">
+    <span class="result-count">{{ rows|length }} {{ 'Stelle' if rows|length == 1 else 'Stellen' }}</span>
+    <div class="segmented" role="group" aria-label="Darstellung">
+      <button type="button" data-view-set="list" aria-pressed="true">Liste</button>
+      <button type="button" data-view-set="map" aria-pressed="false">Karte</button>
+    </div>
+    <a class="sort-btn list-only" href="{{ qs(dir='asc' if direction == 'desc' else 'desc') }}" title="Sortierrichtung umkehren">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"></path>
+      </svg>
+      {{ sort_label }} {{ '↓' if direction == 'desc' else '↑' }}
+    </a>
+  </div>
+
+  <div class="flt-pop" id="flt-pop" hidden></div>
+</div>

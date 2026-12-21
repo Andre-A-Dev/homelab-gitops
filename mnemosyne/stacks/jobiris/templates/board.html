@@ -6,7 +6,12 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <title>JobIris Board</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='jobiris.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='leaflet/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='map.css') }}">
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <script src="{{ url_for('static', filename='view.js') }}"></script>
+  <script src="{{ url_for('static', filename='leaflet/leaflet.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='map.js') }}" defer></script>
   <style>
     /* ------------------------------------------------------------------ */
     /* Board tokens – light mode (shared tokens: static/jobiris.css)        */
@@ -82,25 +87,10 @@
       font-size: 0.82rem; font-weight: 600;
     }
 
-    /* Run controls */
-    .run-controls {
-      display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
-      margin-bottom: 1rem; padding: 0.6rem 0.8rem;
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: 6px; box-shadow: var(--shadow);
-    }
-    .run-controls label { font-size: 0.85rem; color: var(--muted);
-                          display: flex; align-items: center; gap: 0.3rem; }
-
-    .btn { padding: 0.35rem 0.8rem; border-radius: 4px; border: none;
-           cursor: pointer; font-size: 0.85rem; font-weight: 600;
-           transition: opacity 0.15s; }
-    .btn:hover     { opacity: 0.85; }
-    .btn-daily     { background: var(--accent); color: #fff; }
-    .btn-weekly    { background: #3d7ab5;       color: #fff; }
-    .btn-secondary { background: var(--bg-card); color: var(--fg); border: 1px solid var(--border); }
-    .btn-add       { margin-left: auto; }
-    .run-form      { display: contents; }
+    /* Views: list or map (data-view on <html>, static/view.js). !important
+       beats the inline display the bulk bar's script sets. */
+    [data-view="map"] .list-only           { display: none !important; }
+    :root:not([data-view="map"]) .map-only { display: none !important; }
 
     /* Add job dialog */
     .add-dialog {
@@ -624,18 +614,7 @@
   </div>
   {% endif %}
 
-  <!-- Run controls -->
-  <div class="run-controls">
-    <form method="post" action="{{ url_for('start_run') }}" class="run-form">
-      <button class="btn btn-daily"  name="schedule" value="daily">▶ Run daily</button>
-      <button class="btn btn-weekly" name="schedule" value="weekly">▶ Run weekly</button>
-      <button class="btn btn-weekly" name="schedule" value="abroad">▶ Run abroad</button>
-      <label><input type="checkbox" name="dry_run" value="1"> Dry run</label>
-    </form>
-    <button type="button" class="btn btn-daily btn-add" id="add-job-btn">+ Stelle eintragen</button>
-  </div>
-
-  <!-- Add a job found outside the BA search -->
+  <!-- Add a job found outside the BA search (opened from the header) -->
   <dialog class="add-dialog" id="add-dialog">
     <form method="post" action="{{ url_for('add_job') }}">
       <h2>Stelle eintragen</h2>
@@ -665,245 +644,18 @@
       </div>
       <div class="add-actions">
         <button type="button" class="btn btn-secondary" id="add-cancel">Abbrechen</button>
-        <button type="submit" class="btn btn-daily">Speichern</button>
+        <button type="submit" class="btn btn-primary">Speichern</button>
       </div>
     </form>
   </dialog>
 
-  <!-- Views: saved filter sets as tabs -->
-  <nav class="views" aria-label="Ansichten">
-    {% for v in views %}
-    <span class="view-wrap">
-      <a class="view-tab {{ 'active' if v.active }}" href="{{ v.href }}">
-        {{ v.label }} <span class="view-count">{{ v.count }}</span>
-      </a>
-      {% if v.custom %}
-      <button type="button" class="view-del" data-view-id="{{ v.db_id }}"
-              aria-label="Ansicht {{ v.label }} löschen" title="Ansicht löschen">×</button>
-      {% endif %}
-    </span>
-    {% endfor %}
-    <button type="button" class="view-save" id="view-save"
-            {{ 'disabled' if not chips }} title="Aktuelle Filter als Ansicht speichern">+ Ansicht speichern</button>
-  </nav>
-
-  <!-- Toolbar: search, filter chips, add filter, sort -->
-  <div class="toolbar" id="toolbar">
-    <form class="search" id="search-form" role="search">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
-      </svg>
-      <input type="search" name="f_q" value="{{ f.get('f_q', '') }}" aria-label="Suche"
-             placeholder="Titel, Firma, Ort, Land · Komma = oder · -Begriff = ohne">
-    </form>
-
-    {% for c in chips %}
-    <span class="chip">
-      <button type="button" class="chip-body" data-edit="{{ c.field }}">
-        <span class="chip-label">{{ c.label }}:</span>
-        <span class="chip-value">{{ c.value }}</span>
-      </button>
-      <a class="chip-x" href="{{ c.href }}" aria-label="Filter {{ c.label }} entfernen">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-hidden="true">
-          <path d="M6 6l12 12M18 6 6 18"></path>
-        </svg>
-      </a>
-    </span>
-    {% endfor %}
-
-    <button type="button" class="add-filter" id="add-filter">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-        <path d="M12 5v14M5 12h14"></path>
-      </svg>
-      Filter
-    </button>
-    {% if chips %}
-    <a class="flt-clear" href="?sort={{ sort_key }}&dir={{ direction }}">Alle entfernen</a>
-    {% endif %}
-
-    <div class="toolbar-right">
-      <span class="result-count">{{ rows|length }} {{ 'Stelle' if rows|length == 1 else 'Stellen' }}</span>
-      <a class="sort-btn" href="{{ qs(dir='asc' if direction == 'desc' else 'desc') }}" title="Sortierrichtung umkehren">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"></path>
-        </svg>
-        {{ sort_label }} {{ '↓' if direction == 'desc' else '↑' }}
-      </a>
-    </div>
-
-    <div class="flt-pop" id="flt-pop" hidden></div>
-  </div>
+  {% include "_toolbar.html" %}
   <datalist id="dl-companies">{% for c in facets.companies %}<option value="{{ c }}">{% endfor %}</datalist>
   <datalist id="dl-locations">{% for o in facets.locations %}<option value="{{ o }}">{% endfor %}</datalist>
   <script id="filter-state" type="application/json">{{ filter_state|tojson }}</script>
 
-  <!-- Job table -->
-  <table>
-    <thead>
-      <tr>
-        <th class="col-select">
-          <input type="checkbox" id="select-all" title="Alle auswählen">
-        </th>
-        {% for key, label in [
-            ('date',      'Gefunden'),
-            ('published', 'Veröffentlicht'),
-            ('title',     'Titel'),
-            ('company',   'Arbeitgeber'),
-            ('location',  'Ort'),
-            ('distance',  'Entfernung'),
-            ('salary',    'Gehalt'),
-        ] %}
-        <th>
-          <a href="{{ qs(sort=key, dir=toggle_dir(key)) }}"
-             class="{{ 'sort-active' if sort_key == key else '' }}">
-            {{ label }}{{ ' ↑' if sort_key == key and direction == 'asc' else (' ↓' if sort_key == key else '') }}
-          </a>
-        </th>
-        {% endfor %}
-        <th>Home-Office</th>
-        {% for key, label in [('tag', 'Tag'), ('status', 'Status')] %}
-        <th>
-          <a href="{{ qs(sort=key, dir=toggle_dir(key)) }}"
-             class="{{ 'sort-active' if sort_key == key else '' }}">
-            {{ label }}{{ ' ↑' if sort_key == key and direction == 'asc' else (' ↓' if sort_key == key else '') }}
-          </a>
-        </th>
-        {% endfor %}
-        <th title="AI rating – click ✦ to generate">AI Rating</th>
-      </tr>
-
-    </thead>
-    <tbody>
-      {% for row, reminder in rows_with_reminders %}
-      {%- set row_id = loop.index -%}
-      <tr class="{{ 'new-row' if row['first_seen'][:10] == latest_date else '' }} {{ 'flag-ignore' if row['ignore_match'] else '' }} {{ 'has-reminder' if reminder else '' }}">
-        <td>
-          <input type="checkbox" class="row-select" value="{{ row['refnr'] }}">
-        </td>
-        <td data-label="Gefunden">{{ row['first_seen'][:10] }}</td>
-        <td data-label="Veröffentlicht">{{ row['published_at'] or '' }}</td>
-        <td data-label="Titel" class="title">
-          {% if row['url'] %}
-          <a href="{{ row['url'] }}" target="_blank" rel="noopener">{{ row['titel'] }}</a>
-          {% else %}{{ row['titel'] }}{% endif %}
-          {% if row['ignore_match'] %}
-            <span class="ignore-badge" title="Soft ignore: {{ row['ignore_match'] }}">⚠ {{ row['ignore_match'] }}</span>
-          {% endif %}
-          {% if reminder %}
-            <span class="reminder-inline">{{ reminder }}</span>
-          {% endif %}
-          <br>
-          <button class="detail-toggle btn-small"
-                  data-target="detail-{{ row_id }}"
-                  onclick="toggleDetail(this)">▸ Notizen &amp; Details</button>
-        </td>
-        <td data-label="Arbeitgeber">{{ row['arbeitgeber'] }}</td>
-        <td data-label="Ort">
-          {# Country only outside Germany; BA rows without it are German #}
-          {% set land = row['land'] if row['land'] and row['land'] != 'Deutschland' else '' %}
-          {% if row['lat'] and row['lon'] %}
-            <a href="https://www.openstreetmap.org/?mlat={{ row['lat'] }}&mlon={{ row['lon'] }}&zoom=13"
-               target="_blank" rel="noopener" class="osm-link" title="Auf OpenStreetMap anzeigen">
-              {{ row['ort'] }}{% if land %} ({{ land }}){% endif %} 🗺
-            </a>
-          {% elif row['ort'] %}
-            <a href="https://www.openstreetmap.org/search?query={{ (row['ort'] ~ (', ' ~ land if land else '')) | urlencode }}"
-               target="_blank" rel="noopener" class="osm-link" title="Auf OpenStreetMap suchen">
-              {{ row['ort'] }}{% if land %} ({{ land }}){% endif %} 🗺
-            </a>
-          {% else %}—{% endif %}
-        </td>
-        <td data-label="Entfernung">{{ row['distance_home'] or '' }}</td>
-        <td data-label="Gehalt">{{ row['salary'] or '' }}</td>
-        <td data-label="Home-Office">{{ row['home_office'] or '' }}</td>
-        <td data-label="Tag">{{ row['tag'] or '' }}</td>
-        <td data-label="Status">
-          <form method="post" action="{{ url_for('update_status', refnr=row['refnr']) }}">
-            <input type="hidden" name="sort" value="{{ sort_key }}">
-            <input type="hidden" name="dir"  value="{{ direction }}">
-            <input type="hidden" name="all"  value="{{ '1' if show_all else '0' }}">
-            <input type="hidden" name="next" value="{{ request.full_path }}">
-            <select name="status"
-                    class="status status-{{ row['status'] | replace(' ', '-') }}"
-                    onchange="this.form.submit()">
-              {% for option in status_options %}
-              <option value="{{ option }}" {{ 'selected' if option == row['status'] else '' }}>
-                {{ option }}
-              </option>
-              {% endfor %}
-            </select>
-          </form>
-        </td>
-        <td data-label="AI Rating" class="ai-cell" data-refnr="{{ row['refnr'] }}">
-          {% if row['ai_score'] %}
-            <span class="ai-badge {% if row['ai_score'] >= 7 %}ai-score-high{% elif row['ai_score'] >= 4 %}ai-score-mid{% else %}ai-score-low{% endif %}">
-              ✦ {{ row['ai_score'] }}/10
-            </span>
-            <br>
-            <button class="btn-rate rerate"
-                    onclick="triggerRating('{{ row['refnr'] }}', this)">↺ Re-rate</button>
-          {% else %}
-            <button class="btn-rate" onclick="triggerRating('{{ row['refnr'] }}', this)">✦ Rate</button>
-          {% endif %}
-        </td>
-      </tr>
-
-      {# ---- Expandable detail row – full table width ---- #}
-      <tr id="detail-{{ row_id }}" class="detail-row" style="display:none">
-        <td colspan="12" class="detail-cell">
-          <div class="detail-inner">
-
-            {# Notes – top #}
-            <div class="notes-block">
-              <label class="notes-label">Notizen</label>
-              <textarea class="notes-input"
-                        data-refnr="{{ row['refnr'] }}"
-                        placeholder="Eigene Notizen zur Stelle…"
-                        rows="3">{{ row['notes'] or '' }}</textarea>
-              <div class="notes-actions">
-                <button class="notes-save btn-small" data-refnr="{{ row['refnr'] }}">Speichern</button>
-                <span class="notes-saved" style="display:none">✓ Gespeichert</span>
-              </div>
-            </div>
-
-            {# Description entered by hand or from EURES, only when present #}
-            {% if row['description'] %}
-            <details class="notes-block">
-              <summary class="notes-label">Stellenbeschreibung</summary>
-              <p class="description-full">{{ row['description'] }}</p>
-            </details>
-            {% endif %}
-
-            {# AI summary – bottom, only when rated #}
-            {% if row['ai_score'] and row['ai_summary'] %}
-            <div class="ai-detail-block">
-              <span class="notes-label">KI-Bewertung</span>
-              <span class="ai-badge {% if row['ai_score'] >= 7 %}ai-score-high{% elif row['ai_score'] >= 4 %}ai-score-mid{% else %}ai-score-low{% endif %}">
-                ✦ {{ row['ai_score'] }}/10
-              </span>
-              <p class="ai-summary-full">{{ row['ai_summary'] }}</p>
-            </div>
-            {% endif %}
-
-          </div>
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-
-  <!-- Bulk action bar – appears when rows are selected -->
-  <div id="bulk-bar" class="bulk-bar" style="display:none">
-    <span id="bulk-count" class="bulk-count">0 ausgewählt</span>
-    <select id="bulk-status" class="status">
-      {% for option in status_options %}
-      <option value="{{ option }}">{{ option }}</option>
-      {% endfor %}
-    </select>
-    <button class="btn btn-daily" onclick="applyBulkStatus()">Anwenden</button>
-    <button class="btn btn-secondary" onclick="clearSelection()">Abbrechen</button>
-    <span id="bulk-saved" class="bulk-saved" style="display:none">✓ Gespeichert</span>
-  </div>
+  {% include "_table.html" %}
+  {% include "_map.html" %}
 
   <script>
     // ------------------------------------------------------------------ //
@@ -1396,6 +1148,12 @@
     const addDialog = document.getElementById('add-dialog');
     document.getElementById('add-job-btn').addEventListener('click', () => addDialog.showModal());
     document.getElementById('add-cancel').addEventListener('click', () => addDialog.close());
+
+    // Run menu in the header: a click outside closes it
+    const runMenu = document.getElementById('run-menu');
+    document.addEventListener('click', (e) => {
+      if (runMenu.open && !runMenu.contains(e.target)) runMenu.open = false;
+    });
 
     document.addEventListener('keydown', e => {
       if (e.target.classList.contains('notes-input') && e.key === 'Enter' && e.ctrlKey) {

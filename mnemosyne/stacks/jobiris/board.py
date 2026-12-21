@@ -12,9 +12,11 @@ accumulated in memory and polled every 2 seconds by the browser - no SSE or
 WebSocket required, works through any proxy.
 
 Templates live in templates/ next to this file:
-  templates/board.html  - main job table with metrics bar
+  templates/board.html  - the jobs page: metrics bar, then the filtered jobs as
+                          a table (_table.html) or on an OpenStreetMap map
+                          (_map.html), switched in the page
+  templates/charts.html - charts
   templates/run.html    - live run output page
-  templates/map.html    - the filtered jobs on an OpenStreetMap map
 
 Intended to run as a long-lived Docker service behind Caddy on a .home
 domain - not exposed publicly.
@@ -664,9 +666,15 @@ def board():
             return "asc" if direction == "desc" else "desc"
         return "desc"
 
+    # Both views of the same rows: the page switches between them without a reload
+    points, unplaced = map_points(rows)
+
     return render_template(
         "board.html",
         rows=rows,
+        points=points,
+        unplaced=unplaced,
+        colours=MAP_STATUS_COLOURS,
         rows_with_reminders=rows_with_reminders,
         sort_key=sort_key,
         direction=direction,
@@ -972,20 +980,13 @@ def charts():
 
 @app.route("/map")
 def job_map():
-    """Jobs on a map, filtered like the table (same query args). One point
-    per distinct coordinate; jobs without coordinates are listed below it."""
-    where_parts, params, _, active_filters = build_filters(request.args)
-    where_clause = ("WHERE " + " AND ".join(where_parts)) if where_parts else ""
+    """The map is a view of the board now: keep old links and bookmarks."""
+    return redirect(url_for("board", **{**request.args.to_dict(), "view": "map"}))
 
-    conn = get_connection()
-    conn.create_function("PYLOWER", 1, lambda s: s.lower() if isinstance(s, str) else s)
-    rows = conn.execute(
-        f"SELECT titel, arbeitgeber, ort, land, url, status, lat, lon FROM seen_jobs "
-        f"{where_clause} ORDER BY first_seen DESC",
-        params,
-    ).fetchall()
-    conn.close()
 
+def map_points(rows) -> tuple[list[dict], list[dict]]:
+    """Jobs on the map: one point per distinct coordinate, plus the jobs
+    without coordinates, which the map lists below it."""
     rank = {status: i for i, status in enumerate(MAP_STATUS_COLOURS)}
     points: dict[tuple, dict] = {}
     unplaced = []
@@ -1005,15 +1006,7 @@ def job_map():
         if rank.get(row["status"], len(rank)) < rank.get(point["status"], len(rank)):
             point["status"] = row["status"]
 
-    return render_template(
-        "map.html",
-        points=list(points.values()),
-        unplaced=unplaced,
-        job_count=len(rows),
-        active_filters=active_filters,
-        colours=MAP_STATUS_COLOURS,
-        hidden_statuses=HIDDEN_STATUSES,
-    )
+    return list(points.values()), unplaced
 
 
 @app.route("/api/charts")
