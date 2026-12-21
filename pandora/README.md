@@ -11,6 +11,7 @@ workstation; this folder holds what only Pandora needs.
 |---|---|---|
 | `dotfiles/labwc/ssh-agent-environment` | `~/.config/labwc/environment.d/ssh-agent.env` (linked by `install.sh`) | Points the desktop session at the systemd `ssh-agent` with `ksshaskpass`. No `.env` suffix in the repo: `*.env` files are treated as secrets here |
 | `dotfiles/fish/conf.d/prompt-colour.fish` | `~/.config/fish/conf.d/prompt-colour.fish` (linked by `install.sh`) | Over SSH only: colours `user@host` in fish's default prompt like the bash prompt from `scripts/prompt.sh` (orange, bold) and appends its `[ws·mobile]` tag. Local sessions keep their own prompt |
+| `dotfiles/fish/conf.d/fastfetch-greeting.fish` | `~/.config/fish/conf.d/fastfetch-greeting.fish` (linked by `install.sh`) | Local sessions only: fastfetch with the shared config (Asteria logo) in the first terminal of a login session, no greeting in later ones. Needs the `fastfetch` package |
 | `dotfiles/labwc/autostart` | `~/.config/labwc/autostart` | Starts kanshi, swaybg, waybar, dunst and the XDG autostart entries, see "Desktop" |
 | `dotfiles/labwc/environment` | `~/.config/labwc/environment` | Environment of the session, carried over from the Pi session, see "Desktop" |
 | `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Default keybinds plus the uConsole volume and brightness keys, `Super+Enter` or `Ctrl+Alt+T` foot, `Super+Space` or `Ctrl+Alt+Space` fuzzel (Super is `Fn+Alt` on the uConsole); fonts, no corner radius |
@@ -18,7 +19,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Right-click desktop menu: terminals, Homelab sites, system monitor, lock, session |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
 | `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: `PANDORA` opens fuzzel on click (start menu), open windows, tray (Syncthing Tray), Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), clock. No tooltips: details open on click |
-| `dotfiles/waybar/popup` | `~/.config/waybar/popup` | Opens or closes a foot popup under the bar: btop for WLAN, CPU and battery, a calendar for the clock. Placed by the `pandora-popup-*` window rule in `rc.xml` |
+| `dotfiles/waybar/popup` | `~/.config/waybar/popup` | Opens or closes a foot popup under the bar: btop for WLAN, CPU and battery, a calendar for the clock. Placed by the `pandora-popup-*` window rule in `rc.xml`, without a titlebar: a second click on the value, `q`, `Esc` (calendar) or Alt+F4 closes it |
 | `dotfiles/waybar/btop.conf` | `~/.config/waybar/btop.conf` | btop settings of the popups (theme `TTY` = foot's colours). `popup` runs btop on a copy in `$XDG_RUNTIME_DIR`, so btop never writes into the repo |
 | `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon |
 | `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher |
@@ -82,10 +83,11 @@ which are links into this repo.
 Packages (by hand until `host-setup.sh` has a `pandora)` branch, #149):
 
 ```bash
-sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme btop
+sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme btop fastfetch
 ```
 
-`btop` serves the bar popups, the calendar popup uses `python3`; both
+`btop` serves the bar popups, `fastfetch` the fish greeting, the calendar
+popup uses `python3`; both
 `python3` and `swaylock` (the menu's Lock) come with the image.
 
 GTK 3 on Wayland takes theme, icons and font from gsettings, not from
