@@ -27,7 +27,7 @@ Every service carries its class as a label in `docker-compose.yml`:
 
 | Class | Services | Tag rule | Examples | Why |
 |---|---|---|---|---|
-| **A** — stateful, schema migrations | Nextcloud, Immich, Gitea, Ghost, Grafana, Vaultwarden, calibre-web, kosync, Wakapi, RomM, Jellyfin, Open WebUI, all databases | Major tag; databases and 0.x software on minor | `nextcloud:35-apache`, `immich-server:v3`, `gitea/gitea:28`, `ghost:6`, `n1try/wakapi:2`, `mariadb:12.3`, `mysql:8.4`, `koreader-sync:0.2`, `open-webui:0.12` | Migrations are one-way. Nextcloud cannot skip majors. Floating `latest`/`lts`/`release` tags moved Immich from v2 to v3 and MariaDB to 12.3 without anyone deciding it. |
+| **A** — stateful, schema migrations | Nextcloud, Immich, Gitea, Ghost, Grafana, Vaultwarden, calibre-web, kosync, Wakapi, RomM, Jellyfin, Open WebUI, all databases | Major tag; databases and 0.x software on minor | `nextcloud:35-apache`, `immich-server:v3`, `gitea/gitea:28`, `ghost:6`, `n1try/wakapi:2`, `mariadb:12.3`, `mysql:8.4`, `koreader-sync:0.3`, `open-webui:0.12` | Migrations are one-way. Nextcloud cannot skip majors. Floating `latest`/`lts`/`release` tags moved Immich from v2 to v3 and MariaDB to 12.3 without anyone deciding it. |
 | **B** — stateless infra and exporters | Caddy, Prometheus stack, Node Exporter, Loki, exporters, caches and queues (Redis, Valkey), act_runner, Diun | Major tag (or minor where no major tag exists) | `caddy:2`, `prom/prometheus:v3`, `prom/node-exporter:v1`, `grafana/loki:3.7` | Patches arrive with every pull; a new major never arrives unannounced. Worst case is minutes of breakage, no data loss. |
 | **C** — local builds | All `build:` services | Base image pinned to minor, rebuilt with `--pull` | `python:3.12-slim`, `node:22-slim` | `docker compose up -d` never re-pulls a base image, and `check-container-updates` cannot see base image updates; it lists the rebuild command per stack instead. Without a rebuild they get no security fixes. |
 
@@ -36,7 +36,7 @@ Every service carries its class as a label in `docker-compose.yml`:
 | Image | Tag | Reason |
 |---|---|---|
 | `grafana/alloy` | exact (`v1.21.2`) | Upstream publishes no floating tags. Bump deliberately. |
-| `grafana/grafana` | minor (`13.3`) | No major-only tag exists. Minor bumps are commits. Class A: dashboards live only in Grafana's database. |
+| `grafana/grafana` | minor (`13.4`) | No major-only tag exists. Minor bumps are commits. Class A: dashboards live only in Grafana's database. |
 | `prom/alertmanager`, `prom/blackbox-exporter` | `v0` | No minor tags exist; `v0` floats across all 0.x releases. Accepted for stateless exporters. |
 | `ghcr.io/google/cadvisor` | minor (`0.60`) | 0.x minors may change behaviour. Note: `gcr.io/cadvisor` stopped receiving releases after v0.55. |
 | `vaultwarden/server` | `latest` | `latest` is the newest stable release; fast security fixes matter more than pinning. |
