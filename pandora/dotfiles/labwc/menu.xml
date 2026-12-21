@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <!--
-  Desktop menu of Pandora (right click on the desktop, labwc's root-menu).
+  Desktop menu of Pandora (labwc's root-menu): right click on the desktop,
+  a click on the bar's PANDORA, Super+M or Ctrl+Alt+M (rc.xml).
   Colours come from themerc-override. Homelab sites need the Caddy root CA.
 -->
 <openbox_menu>
@@ -19,6 +20,9 @@
     </item>
     <item label="Aerc">
       <action name="Execute" command="aerc"/>
+    </item>
+    <item label="Show desktop">
+      <action name="ToggleShowDesktop"/>
     </item>
     <separator/>
     <menu id="homelab-menu" label="Homelab">

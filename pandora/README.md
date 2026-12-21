@@ -20,9 +20,9 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/labwc/clipboard-history` | `~/.config/labwc/clipboard-history` (linked by `install.sh`) | `pick` or `delete` an entry of the clipboard history in fuzzel; `Esc` or an empty history changes nothing. The two `wl-paste --watch cliphist store` lines in `autostart` keep the newest 30 entries, in plain text in `~/.cache/cliphist/db`: also copied passwords, unless the source marks them sensitive. `cliphist wipe` empties it. Needs the `cliphist` package |
 | `dotfiles/labwc/night-light` | `~/.config/labwc/night-light` (linked by `install.sh`) | Switches a warm colour filter (3500 K) on or off, started from fuzzel as "Night light". The filter is a background `gammastep -O`: labwc drops the gamma ramps when it exits, so the next start kills it. Manual only, no schedule, and off again after a new login. Problems show up as a notification. Needs the `gammastep` package |
 | `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette; large, spaced titlebar buttons for the trackball |
-| `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Right-click desktop menu: terminals, Obsidian, Homelab sites, system monitor, lock, session |
+| `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Desktop menu (right click on the desktop, click on `PANDORA`, `Super+M`): terminals, Obsidian, show desktop, Homelab sites, system monitor, lock, session |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
-| `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: `PANDORA` opens fuzzel on click (start menu), tray (Syncthing Tray), Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), time. No taskbar: every window is maximized, `Alt+Tab` switches. No gaps between the values (padding instead of spacing), so the trackball always hits one; WLAN, CPU and battery open the same status page and form one wide target. No tooltips: details open on click or key, see "Keybinds" |
+| `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: `PANDORA` opens the desktop menu on a click (through `wtype`, see "Keybinds") and fuzzel on a right click, tray (Syncthing Tray), Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), time. No taskbar: every window is maximized, `Alt+Tab` switches. No gaps between the values (padding instead of spacing), so the trackball always hits one; WLAN, CPU and battery open the same status page and form one wide target. No tooltips: details open on click or key, see "Keybinds" |
 | `dotfiles/waybar/popup` | `~/.config/waybar/popup` | Opens or closes a foot page under the bar, maximized like every window: the status page (btop with CPU, battery and network) for WLAN, CPU and battery, a calendar for the time; a right click on WLAN opens `nmtui connect` to switch networks (NetworkManager never leaves a connected WLAN for a preferred one on its own). The `pandora-popup-*` window rule in `rc.xml` keeps the pages out of the window switcher. A second click or keypress, `q`, `Esc` (calendar) or Alt+F4 closes it |
 | `dotfiles/waybar/btop.conf` | `~/.config/waybar/btop.conf` | btop settings of the status page (theme `TTY` = foot's colours, CPU and network boxes). `popup` runs btop on a copy in `$XDG_RUNTIME_DIR`, so btop never writes into the repo |
 | `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon |
@@ -199,10 +199,11 @@ which are links into this repo.
 Packages (`host-setup.sh --apply` installs them; by hand):
 
 ```bash
-sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme btop fastfetch cliphist
+sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme btop fastfetch cliphist wtype
 ```
 
-`btop` serves the bar popups, `fastfetch` the fish greeting, the calendar
+`btop` serves the bar popups, `wtype` the click on `PANDORA` (it presses
+`Ctrl+Alt+M`: labwc has no IPC), `fastfetch` the fish greeting, the calendar
 popup uses `python3`; both
 `python3` and `swaylock` (the menu's Lock) come with the image.
 
@@ -257,6 +258,7 @@ is `Fn+Alt` on the uConsole, so most Super keys have a `Ctrl+Alt` twin.
 | `Ctrl+Alt+1`–`4` | Desktop 1–4, again: back to the last | Own |
 | `Super+Enter` or `Ctrl+Alt+T` | foot | Own |
 | `Super+Space` or `Ctrl+Alt+Space` | fuzzel | Own |
+| `Super+M` or `Ctrl+Alt+M` | Desktop menu under `PANDORA`; the bar's click presses `Ctrl+Alt+M` with `wtype` | Own |
 | `Super+B` or `Ctrl+Alt+B` | Show or hide the bar | Own |
 | `Super+I` or `Ctrl+Alt+I` | Status page (btop: CPU, battery, network), again: close | Own |
 | `Super+K` or `Ctrl+Alt+K` | Calendar, again: close | Own |
@@ -264,7 +266,7 @@ is `Fn+Alt` on the uConsole, so most Super keys have a `Ctrl+Alt` twin.
 | `Super+V` or `Ctrl+Alt+V` | Clipboard history: copy an older entry back, then `Ctrl+V` | Own |
 | `Super+Shift+V` or `Ctrl+Alt+Shift+V` | Clipboard history: delete an entry | Own |
 | Volume, brightness keys | `wpctl`, `brightnessctl` with Rex's OSD scripts | Own, from the Pi desktop |
-| Right click on the desktop | Menu (`menu.xml`) | Own |
+| Right click on the desktop | Menu (`menu.xml`), also on `PANDORA` and `Super+M` | Own |
 
 `<default />` in `rc.xml` loads the Labwc defaults (labwc-config(5)); an own
 keybind on the same keys replaces the default (`Super+Enter` starts foot, not

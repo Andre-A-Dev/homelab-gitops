@@ -73,6 +73,29 @@
     <keybind key="C-A-b">
       <action name="Execute" command="pkill --signal USR1 -x waybar"/>
     </keybind>
+    <!--
+      Desktop menu under the bar's PANDORA, which clicks it with wtype:
+      labwc has no IPC, a menu or action is reachable only through a keybind.
+      Top left, under the 34 px bar (waybar/config.jsonc).
+    -->
+    <keybind key="W-m">
+      <action name="ShowMenu">
+        <menu>root-menu</menu>
+        <position>
+          <x>0</x>
+          <y>34</y>
+        </position>
+      </action>
+    </keybind>
+    <keybind key="C-A-m">
+      <action name="ShowMenu">
+        <menu>root-menu</menu>
+        <position>
+          <x>0</x>
+          <y>34</y>
+        </position>
+      </action>
+    </keybind>
     <!-- Status page and calendar of the bar; again: close (waybar/popup) -->
     <keybind key="W-i">
       <action name="Execute" command="~/.config/waybar/popup sys"/>

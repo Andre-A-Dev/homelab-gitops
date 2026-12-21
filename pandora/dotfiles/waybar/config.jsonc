@@ -9,7 +9,8 @@
 
   "custom/brand": {
     "format": "PANDORA",
-    "on-click": "fuzzel",
+    "on-click": "wtype -M ctrl -M alt -k m -m alt -m ctrl",
+    "on-click-right": "fuzzel",
     "tooltip": false
   },
   "tray": {
