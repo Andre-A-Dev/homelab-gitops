@@ -16,7 +16,15 @@ function pandora-clip --description "Send the clipboard to Pandora or fetch Pand
 
     switch "$argv[1]"
         case send
-            wl-paste --no-newline | ssh $host "$wl wl-copy"
+            # wl-copy forks to serve the clipboard and the child inherits
+            # stdout/stderr, so ssh waits for EOF until the next copy on
+            # Pandora. Hence /dev/null; wl-copy connects before it forks, so
+            # a failure still shows up as its exit code.
+            wl-paste --no-newline | ssh $host "$wl wl-copy >/dev/null 2>&1"
+            or begin
+                echo "pandora-clip: wl-copy on $host failed (exit $status)" >&2
+                return 1
+            end
         case get
             ssh $host "$wl wl-paste --no-newline" | wl-copy
         case '*'
