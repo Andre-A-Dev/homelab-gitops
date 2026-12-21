@@ -140,7 +140,8 @@ what lights up under it.
 In the nights of a meteor shower the peek shows a shower instead:
 stylized, a real rate brings mostly none in 15 s. All its shooting stars
 run away from the shower's radiant, a point just off the frame, the same
-every year (a design choice: the panel does not face north). Shooting
+every year (a design choice: the panel does not face north); at the
+maximum the constellation's real one (below). Shooting
 stars per 15 s peek, from 2 s in until the last ends 2 s before the peek
 does, rolled on for the time a tap adds:
 
@@ -162,6 +163,37 @@ constants in the code; a night counts by its evening, as the sky's seed.
 At the maximum ±1 night a line in `muted` below the others names it
 ("Geminids tonight"), part of the text's keep-out like the lines above.
 The Ursids (ZHR 10) look like any other night and are left out.
+
+In an upper corner beside the clock stands one real constellation a
+night, drawn with faint lines so it reads without knowing the sky: per
+month what stands high around midnight from ~50° N (January Auriga,
+Gemini, Leo, the Big Dipper, Boötes, Corona Borealis, Lyra, Cygnus, the
+Square of Pegasus, Cassiopeia, the Pleiades, December Orion), the night
+counted by its evening; left or right by the night's own seed. No name on
+the panel. The corner runs from 24 px off the panel's edges to 28 px from
+the clock and from the first line below the climate line (event, print
+or hint), derived from the clock's rect, so it holds all night; no random
+star stands in it (with only 40 px clear the shape drowned in a mockup).
+Gnomonic projection around the stars' mean direction, north up and east
+left as on a star chart, fixed upright; longest side 280 px, the
+Pleiades 110 px and without lines (a cluster blown up reads as random
+stars). Sizes by V against the constellation's brightest star: within
+0.5 mag 8.5 px in the full colour, within 1.5 mag 5.5 px, fainter 3.5 px;
+O, B and A stars in the cool colours, the others warm. Lines 1 px
+antialiased in `theme_night.star_line`, stopping 5 px short of a star,
+still; the stars twinkle and answer the ripple like the others. Stars and
+lines are computed and drawn once a night (`Painter.FIGURE_*`); a frame
+costs one more blit. At a shower's maximum ±1 night the radiant's
+constellation takes the corner instead (Quadrantids Boötes, Lyrids Lyra,
+Perseids Cassiopeia, Orionids Orion, Leonids Leo, Geminids Gemini; the
+Eta Aquariids keep the month's: Aquarius is too faint), on the side of
+the figure's middle where the radiant lies, so a radiant outside it
+points off the frame, not into the text. The radiant then sits at its
+real position projected with it, and the shooting stars come out of
+their constellation; none starts within 60 px of it. Star data
+(`CONSTELLATIONS`): ICRS J2000 positions, V and spectral class from
+SIMBAD, V of four doubles from the Yale Bright Star Catalogue; radiants
+from the IMO calendar's Table 5.
 
 Animations (`animation.*` in `desk.yml`, 0 disables each;
 `display.animation_fps`
@@ -302,12 +334,15 @@ desktop scaling included, which only a ruler gets right. Calibrate once:
 
 `DESK_DISPLAY_NOW` starts the clock at the mock's moment so its calendar
 dates stay current; the clock keeps ticking. Also handy for night mode
-(`2026-11-16T22:59`, also the Leonids' maximum: the peek shows a shower
-and its hint). Leave it out to run on real time.
+(`2026-11-16T22:59`, also the Leonids' maximum: the peek shows a shower,
+its hint and Leo). Leave it out to run on real time.
 
 Keys: `1` standby, `2` active, `3` night, `4` night peek, `m` a shooting
 star (in the night peek), `M` (Shift+m) a night peek at the maximum of
-tonight's or the next meteor shower, `0` automatic, `q` quit. The mouse stands in
+tonight's or the next meteor shower, `c` a night peek with the next
+constellation (the twelve months, alternating left and right, then the
+six shower maxima with their shooting stars), `0` automatic, `q` quit.
+`DESK_DISPLAY_NOW` on a night of another month shows that month's. The mouse stands in
 for touch; drag sideways to swipe; at night (`DESK_DISPLAY_NOW`) a click
 wakes the peek with its star ripple, another one sends a ripple through
 it. Brightness
@@ -1035,6 +1070,11 @@ Still open:
   panel at night, the first real one the Quadrantids (night of 3 January);
   tune `SHOWER_RATES`, `Painter.SHOWER_*` and the radiants in `SHOWERS`.
   The peek's CPU from the client metrics during a shower peek.
+- Constellation of the night: at night at the peek's level, whether each
+  shape reads, the lines show without catching the eye and no
+  constellation star outshines the clock (`theme_night.star_line`,
+  `Painter.FIGURE_*`), first in the window (`c`); the peek's CPU at rest
+  from the client metrics, unchanged against before.
 - Mode fades: at night, whether 500 ms into black and from the peek to
   `ACTIVE` read as calm rather than slow (`animation.fade`), and whether
   the last step of the ramp, from level 1 to off, still shows as one.

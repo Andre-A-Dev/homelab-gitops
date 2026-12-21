@@ -621,10 +621,12 @@ class Theme:
     # Night peek: warm amber on a deep blue sky. hairline is the moon's
     # unlit side. The stars run from star_faint to star (one in six from
     # star_cool_faint to star_cool), between muted and text in luminance.
+    # star_line: the constellation's lines, 30 % from bg to star_cool_faint.
     NIGHT_DEFAULTS: ClassVar[dict[str, str]] = {
         "bg": "#0A1030", "text": "#D08A30", "muted": "#8A5A22", "hairline": "#1C2550",
         "star": "#A8987C", "star_faint": "#6E6452",
         "star_cool": "#8A93A6", "star_cool_faint": "#5A6070",
+        "star_line": "#222843",
     }
     # STANDBY, FOCUS and the boot screen (it builds STANDBY's) with "Light"
     # chosen: dark, with a berry accent bright enough for the dark ground,
@@ -776,7 +778,10 @@ class Shower:
     """A meteor shower: its nights of activity and the night of its
     maximum as (month, day) of the evening, and where its shooting stars
     come from. The radiant is a design choice, the same every year: a point
-    just off the frame (the panel does not face north)."""
+    just off the frame (the panel does not face north). sky: the
+    constellation of its radiant (a key of CONSTELLATIONS) and the radiant's
+    real RA and Dec in degrees; at the maximum ±1 night the constellation
+    takes the peek's corner and the shooting stars come out of it."""
 
     name: str
     first: tuple[int, int]
@@ -784,6 +789,7 @@ class Shower:
     peak: tuple[int, int]
     strong: bool
     radiant: tuple[float, float]
+    sky: tuple[str, float, float] | None = None
 
 
 # The major showers, from the IMO Meteor Shower Calendar 2027 (Table 5,
@@ -791,20 +797,179 @@ class Shower:
 # by about a day from year to year, which the peak's ±1 night covers. IMO
 # gives the UT date of the maximum; the night here is the one ending that
 # morning, by its evening. Strong: ZHR 80 and more; the Ursids (ZHR 10)
-# look like any other night and are left out.
+# look like any other night and are left out. The radiants' RA and Dec
+# (sky) from the same Table 5, at the maximum. Aquarius is too faint to
+# read: the Eta Aquariids keep the month's constellation.
 SHOWERS = (
-    Shower("Quadrantids", (12, 28), (1, 12), (1, 3), True, (1340.0, -60.0)),
-    Shower("Lyrids", (4, 14), (4, 30), (4, 22), False, (380.0, -100.0)),
+    Shower("Quadrantids", (12, 28), (1, 12), (1, 3), True, (1340.0, -60.0),
+           ("bootes", 230.0, 49.0)),
+    Shower("Lyrids", (4, 14), (4, 30), (4, 22), False, (380.0, -100.0),
+           ("lyra", 271.0, 34.0)),
     Shower("Eta Aquariids", (4, 19), (5, 28), (5, 5), False, (-80.0, 240.0)),
-    Shower("Perseids", (7, 17), (8, 24), (8, 12), True, (900.0, -100.0)),
-    Shower("Orionids", (10, 2), (11, 7), (10, 21), False, (1360.0, 240.0)),
-    Shower("Leonids", (11, 6), (11, 30), (11, 17), False, (-80.0, 120.0)),
-    Shower("Geminids", (12, 4), (12, 20), (12, 13), True, (-60.0, -60.0)),
+    Shower("Perseids", (7, 17), (8, 24), (8, 12), True, (900.0, -100.0),
+           ("cassiopeia", 48.0, 58.0)),
+    Shower("Orionids", (10, 2), (11, 7), (10, 21), False, (1360.0, 240.0),
+           ("orion", 95.0, 16.0)),
+    Shower("Leonids", (11, 6), (11, 30), (11, 17), False, (-80.0, 120.0),
+           ("leo", 152.0, 22.0)),
+    Shower("Geminids", (12, 4), (12, 20), (12, 13), True, (-60.0, -60.0),
+           ("gemini", 112.0, 33.0)),
 )
 # Shooting stars per night peek, strong and medium: at the maximum ±1 night,
 # ±2-3 nights, the rest of the activity. Stylized, not real rates: even the
 # Geminids bring one or two a minute outdoors, mostly none in 15 s.
 SHOWER_RATES = {True: (4.0, 2.0, 0.5), False: (2.0, 1.0, 0.3)}
+
+
+@dataclass(frozen=True)
+class Constellation:
+    """A constellation for the night peek's corner: its stars as (name, RA
+    and Dec in degrees, ICRS J2000, V magnitude, spectral class), the lines
+    between them as pairs of star indexes, and its longest side in px."""
+
+    stars: tuple[tuple[str, float, float, float, str], ...]
+    lines: tuple[tuple[int, int], ...]
+    size: int = 280
+
+
+# Positions, V and spectral class from SIMBAD (CDS, queried 2026-12-16 via
+# its mirror simbad.harvard.edu): ICRS J2000 coordinates (mostly Hipparcos,
+# van Leeuwen 2007), the V flux SIMBAD lists. For the doubles SIMBAD gives
+# no V for the pair (gam Leo, zet UMa, gam CrB, eps Lyr): V from the Yale
+# Bright Star Catalogue, 5th ed. (VizieR V/50, same day), components
+# combined. Rounded to 0.0001°, far below a pixel.
+CONSTELLATIONS = {
+    "auriga": Constellation(
+        (("Capella", 79.1723, 45.9980, 0.08, "G"),
+         ("Menkalinan", 89.8822, 44.9474, 1.90, "A"),
+         ("Mahasim", 89.9303, 37.2126, 2.62, "A"),
+         ("Elnath", 81.5730, 28.6075, 1.65, "B"),
+         ("Hassaleh", 74.2484, 33.1661, 2.69, "K"),
+         ("Almaaz", 75.4922, 43.8233, 2.99, "A"),
+         ("Haedus", 76.6287, 41.2345, 3.18, "B")),           # eta Aur (IAU name)
+        ((0, 1), (1, 2), (2, 3), (3, 4), (4, 0), (0, 5), (5, 6))),
+    "gemini": Constellation(
+        (("Castor", 113.6495, 31.8883, 1.58, "A"),
+         ("Pollux", 116.3290, 28.0262, 1.14, "K"),
+         ("Alhena", 99.4280, 16.3993, 1.92, "A"),
+         ("Mebsuta", 100.9830, 25.1311, 2.98, "G"),
+         ("Tejat", 95.7401, 22.5136, 2.87, "M"),
+         ("Propus", 93.7194, 22.5068, 3.28, "M"),
+         ("Wasat", 110.0307, 21.9823, 3.53, "F"),
+         ("Mekbuda", 106.0272, 20.5703, 3.79, "G"),
+         ("kap Gem", 116.1118, 24.3980, 3.57, "G"),
+         ("tet Gem", 103.1972, 33.9613, 3.60, "A"),
+         ("tau Gem", 107.7849, 30.2452, 4.42, "K")),
+        ((0, 1), (0, 10), (10, 9), (10, 3), (3, 4), (4, 5), (1, 8), (1, 6),
+         (6, 7), (7, 2), (10, 6))),
+    "leo": Constellation(
+        (("Regulus", 152.0930, 11.9672, 1.40, "B"),
+         ("Algieba", 154.9931, 19.8415, 2.30, "K"),         # BSC 2.61 + 3.80
+         ("Adhafera", 154.1726, 23.4173, 3.41, "F"),
+         ("Rasalas", 148.1909, 26.0070, 3.88, "K"),
+         ("eps Leo", 146.4628, 23.7743, 2.98, "G"),
+         ("eta Leo", 151.8331, 16.7627, 3.41, "A"),
+         ("Denebola", 177.2649, 14.5721, 2.13, "A"),
+         ("Zosma", 168.5271, 20.5237, 2.53, "A"),
+         ("Chertan", 168.5600, 15.4296, 3.35, "A")),
+        ((0, 5), (5, 1), (1, 2), (2, 3), (3, 4), (1, 7), (7, 6), (6, 8),
+         (8, 0), (7, 8))),
+    "big_dipper": Constellation(
+        (("Dubhe", 165.9320, 61.7510, 1.79, "G"),
+         ("Merak", 165.4603, 56.3824, 2.37, "A"),
+         ("Phecda", 178.4577, 53.6948, 2.44, "A"),
+         ("Megrez", 183.8565, 57.0326, 3.32, "A"),
+         ("Alioth", 193.5073, 55.9598, 1.77, "A"),
+         ("Mizar", 200.9814, 54.9254, 2.06, "A"),           # BSC 2.27 + 3.95
+         ("Alkaid", 206.8852, 49.3133, 1.86, "B")),
+        ((0, 1), (1, 2), (2, 3), (3, 0), (3, 4), (4, 5), (5, 6))),
+    "bootes": Constellation(
+        (("Arcturus", 213.9153, 19.1824, -0.05, "K"),
+         ("Izar", 221.2467, 27.0742, 2.45, "K"),
+         ("Muphrid", 208.6712, 18.3977, 2.68, "G"),
+         ("Seginus", 218.0195, 38.3082, 3.02, "A"),
+         ("Nekkar", 225.4865, 40.3906, 3.52, "G"),
+         ("del Boo", 228.8757, 33.3148, 3.49, "G"),
+         ("rho Boo", 217.9575, 30.3714, 3.59, "K")),
+        ((0, 6), (6, 3), (3, 4), (4, 5), (5, 1), (1, 0), (0, 2))),
+    "corona_borealis": Constellation(
+        (("tet CrB", 233.2324, 31.3591, 4.13, "B"),
+         ("Nusakan", 231.9573, 29.1057, 3.68, "F"),
+         ("Alphecca", 233.6720, 26.7147, 2.24, "A"),
+         ("gam CrB", 235.6857, 26.2956, 3.84, "B"),          # BSC
+         ("del CrB", 237.3985, 26.0684, 4.63, "G"),
+         ("eps CrB", 239.3969, 26.8779, 4.13, "K"),
+         ("iot CrB", 240.3607, 29.8511, 4.97, "A")),
+        ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6))),
+    "lyra": Constellation(
+        (("Vega", 279.2347, 38.7837, 0.03, "A"),
+         ("Sheliak", 282.5200, 33.3627, 3.42, "B"),
+         ("Sulafat", 284.7359, 32.6896, 3.25, "B"),
+         ("del2 Lyr", 283.6262, 36.8986, 4.30, "M"),
+         ("zet1 Lyr", 281.1932, 37.6051, 4.36, "A"),
+         # eps1 and eps2, 3.5' apart: one star at their mean, BSC's four
+         # components (5.06, 6.02, 5.14, 5.37) combined.
+         ("eps Lyr", 281.0898, 39.6414, 3.83, "A")),
+        ((0, 5), (0, 4), (4, 1), (1, 2), (2, 3), (3, 4))),
+    "cygnus": Constellation(
+        (("Deneb", 310.3580, 45.2803, 1.25, "A"),
+         ("Sadr", 305.5571, 40.2567, 2.23, "F"),
+         ("Aljanah", 311.5528, 33.9703, 2.48, "K"),
+         ("Fawaris", 296.2437, 45.1308, 2.87, "B"),
+         ("Albireo", 292.6803, 27.9597, 3.08, "K"),
+         ("zet Cyg", 318.2341, 30.2269, 3.21, "G"),
+         ("eta Cyg", 299.0765, 35.0834, 3.88, "K")),
+        ((0, 1), (1, 6), (6, 4), (3, 1), (1, 2), (2, 5))),
+    "pegasus_square": Constellation(
+        (("Alpheratz", 2.0969, 29.0904, 2.06, "B"),
+         ("Scheat", 345.9436, 28.0828, 2.42, "M"),
+         ("Markab", 346.1902, 15.2053, 2.48, "A"),
+         ("Algenib", 3.3090, 15.1836, 2.84, "B")),
+        ((0, 1), (1, 2), (2, 3), (3, 0))),
+    "cassiopeia": Constellation(
+        (("Caph", 2.2945, 59.1498, 2.27, "F"),
+         ("Schedar", 10.1268, 56.5373, 2.23, "K"),
+         ("Navi", 14.1772, 60.7167, 2.39, "B"),
+         ("Ruchbah", 21.4540, 60.2353, 2.68, "A"),
+         ("Segin", 28.5989, 63.6701, 3.37, "B")),
+        ((0, 1), (1, 2), (2, 3), (3, 4))),
+    # A cluster blown up to 280 px reads as random stars; no lines.
+    "pleiades": Constellation(
+        (("Alcyone", 56.8712, 24.1051, 2.87, "B"),
+         ("Atlas", 57.2906, 24.0534, 3.63, "B"),
+         ("Electra", 56.2189, 24.1133, 3.70, "B"),
+         ("Maia", 56.4567, 24.3677, 3.87, "B"),
+         ("Merope", 56.5816, 23.9484, 4.18, "B"),
+         ("Taygeta", 56.3021, 24.4673, 4.30, "B"),
+         ("Pleione", 57.2967, 24.1367, 5.09, "B")),
+        (), size=110),
+    "orion": Constellation(
+        (("Betelgeuse", 88.7929, 7.4071, 0.42, "M"),
+         ("Rigel", 78.6345, -8.2016, 0.13, "B"),
+         ("Bellatrix", 81.2828, 6.3497, 1.64, "B"),
+         ("Saiph", 86.9391, -9.6696, 2.06, "B"),
+         ("Alnitak", 85.1897, -1.9426, 1.77, "O"),
+         ("Alnilam", 84.0534, -1.2019, 1.69, "B"),
+         ("Mintaka", 83.0017, -0.2991, 2.41, "O"),
+         ("Meissa", 83.7845, 9.9342, 3.66, "O")),
+        ((0, 2), (7, 0), (7, 2), (0, 4), (2, 6), (4, 5), (5, 6), (4, 3),
+         (6, 1))),
+}
+# One per month, what stands high around midnight from ~50° N; a night
+# counts by its evening, as the sky's seed.
+MONTH_FIGURES = ("auriga", "gemini", "leo", "big_dipper", "bootes", "corona_borealis",
+                 "lyra", "cygnus", "pegasus_square", "cassiopeia", "pleiades", "orion")
+
+
+@dataclass(frozen=True)
+class SkyFigure:
+    """Tonight's constellation in the night peek: its key in
+    CONSTELLATIONS, its corner (-1 left, 1 right, 0 the radiant's side)
+    and, on a shower's maximum, the radiant's RA and Dec in degrees."""
+
+    name: str
+    side: int
+    radiant: tuple[float, float] | None = None
 
 
 def evening_of(wall: datetime, end: dtime) -> date:
@@ -848,6 +1013,37 @@ def next_shower(evening: date) -> Shower:
         days = days_to_peak(shower, evening)
         return days if days >= -1 else days + 365
     return min(SHOWERS, key=ahead)
+
+
+def night_figure(evening: date, shower: tuple[Shower, float, bool] | None) -> SkyFigure:
+    """The constellation of the night that began on evening: at a shower's
+    maximum (±1 night, shower as shower_tonight gives it) its radiant's, on
+    the radiant's side; else the month's, left or right by the night's own
+    seed (a string: an int seed is taken as its absolute value, and the
+    stars' seed is the evening's ordinal)."""
+    if shower and shower[2] and shower[0].sky:
+        name, ra, dec = shower[0].sky
+        return SkyFigure(name, 0, (ra, dec))
+    side = random.Random(f"figure {evening}").choice((-1, 1))
+    return SkyFigure(MONTH_FIGURES[evening.month - 1], side)
+
+
+# The window's c steps through these: the twelve months, then the shower
+# nights that bring their own constellation.
+FIGURE_DEMOS: tuple[int | Shower, ...] = (*range(1, 13), *(s for s in SHOWERS if s.sky))
+
+
+def gnomonic(ra: float, dec: float, ra0: float, dec0: float) -> tuple[float, float]:
+    """A star at ra, dec on the plane touching the sky at ra0, dec0 (all in
+    degrees), as on a star chart: north up and east left, y down as on the
+    panel; in units of the radius."""
+    ra, dec, ra0, dec0 = map(math.radians, (ra, dec, ra0, dec0))
+    cos_c = (math.sin(dec0) * math.sin(dec)
+             + math.cos(dec0) * math.cos(dec) * math.cos(ra - ra0))
+    xi = math.cos(dec) * math.sin(ra - ra0) / cos_c
+    eta = (math.cos(dec0) * math.sin(dec)
+           - math.sin(dec0) * math.cos(dec) * math.cos(ra - ra0)) / cos_c
+    return -xi, -eta
 
 
 def age_text(seconds: float) -> str:
@@ -956,6 +1152,7 @@ class Frame:
     gitea_stale_after: float = 3600.0
     meteors: tuple[Meteor, ...] = ()   # night peek: its shooting stars, see App.update_meteors
     shower_hint: str | None = None     # night peek: "Geminids tonight" at a shower's maximum
+    figure: SkyFigure | None = None    # night peek: tonight's constellation, see App.peek_figure
     # Night peek: star ripple from a touch (origin, start, waking), see ripple_at.
     ripple: tuple[tuple[int, int], float, bool] | None = None
     due_days: int = 30           # the Gitea page lists issues due within this
@@ -1132,6 +1329,10 @@ class Painter:
         # 0 a still sky.
         self._stars: dict[tuple, list[tuple[pygame.Surface, pygame.Surface,
                                             pygame.Rect, float, float]]] = {}
+        # Tonight's constellation placed on the panel, per SkyFigure (see
+        # figure_layout), and its lines drawn once: (stars' key, surface, rect).
+        self._figures: dict[tuple, dict] = {}
+        self._lines: tuple[tuple, pygame.Surface, pygame.Rect] | None = None
         self.twinkle_s = 0.0
         self.meteor_s = 0.0               # animation.meteor, see meteor()
         self.ripple_s = 0.0               # animation.ripple, see ripple_at()
@@ -2741,7 +2942,7 @@ class Painter:
         while printing, the print status."""
         t, mid = self.t, self.width // 2
         clock = self.text("clock_peek", f"{f.wall:%H:%M}", t.text,
-                          (mid, self.height // 2 - 76), "center")
+                          self.peek_clock().center, "center")
         indoor = state.climate("indoor")
         line = (f"{fmt(reading(indoor, 'temperature_c'))} °C"
                 f"  ·  CO₂ {fmt(state.co2(), 0)} ppm")
@@ -2833,6 +3034,102 @@ class Painter:
         for meteor in f.meteors:
             self.meteor(keep_out, f, meteor)
 
+    # The night's constellation (figure_layout) stands in an upper corner
+    # beside the clock: from FIGURE_EDGE off the panel's edges to
+    # STAR_MARGIN from the clock and from the first line below the climate
+    # line (event, print or hint), which may run nearly the panel's width.
+    # No random star in that corner: with only 40 px clear around it the
+    # shape drowned (mockup). Its stars by V against its brightest one:
+    # (at most this many mag fainter, diameter in px as in STAR_SIZES,
+    # share of the way from the faint colour to the full one). Hot stars
+    # (O, B, A) in the cool colours. Lines stop FIGURE_LINE_GAP px short of
+    # a star's edge.
+    FIGURE_EDGE = 24
+    FIGURE_CLASSES = ((0.5, 8.5, 1.0), (1.5, 5.5, 0.7), (math.inf, 3.5, 0.45))
+    FIGURE_LINE_GAP = 5
+
+    def peek_clock(self) -> pygame.Rect:
+        """Where the night peek's clock stands: its figures are tabular, so
+        every time fills the same rect."""
+        rect = pygame.Rect((0, 0), self.t.fonts["clock_peek"].size("00:00"))
+        rect.center = (self.width // 2, self.height // 2 - 76)
+        return rect
+
+    def figure_layout(self, fig: SkyFigure) -> dict:
+        """fig on the panel: its corner ("zone"; "clear" runs on to the
+        panel's edges for the random stars), its stars as (x, y,
+        diameter, colour share, hot) and the radiant (None without one; it
+        may lie off the frame), in panel pixels. Projected around the
+        stars' mean direction (gnomonic), scaled to the constellation's
+        size, less if the corner is smaller, and centred in the corner. On
+        the radiant's side (fig.side 0): the side of the figure's middle the
+        radiant lies on, so one outside it points off the frame, not into
+        the text. Only the clock decides the corner, so it holds all
+        night, whatever lines the peek shows. Cached."""
+        key = (fig, self.width, self.height)
+        if key in self._figures:
+            return self._figures[key]
+        sky = CONSTELLATIONS[fig.name]
+        rad = [(math.radians(ra), math.radians(dec)) for _, ra, dec, _, _ in sky.stars]
+        x = sum(math.cos(dec) * math.cos(ra) for ra, dec in rad)
+        y = sum(math.cos(dec) * math.sin(ra) for ra, dec in rad)
+        z = sum(math.sin(dec) for _, dec in rad)
+        ra0, dec0 = math.degrees(math.atan2(y, x)), math.degrees(math.atan2(z, math.hypot(x, y)))
+        points = [gnomonic(ra, dec, ra0, dec0) for _, ra, dec, _, _ in sky.stars]
+        radiant = gnomonic(*fig.radiant, ra0, dec0) if fig.radiant else None
+        xs, ys = zip(*points)
+        left, top, width, height = min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+        side = fig.side or (-1 if radiant and radiant[0] < left + width / 2 else 1)
+        clock, edge, margin = self.peek_clock(), self.FIGURE_EDGE, self.STAR_MARGIN
+        bottom = clock.bottom - 8 + 64 - margin      # as peek() lays out the lines
+        zone = (pygame.Rect(edge, edge, clock.left - margin - edge, bottom - edge) if side < 0
+                else pygame.Rect(clock.right + margin, edge,
+                                 self.width - edge - clock.right - margin, bottom - edge))
+        room = self.FIGURE_CLASSES[0][1]             # the largest star stays inside
+        scale = min(sky.size / max(width, height),
+                    (zone.width - room) / width, (zone.height - room) / height)
+        ox = zone.centerx - (left + width / 2) * scale
+        oy = zone.centery - (top + height / 2) * scale
+        brightest = min(v for _, _, _, v, _ in sky.stars)
+        stars = []
+        for (_, _, _, v, kind), (px, py) in zip(sky.stars, points):
+            d, share = next((d, share) for fainter, d, share in self.FIGURE_CLASSES
+                            if v - brightest <= fainter)
+            stars.append((ox + px * scale, oy + py * scale, d, share, kind in "OBA"))
+        # Cleared of random stars up to the panel's edges: they come to 16 px.
+        clear = (pygame.Rect(0, 0, zone.right, zone.bottom) if side < 0
+                 else pygame.Rect(zone.left, 0, self.width - zone.left, zone.bottom))
+        layout = {"zone": zone, "clear": clear, "stars": stars,
+                  "radiant": (ox + radiant[0] * scale, oy + radiant[1] * scale)
+                  if radiant else None}
+        self._figures = {key: layout}                # one night at a time
+        return layout
+
+    def figure_lines(self, fig: SkyFigure) -> tuple[pygame.Surface, pygame.Rect] | None:
+        """fig's lines, 1 px antialiased in star_line, each stopping
+        FIGURE_LINE_GAP short of its stars' edges, drawn once onto bg
+        around the figure (the corner is flat bg). None without lines."""
+        sky = CONSTELLATIONS[fig.name]
+        if not sky.lines:
+            return None
+        stars = self.figure_layout(fig)["stars"]
+        xs, ys = [s[0] for s in stars], [s[1] for s in stars]
+        rect = pygame.Rect(math.floor(min(xs)), math.floor(min(ys)),
+                           math.ceil(max(xs) - min(xs)) + 2, math.ceil(max(ys) - min(ys)) + 2)
+        surface = pygame.Surface(rect.size)
+        surface.fill(self.t.bg)
+        for i, j in sky.lines:
+            (x1, y1, d1, *_), (x2, y2, d2, *_) = stars[i], stars[j]
+            length = math.hypot(x2 - x1, y2 - y1)
+            gap1, gap2 = d1 / 2 + self.FIGURE_LINE_GAP, d2 / 2 + self.FIGURE_LINE_GAP
+            if length <= gap1 + gap2:
+                continue
+            ux, uy = (x2 - x1) / length, (y2 - y1) / length
+            pygame.draw.aaline(surface, self.t.star_line,
+                               (x1 + ux * gap1 - rect.x, y1 + uy * gap1 - rect.y),
+                               (x2 - ux * gap2 - rect.x, y2 - uy * gap2 - rect.y))
+        return surface, rect
+
     # The night peek's sky: a new one each night, the same all night.
     # Diameters in px with their weights: 2/3/5 and 3/4.5/7.5 px read too
     # small on the panel, 4/6/10 made discs of the big ones in a mock, so
@@ -2852,15 +3149,19 @@ class Painter:
         its own cosine, 2/3 to 4/3 of twinkle_s long, at its own phase, so
         only a few dim at any moment. A touch's ripple (ripple_at) lights
         and lifts them. Each drawn once at 4x and scaled down for a soft
-        edge, cached for the night and palette."""
+        edge, cached for the night and palette. The night's constellation
+        (f.figure) takes its corner: no random star there, its own stars
+        join the sky's list, its lines lie beneath them."""
         t = self.t
         # Seeded with the date the night began: the wall clock less the
         # night's end time (23:30 and 03:00 give the same evening).
         end = f.night[1]
         night = (f.wall - timedelta(hours=end.hour, minutes=end.minute)).date()
-        key = (night, t.name, tuple(t.star), tuple(t.star_faint),
-               tuple(t.star_cool), tuple(t.star_cool_faint))
+        fig = f.figure
+        key = (night, fig, t.name, tuple(t.star), tuple(t.star_faint),
+               tuple(t.star_cool), tuple(t.star_cool_faint), tuple(t.star_line))
         if key not in self._stars:
+            layout = self.figure_layout(fig) if fig else None
             rng = random.Random(night.toordinal())
             sizes, weights = zip(*self.STAR_SIZES)
             sky = []
@@ -2882,11 +3183,40 @@ class Painter:
                 # Brightened by a touch's ripple: the brightest of its kind,
                 # so never brighter than the clock, a cool star stays cool.
                 bright = soft_dot(d, high)
+                # Left out after all its draws: the rest of the sky stays the
+                # same with a constellation or without.
+                if layout and layout["clear"].collidepoint(x, y):
+                    continue
                 sky.append((sprite, bright, sprite.get_rect(center=(round(x), round(y))),
                             period, phase))
+            if layout:
+                # Twinkle and ripple as the random stars do, from a seed of
+                # their own.
+                figure_rng = random.Random(f"figure {night} {fig.name}")
+                for x, y, d, share, hot in layout["stars"]:
+                    low, high = ((t.star_cool_faint, t.star_cool) if hot
+                                 else (t.star_faint, t.star))
+                    colour = tuple(round(a + (b - a) * share) for a, b in zip(low, high))
+                    twinkles = figure_rng.random() < 0.15 + 0.35 * share
+                    period = figure_rng.uniform(2 / 3, 4 / 3) if twinkles else 0.0
+                    phase = figure_rng.uniform(0, 2 * math.pi)
+                    sprite = soft_dot(d, colour)
+                    sky.append((sprite, soft_dot(d, high),
+                                sprite.get_rect(center=(round(x), round(y))), period, phase))
+            lines = self.figure_lines(fig) if fig else None
+            self._lines = (key, *lines) if lines else None
             self._stars = {key: sky}      # last night's sky is not needed again
         blocked = [rect.inflate(2 * self.STAR_MARGIN, 2 * self.STAR_MARGIN)
                    for rect in keep_out]
+        if self._lines and self._lines[0] == key:
+            # Static, no twinkle; waking, they light up with the front.
+            _, surface, rect = self._lines
+            lit, _ = self.ripple_at(rect.center, f)
+            if lit > 0:
+                # No alpha when fully lit: even 255 takes SDL's blending
+                # path, far slower than the plain copy.
+                surface.set_alpha(round(255 * lit) if lit < 1 else None)
+                self.s.blit(surface, rect)
         for sprite, bright, rect, period, phase in self._stars[key]:
             if rect.collidelist(blocked) >= 0:
                 continue
@@ -2922,6 +3252,9 @@ class Painter:
     SHOWER_SPREAD = 10.0                  # degrees
     SHOWER_PACE = (0.8, 1.2)
     SHOWER_TAIL = (0.3, 0.45)
+    # None starts on the radiant, which a constellation can bring into the
+    # frame: at least this far from it.
+    RADIANT_CLEAR = 60                    # px
 
     def meteor_span(self, shower: bool) -> float:
         """The longest a shooting star flies: what App schedules with."""
@@ -2932,7 +3265,8 @@ class Painter:
         out along its way, fades in over the first 10 % of its time and out
         over the last 30 %. Way, look and time come from the seed, so every
         frame of one shooting star draws the same; a way that would cross
-        keep_out or leave the frame is rolled again, up to 20 times."""
+        keep_out or leave the frame, or start within RADIANT_CLEAR of the
+        radiant, is rolled again, up to 20 times."""
         if not meteor.start <= f.now < meteor.start + self.meteor_span(bool(meteor.radiant)):
             return
         rng = random.Random(meteor.seed)
@@ -2942,6 +3276,8 @@ class Painter:
             if meteor.radiant:
                 x0, y0 = rng.uniform(24, self.width - 24), rng.uniform(24, self.height - 24)
                 rx, ry = meteor.radiant
+                if math.hypot(x0 - rx, y0 - ry) < self.RADIANT_CLEAR:
+                    continue
                 angle = math.atan2(y0 - ry, x0 - rx) + math.radians(
                     rng.uniform(-self.SHOWER_SPREAD, self.SHOWER_SPREAD))
                 dx, dy = math.cos(angle), math.sin(angle)
@@ -4401,6 +4737,9 @@ class App:
         self.meteors_until: float | None = None
         self.shower: tuple[Shower, float, bool] | None = None
         self.shower_demo = False
+        # The window's c: an index into FIGURE_DEMOS while it steps through
+        # the constellations, see peek_figure.
+        self.figure_demo: int | None = None
         # The night peek's answer to a tap: a ripple over the stars, (origin,
         # start, waking), see start_ripple; at animation_fps while it runs.
         self.painter.ripple_s = parse_duration(config.get("animation.ripple"), 0.5)
@@ -4573,7 +4912,7 @@ class App:
             if target == NIGHT_PEEK:
                 self.meteors, self.meteors_until = [], None   # rolled anew, see update_meteors
             else:
-                self.shower_demo = False
+                self.shower_demo, self.figure_demo = False, None
             # The brightness ramp to the new level starts now. At rest the
             # last frame may be a second old, and ramp_level would cover that
             # second in one step: a jump instead of a dim.
@@ -4593,7 +4932,8 @@ class App:
         if self.meteors_until is None:
             evening = evening_of(wall, self.night_end)
             if self.shower_demo:
-                demo = next_shower(evening)
+                demo = (FIGURE_DEMOS[self.figure_demo] if self.figure_demo is not None
+                        else next_shower(evening))
                 self.shower = (demo, SHOWER_RATES[demo.strong][0], True)
             else:
                 self.shower = shower_tonight(evening)
@@ -4608,7 +4948,7 @@ class App:
         # wait to the gap instead ticked like a metronome at a maximum.
         wait = max(window / (self.shower[1] if self.shower else METEOR_RATE) - METEOR_GAP,
                    0.1)
-        radiant = self.shower[0].radiant if self.shower else None
+        radiant = self.shower_radiant(wall)
         at = self.meteors_until
         while True:
             if self.meteors:
@@ -4618,6 +4958,31 @@ class App:
             if sum(m.start > at - self.peek_timeout for m in self.meteors) < METEOR_MAX:
                 self.meteors.append(Meteor(at, random.getrandbits(32), radiant))
         self.meteors_until = latest
+
+    def peek_figure(self, wall: datetime) -> SkyFigure:
+        """The night peek's constellation (night_figure), with tonight's
+        shower as update_meteors rolled it on entering the peek: without
+        shooting stars (animation.meteor 0) no shower, so the month's. The
+        window's c instead: the months, alternating left and right, then
+        the showers' maxima."""
+        if self.figure_demo is not None:
+            demo = FIGURE_DEMOS[self.figure_demo]
+            if isinstance(demo, Shower):
+                name, ra, dec = demo.sky
+                return SkyFigure(name, 0, (ra, dec))
+            return SkyFigure(MONTH_FIGURES[demo - 1], 1 if self.figure_demo % 2 else -1)
+        return night_figure(evening_of(wall, self.night_end), self.shower)
+
+    def shower_radiant(self, wall: datetime) -> tuple[float, float] | None:
+        """Where tonight's shooting stars come from, in panel pixels: at a
+        maximum with its constellation, the radiant projected with it;
+        else the shower's fixed point off the frame. None: no shower."""
+        if self.shower is None:
+            return None
+        fig = self.peek_figure(wall)
+        if fig.radiant:
+            return self.painter.figure_layout(fig)["radiant"]
+        return self.shower[0].radiant
 
     def start_ripple(self, pos: tuple[int, int] | None, now: float, waking: bool) -> None:
         """A tap in the night: a ripple over the stars from where the finger
@@ -5392,7 +5757,7 @@ class App:
                 elif event.key == pygame.K_m and event.mod & pygame.KMOD_SHIFT:
                     # A shower peek at its maximum: tonight's shower, else
                     # the next one.
-                    self.shower_demo = True
+                    self.shower_demo, self.figure_demo = True, None
                     self.forced = NIGHT_PEEK
                     if self.mode == NIGHT_PEEK:
                         self.entered_at = now
@@ -5401,6 +5766,18 @@ class App:
                         self.transition(NIGHT_PEEK, now)
                 elif event.key == pygame.K_m and self.mode == NIGHT_PEEK:
                     self.meteors.append(Meteor(now, random.getrandbits(32)))
+                elif event.key == pygame.K_c:
+                    # The next constellation (FIGURE_DEMOS) in a night peek:
+                    # a month's, or a shower's maximum with its shooting stars.
+                    self.figure_demo = (0 if self.figure_demo is None
+                                        else (self.figure_demo + 1) % len(FIGURE_DEMOS))
+                    self.shower_demo = isinstance(FIGURE_DEMOS[self.figure_demo], Shower)
+                    self.forced = NIGHT_PEEK
+                    if self.mode == NIGHT_PEEK:
+                        self.entered_at = now
+                        self.meteors, self.meteors_until = [], None
+                    else:
+                        self.transition(NIGHT_PEEK, now)
                 mapping = {pygame.K_1: STANDBY, pygame.K_2: ACTIVE,
                            pygame.K_3: NIGHT, pygame.K_4: NIGHT_PEEK}
                 if event.key in mapping:
@@ -5535,6 +5912,7 @@ class App:
             shower_hint=(f"{self.shower[0].name} tonight"
                          if self.mode == NIGHT_PEEK and self.shower and self.shower[2]
                          else None),
+            figure=self.peek_figure(wall) if self.mode == NIGHT_PEEK else None,
             ripple=self.ripple if self.mode == NIGHT_PEEK else None,
             due_days=self.due_days,
             progress_column=self.progress_column,
@@ -6280,11 +6658,21 @@ def snapshot(app: App, out_dir: Path) -> int:
     path = out_dir / f"night-peek-meteor{suffix}"
     pygame.image.save(app.surface, str(path))
     print(path)
-    # The snapshots' night is at the Leonids' maximum: the hint, and three
-    # of its shooting stars at once, more than fly together at 800 ms, to
-    # show the common radiant. Then the hint below a print.
+    # A constellation in each corner, as the window's c shows them: Auriga
+    # (January, left), Orion (December, right).
+    for name, demo in (("night-peek-figure-left", 0), ("night-peek-figure-right", 11)):
+        app.figure_demo, app.level = demo, None
+        app.render(now, night)
+        path = out_dir / f"{name}{suffix}"
+        pygame.image.save(app.surface, str(path))
+        print(path)
+    app.figure_demo = None
+    # The snapshots' night is at the Leonids' maximum: the hint, Leo in the
+    # corner, and three of its shooting stars at once, more than fly
+    # together at 800 ms, to show the common radiant in the sickle. Then
+    # the hint below a print.
     app.shower = shower_tonight(evening_of(night, app.night_end))
-    radiant = app.shower[0].radiant
+    radiant = app.shower_radiant(night)
     for name, data, meteors in (
             ("night-peek-shower", fresh(base, night),
              [Meteor(now - share * app.painter.meteor_s, seed, radiant)

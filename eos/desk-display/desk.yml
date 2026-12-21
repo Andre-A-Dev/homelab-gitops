@@ -381,6 +381,10 @@ theme_night:
   star_faint: "#6E6452"
   star_cool: "#8A93A6"
   star_cool_faint: "#5A6070"
+  # The lines of the night's constellation: 30 % from bg towards
+  # star_cool_faint, meant to show without catching the eye. Tune on the
+  # panel at the peek's level.
+  star_line: "#222843"
 
 animation:
   # Every value: duration, 0 switches that animation off. The loop runs at
