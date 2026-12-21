@@ -19,7 +19,7 @@ All files are linked into place by [`../install.sh`](../README.md#installsh).
 | [`claude/settings.json`](claude/settings.json) | Claude Code user settings, linked to `~/.claude/settings.json` |
 | [`autostart/`](autostart/) | XDG autostart entries for Syncthing Tray and ntfyDesktop, linked into `~/.config/autostart/` |
 | [`kando/`](kando/) | Kando pie menu (Flatpak): `config.json` and `menus.json` plus the Flatpak override that lets the sandbox reach them (private, not in the public mirror) |
-| [`prusaslicer/print/`](prusaslicer/print/) | PrusaSlicer user print presets (Flatpak), linked to `~/.var/app/com.prusa3d.PrusaSlicer/config/PrusaSlicer/print/`; PrusaSlicer saves new ones there. `filament/` and `printer/` hold no user preset yet and are not linked; physical printers stay local (host, API key) |
+| [`prusaslicer/print/`](prusaslicer/print/) | PrusaSlicer user print presets (Flatpak), linked to `~/.var/app/com.prusa3d.PrusaSlicer/config/PrusaSlicer/print/`; PrusaSlicer saves new ones there. `filament/` and `printer/` hold no user preset yet and are not linked; physical printers stay local (host, PrusaLink login) |
 | [`retroarch/steam-controller-hid-steam.cfg`](retroarch/steam-controller-hid-steam.cfg) | RetroArch controller profile for the Steam Controller through `hid-steam`, linked into `~/.config/retroarch/autoconfig/udev/`; see `../README.md` "Steam Controller" |
 
 ## SSH config
