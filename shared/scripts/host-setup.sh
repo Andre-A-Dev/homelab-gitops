@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# host-setup.sh — checks that a server has what this repo expects of it: apt
-# packages, links into the checkout, configs copied out of the repo, systemd
-# units, cron jobs, boot config and host-local files that never enter the
-# repo. Meant for an empty host after `git clone`, and as a drift check on a
-# running one.
+# host-setup.sh — checks that a host (a server, or the workstation Pandora)
+# has what this repo expects of it: apt packages, links into the checkout,
+# configs copied out of the repo, systemd units, cron jobs, boot config,
+# host-local files that never enter the repo and read-only checks of single
+# settings. Meant for an empty host after `git clone`, and as a drift check
+# on a running one.
 #
 #   host-setup.sh            check only, no root needed; exit 1 if anything
 #                            is missing or differs
@@ -50,6 +51,9 @@ CMDLINE_FILE=""
 CMDLINE_TOKENS=()   # word on the kernel command line in $CMDLINE_FILE
 USER_CRON=()        # fixed string|crontab line to add
 ROOT_CRON=()        # fixed string|crontab line to add
+CHECKS=()           # description|hint|read-only bash command, OK on exit 0
+                    # (split at the first two "|", so the command may pipe;
+                    # never run by --apply)
 
 HOST=$(uname -n | tr '[:upper:]' '[:lower:]')
 case "$HOST" in
@@ -426,8 +430,87 @@ case "$HOST" in
       "hc-ping.com|Healthchecks ping, URL in Healthchecks.io"
     )
     ;;
+  pandora)
+    # Workstation, ClockworkPi uConsole (CM5) on Rex's Debian 13 image:
+    # pandora/README.md. Dotfiles come from shared/workstations/install.sh,
+    # not from here. No webhook, cron or apticron: updates by hand.
+    APT_PACKAGES=(
+      git fish shellcheck socat bubblewrap   # repo work, Claude Code sandbox
+      python3-yaml python3-jinja2            # scripts/ci/check_configs.py
+      docker-cli docker-compose              # client only: compose config needs no daemon
+      ksshaskpass                            # agent confirm dialog; without recommends (no KDE)
+      waybar fuzzel foot btop fastfetch espeak-ng   # desktop, pandora/README.md
+      fonts-jetbrains-mono fonts-inter papirus-icon-theme
+      plymouth plymouth-label                # boot splash
+      syncthing syncthingtray                # vault sync (3_Homelab only, #150)
+    )
+    COPIES=(
+      "shared/workstations/journald/50-journal-size.conf|/etc/systemd/journald.conf.d/50-journal-size.conf"   # overrides the image's Storage=volatile
+      "shared/networkmanager/50-wifi-powersave-off.conf|/etc/NetworkManager/conf.d/50-wifi-powersave-off.conf"   # then reboot
+      "pandora/firefox/policies.json|/etc/firefox/policies/policies.json"   # Caddy roots for Firefox
+      "pandora/systemd/prometheus-node-exporter.service.d/listen-tailscale.conf|/etc/systemd/system/prometheus-node-exporter.service.d/listen-tailscale.conf"   # before the package, see EXECUTABLES
+      "pandora/plymouth/plymouthd.conf|/etc/plymouth/plymouthd.conf"   # a conffile: copy, never link
+      "pandora/plymouth/splash-info|/usr/local/sbin/pandora-splash-info"
+      "pandora/plymouth/initramfs-hook|/etc/initramfs-tools/hooks/pandora-splash"   # then sudo update-initramfs -u -k all
+      "pandora/systemd/pandora-splash-info.service|/etc/systemd/system/pandora-splash-info.service"
+      "pandora/systemd/pandora-splash-shutdown.service|/etc/systemd/system/pandora-splash-shutdown.service"   # then sudo systemctl daemon-reload
+    )
+    for theme_file in "$REPO_ROOT"/pandora/plymouth/pandora/*; do
+      COPIES+=("pandora/plymouth/pandora/${theme_file##*/}|/usr/share/plymouth/themes/pandora/${theme_file##*/}")
+    done
+    # Not in APT_PACKAGES: they come from other repos or GitHub, and Debian's
+    # packages of the same name are too old (kubectl 1.32, promtool 2.53) or
+    # another program (/usr/bin/gt of genometools).
+    EXECUTABLES=(
+      "/usr/bin/tailscale|Tailscale apt repo (pkgs.tailscale.com), then tailscale up"
+      "/usr/bin/kubectl|apt repo pkgs.k8s.io core:/stable:/v1.36, not Debian's kubectl (vault Pandora_Roadmap.md)"
+      "/usr/bin/claude|Claude Code apt repo, channel stable (code.claude.com/docs/en/setup)"
+      "/usr/bin/gt|gitea-cli .deb from gitea.com/gitea/cli"
+      "/usr/local/bin/promtool|GitHub release of prometheus/prometheus in Mnemosyne's version, SHA256 checked"
+      "/usr/local/bin/amtool|GitHub release of prometheus/alertmanager in Mnemosyne's version, SHA256 checked"
+      "/usr/local/bin/flux|GitHub release of fluxcd/flux2, SHA256 checked"
+      "/usr/bin/prometheus-node-exporter|copy the drop-in first, then sudo apt-get install --no-install-recommends prometheus-node-exporter (pandora/README.md, Node Exporter)"
+    )
+    UNITS=(
+      "tailscaled.service|enabled"
+      "ssh.service|enabled"
+      "prometheus-node-exporter.service|enabled"
+      "pandora-splash-info.service|enabled"
+      "pandora-splash-shutdown.service|enabled"
+    )
+    USER_UNITS=(
+      "ssh-agent.socket|enabled"       # Debian's socket, pandora/README.md "ssh-agent"
+      "syncthing.service|enabled"
+    )
+    FILES=(
+      "$HOME/.gitconfig.local|[user] name and email, before install.sh links the shared .gitconfig"
+      "$HOME/.ssh/authorized_keys|keys of AstraeusNX and the phone (Termius), before 10-no-password.conf"
+      "/etc/ssh/sshd_config.d/10-no-password.conf|RUNBOOK \"Disable SSH password login\", once authorized_keys works"
+      "/usr/local/share/ca-certificates/caddy-mnemosyne.crt|RUNBOOK \"Import Caddy root certificate on a new device\" (Debian)"
+      "/usr/local/share/ca-certificates/caddy-zephyros.crt|same RUNBOOK section, the Zephyros root"
+      "/etc/apt/sources.list.d/kubernetes.list|pkgs.k8s.io repo; raise its version with a k3s minor update"
+      "/etc/apt/sources.list.d/claude-code.list|Claude Code apt repo"
+      "$HOME/.ssh/id_ed25519_claude_ro|RUNBOOK \"Set up Claude Code read-only SSH\""
+      "$HOME/.kube/config|claude-ro kubeconfig, same RUNBOOK section, Kubernetes"
+      "$HOME/.config/gitea-cli/hosts.yml|gt auth login --credential-store file, RUNBOOK \"Gitea CLI for issues\""
+      "$REPO_ROOT/.claude/settings.local.json|vault path for Claude Code, RUNBOOK \"Harden a workstation for Claude Code\""
+    )
+    CHECKS=(
+      # The image's keys carry root@clockworkpi; ssh-keygen -A names them root@<hostname>
+      "SSH host keys regenerated after flashing|pandora/README.md \"Image leftovers\"|grep -q ' root@pandora$' /etc/ssh/ssh_host_ed25519_key.pub"
+      "Xsession starts no ssh-agent of its own|no-use-ssh-agent in /etc/X11/Xsession.options, pandora/README.md \"ssh-agent\"|grep -qx no-use-ssh-agent /etc/X11/Xsession.options"
+      "LightDM starts the labwc session|autologin-session and user-session labwc in /etc/lightdm/lightdm.conf, pandora/README.md \"Desktop\"|grep -qx autologin-session=labwc /etc/lightdm/lightdm.conf && grep -qx user-session=labwc /etc/lightdm/lightdm.conf"
+      "Tailscale routes accepted|sudo tailscale set --accept-routes, pandora/README.md \"Tailscale routes\"|ip route show table 52 | grep -q '^192.168.1.10 dev tailscale0'"
+      "gt is gitea-cli, not genometools|remove genometools, install the gitea-cli .deb|dpkg -S /usr/bin/gt | grep -q '^gitea-cli:'"
+      "GTK look set in gsettings|the five gsettings lines in pandora/README.md \"Desktop\"|gsettings list-recursively org.gnome.desktop.interface | grep -cxE \"org.gnome.desktop.interface (color-scheme 'prefer-dark'|gtk-theme 'Adwaita-dark'|accent-color 'teal'|icon-theme 'Papirus-Dark'|font-name 'Inter 10')\" | grep -qx 5"
+      # Without SD_QUIRKS=1 the CM5 does not boot from SD; flashing stays a
+      # manual step (vault Pandora_Roadmap.md, "EEPROM über eine Recovery-Karte flashen")
+      "EEPROM has SD_QUIRKS=1|flash it from a recovery card, vault Pandora_Roadmap.md|rpi-eeprom-config | grep -qx SD_QUIRKS=1"
+      "a staged EEPROM update keeps SD_QUIRKS=1|don't reboot; sudo rpi-eeprom-update -r drops the staged update|[ ! -e /boot/firmware/pieeprom.upd ] || rpi-eeprom-config /boot/firmware/pieeprom.upd | grep -qx SD_QUIRKS=1"
+    )
+    ;;
   *)
-    echo "No host branch for '$HOST' in $0 yet (configured: hephaestus, boreas, zephyros, daidalos, eos)." >&2
+    echo "No host branch for '$HOST' in $0 yet (configured: hephaestus, boreas, zephyros, daidalos, eos, pandora)." >&2
     exit 2
     ;;
 esac
@@ -777,6 +860,26 @@ check_crontabs() {
   fi
 }
 
+# Runs each command with bash; prints the first output line on failure, so
+# "permission denied" is not mistaken for a wrong setting.
+check_checks() {
+  local entry desc rest hint cmd out
+  for entry in "${CHECKS[@]}"; do
+    desc="${entry%%|*}"
+    rest="${entry#*|}"
+    hint="${rest%%|*}"
+    cmd="${rest#*|}"
+    if out=$(bash -c "$cmd" 2>&1); then
+      say OK "check $desc"
+    else
+      say WRONG "check $desc" "$hint"
+      if [ -n "$out" ]; then
+        printf '        output: %s\n' "$(printf '%s\n' "$out" | head -n 1)"
+      fi
+    fi
+  done
+}
+
 echo "host-setup: $HOST, repo $REPO_ROOT"
 if [ "$APPLY" -eq 1 ]; then
   apply_packages
@@ -798,6 +901,7 @@ check_groups
 check_boot
 check_cmdline
 check_crontabs
+check_checks
 
 echo
 if [ "$PROBLEMS" -eq 0 ]; then

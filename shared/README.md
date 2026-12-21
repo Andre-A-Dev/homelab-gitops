@@ -24,7 +24,7 @@ uses it (or run from the checkout where noted).
 | `check-container-updates.sh` | Check running containers for image updates | Mnemosyne |
 | `gitea-webhook-handler.sh` | Pull repo changes and run host-specific actions | Boreas, Hephaestus, Zephyros, Daidalos, Eos |
 | `gitea-pull.sh` | Pull latest repo changes unattended (cron) | Boreas, Hephaestus, Zephyros, Daidalos, Eos |
-| `host-setup.sh` | Check what a server needs from the repo; `--apply` installs packages and links; run from the checkout | Hephaestus, Boreas, Zephyros, Daidalos, Eos |
+| `host-setup.sh` | Check what a host needs from the repo; `--apply` installs packages and links; run from the checkout | Hephaestus, Boreas, Zephyros, Daidalos, Eos, Pandora |
 | `setup-claude-ro.sh` | Provision the read-only user `claude-ro` from `ssh/claude-ro.keys`; run from the checkout with `sudo` | every server (RUNBOOK "Set up Claude Code read-only SSH") |
 | `network-quality.sh` | Measure a link's throughput, latency and stability toward the iperf3 server on Mnemosyne (`network-quality.conf`) | by hand, on the host under test |
 | `network-health.py` | This host's own network without a peer: gateway and internet latency/loss/jitter, DNS, WLAN radio, optional throughput | every server (timer, copied) |
@@ -149,12 +149,14 @@ the journal shows `cannot write`.
 
 ## host-setup.sh
 
-Lists per host what a server needs from this repo and checks it: apt
-packages, links into the checkout, configs copied out of the repo, binaries
-built from source, pip modules, systemd units (enabled or deliberately
-disabled or masked), host-local files that never enter the repo (existence
-only, never read), group membership, boot config lines, kernel command line
-words and cron jobs. Use it on an empty
+Lists per host what a server (or the workstation Pandora) needs from this
+repo and checks it: apt packages, links into the checkout, configs copied
+out of the repo, binaries built from source, pip modules, systemd units
+(enabled or deliberately disabled or masked), host-local files that never
+enter the repo (existence only, never read), group membership, boot config
+lines, kernel command line words and cron jobs. `CHECKS` adds read-only
+commands for single settings in system files (OK on exit 0, the first output
+line shown on failure); `--apply` never runs them. Use it on an empty
 host after `git clone`, and as a drift check on a running one.
 
 Not linked into `PATH`: run it from the checkout, as the login user.

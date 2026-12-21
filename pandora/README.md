@@ -145,8 +145,7 @@ broadcasts: other LAN hosts get `No route to host` for Pandora until
 Pandora itself sends them something (Tailscale still works, it connects
 outward). `shared/networkmanager/50-wifi-powersave-off.conf`, shared with
 Eos and Hephaestus, turns it off. Reachability on the LAN wins over battery
-runtime. Copied by hand until `host-setup.sh` has a `pandora)` branch
-(#149):
+runtime. `host-setup.sh --apply` copies it; by hand:
 
 ```bash
 sudo cp ~/Projects/Gitea/homelab-infra/shared/networkmanager/50-wifi-powersave-off.conf /etc/NetworkManager/conf.d/
@@ -166,7 +165,7 @@ Don't use the Pi tools "Appearance Settings" and "Screen Configuration"
 anymore: they write `rc.xml`, `themerc-override` and the kanshi config,
 which are links into this repo.
 
-Packages (by hand until `host-setup.sh` has a `pandora)` branch, #149):
+Packages (`host-setup.sh --apply` installs them; by hand):
 
 ```bash
 sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme btop fastfetch
@@ -272,10 +271,12 @@ python3 pandora/plymouth/test_render_background.py
 sh pandora/plymouth/test_splash_info.sh
 ```
 
-Install (by hand until `host-setup.sh` has a `pandora)` branch, #149). Needs
-`fonts-jetbrains-mono` (see "Desktop") and `plymouth-label` (in the
+Install: `host-setup.sh --apply` copies the files, except
+`plymouthd.conf`: the image ships one, so the check reports it as differing
+and it is copied by hand. Enabling the units and the initramfs stay manual.
+Needs `fonts-jetbrains-mono` (see "Desktop") and `plymouth-label` (in the
 image). `/etc/plymouth/plymouthd.conf` is a conffile of `plymouth`: copy
-it, never link it; dpkg keeps a changed copy across upgrades.
+it, never link it; dpkg keeps a changed copy across upgrades. By hand:
 
 ```bash
 cd ~/Projects/Gitea/homelab-infra/pandora
@@ -349,5 +350,37 @@ sudo systemd-machine-id-setup
 ```
 
 Then reboot, and on every client replace the old host key entry
-(`ssh-keygen -R <ip>`). These steps belong in a `pandora)` branch of
-`shared/scripts/host-setup.sh` (#149).
+(`ssh-keygen -R <ip>`). `host-setup.sh` checks that the host keys are new
+(their comment is `root@pandora`, the image's `root@clockworkpi`) but never
+deletes keys itself. A machine-id left from the image cannot be told apart
+from a new one: only this step guards it.
+
+## Restore a fresh card
+
+Target: under 15 minutes from flashing to `host-setup.sh` exiting 0. The
+EEPROM keeps `SD_QUIRKS=1` across cards; the check warns if it is gone
+(flashing it: vault `Pandora_Roadmap.md`).
+
+1. Flash Rex's image with Raspberry Pi Imager, without customisation (it
+   breaks the boot). First boot wizard: user, WLAN, hostname `pandora`.
+2. "Image leftovers" above, then reboot.
+3. Tailscale (repo `pkgs.tailscale.com`, `tailscale up`), then
+   "Tailscale routes".
+4. SSH keys and their distribution (vault `SSH-Verbindungen.md`), the Gitea
+   key in the web UI. Copy `ssh_config` from AstraeusNX for the `git.home`
+   alias, `sudo apt install git`, clone to `~/Projects/Gitea/homelab-infra`,
+   create `~/.gitconfig.local`.
+5. The tools from other sources (`host-setup.sh` lists them under
+   "binary" with their source): apt repos of Kubernetes and Claude Code,
+   the `gitea-cli` .deb, `promtool`, `amtool` and `flux` from GitHub.
+6. `shared/scripts/host-setup.sh --apply`, then work through every
+   `MISSING`/`WRONG` with its hint: the Node Exporter drop-in before its
+   package, `plymouthd.conf`, units, Caddy roots, gsettings, LightDM,
+   `Xsession.options`.
+7. `shared/workstations/install.sh --dry-run`, then `install.sh`; the
+   initramfs (`update-initramfs -u -k all`), reboot.
+8. Claude Code: RUNBOOK "Set up Claude Code read-only SSH" (new
+   `claude-ro` line, `setup-claude-ro.sh` on every host), kubeconfig, `gt`
+   token, `.claude/settings.local.json`.
+9. Password login off (RUNBOOK "Disable SSH password login") once the keys
+   work, then `shared/scripts/host-setup.sh` until it exits 0.

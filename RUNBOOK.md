@@ -351,7 +351,7 @@ certutil -d sql:$HOME/.pki/nssdb -A -t "CT,," -n "Caddy Local CA" -i ~/caddy-roo
 
 ## Set up or check a server (host-setup.sh)
 
-Configured hosts: Hephaestus, Boreas, Zephyros, Daidalos, Eos. Other hosts exit with code 2 until they get a host branch in the script.
+Configured hosts: Hephaestus, Boreas, Zephyros, Daidalos, Eos, and the workstation Pandora (checkout under `~/Projects/Gitea/homelab-infra`, cloned with its own Gitea key, not a deploy key; restore order in [pandora/README.md](pandora/README.md#restore-a-fresh-card)). Other hosts exit with code 2 until they get a host branch in the script.
 
 ```bash
 # Empty host: its SSH public key added in Gitea as a deploy key on
