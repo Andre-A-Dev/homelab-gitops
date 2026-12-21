@@ -194,14 +194,22 @@ sudo cp systemd/pandora-splash-info.service systemd/pandora-splash-shutdown.serv
 sudo cp plymouth/plymouthd.conf /etc/plymouth/plymouthd.conf
 sudo systemctl daemon-reload
 sudo systemctl enable pandora-splash-info pandora-splash-shutdown
-sudo update-initramfs -u
-lsinitramfs /boot/firmware/initramfs_2712 | grep -i -e jetbrains -e themes/pandora
+sudo update-initramfs -u -k all
+lsinitramfs /boot/firmware/initramfs8 | grep -i -e jetbrains -e themes/pandora
 sudo reboot
 ```
 
+`-k all`: Rex's image installs two kernels (`akrex-kernel`) and boots
+`-v8+`, since `config.txt` sets `kernel=kernel8.img` for `[pi5]`, which
+covers the CM5; the firmware then loads `initramfs8`. Plain
+`update-initramfs -u` rebuilds only the newest version (`-v8-16k+`), which
+Rex's post-update hook `clockworkpi-initramfs` copies to `initramfs_2712`,
+unused here. A kernel update builds its own initramfs, hook included.
+
 The initramfs holds a copy of the theme: after changing `plymouth/pandora/`,
-`plymouthd.conf` or the hook, copy again and run `update-initramfs -u`.
-`splash-info` and the units are read from the root file system.
+`plymouthd.conf` or the hook, copy again and run
+`update-initramfs -u -k all`. `splash-info` and the units are read from the
+root file system.
 
 Test without a reboot, as root over SSH (stopping LightDM ends the desktop
 session; plymouthd started by hand reads the theme from the root file
@@ -228,11 +236,11 @@ Rollback to Rex's theme:
 ```bash
 sudo sed -i 's/^Theme=pandora$/Theme=clockworkpi/' /etc/plymouth/plymouthd.conf
 sudo systemctl disable pandora-splash-info pandora-splash-shutdown
-sudo update-initramfs -u
+sudo update-initramfs -u -k all
 ```
 
 To remove it completely, also delete the copied files from the table under
-"Files" and run `update-initramfs -u` once more.
+"Files" and run `update-initramfs -u -k all` once more.
 
 ## Image leftovers
 
