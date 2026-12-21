@@ -488,6 +488,10 @@ case "$HOST" in
       "prometheus-node-exporter.service|enabled"
       "pandora-splash-info.service|enabled"
       "pandora-splash-shutdown.service|enabled"
+      # Image leftover listening on port 111 in every WLAN; the package stays
+      # (rpd-common needs nfs-common needs rpcbind), pandora/README.md "Image leftovers"
+      "rpcbind.service|masked"
+      "rpcbind.socket|masked"
     )
     USER_UNITS=(
       "ssh-agent.socket|enabled"       # Debian's socket, pandora/README.md "ssh-agent"
@@ -507,6 +511,7 @@ case "$HOST" in
       "$REPO_ROOT/.claude/settings.local.json|vault path for Claude Code, RUNBOOK \"Harden a workstation for Claude Code\""
       "/var/log/system-update.log|shared/README.md, Installation (or the first system-update run creates it)"
       "/etc/system-update.conf|TEXTFILE_DIR=/var/lib/prometheus/node-exporter, pandora/README.md \"System updates\""
+      "/etc/cloud/cloud-init.disabled|sudo touch /etc/cloud/cloud-init.disabled, pandora/README.md \"Image leftovers\""
     )
     CHECKS=(
       # The image's keys carry root@clockworkpi; ssh-keygen -A names them root@<hostname>

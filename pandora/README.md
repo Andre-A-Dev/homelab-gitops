@@ -474,6 +474,30 @@ Then reboot, and on every client replace the old host key entry
 deletes keys itself. A machine-id left from the image cannot be told apart
 from a new one: only this step guards it.
 
+Two services of the image stay off:
+
+```bash
+sudo systemctl mask --now rpcbind.service rpcbind.socket
+sudo touch /etc/cloud/cloud-init.disabled
+```
+
+`rpcbind` listens on port 111 on every interface, in any WLAN Pandora
+joins, and nothing here mounts NFS. The package cannot go: `rpd-common`
+depends on `nfs-common`, which depends on `rpcbind`, and removing
+`rpd-common` takes `rpd-wayland-core` and with it `labwc` and LightDM.
+`cloud-init` only did the first-boot setup; the file is its documented
+off switch. Removing the package instead would touch the netplan setup
+that NetworkManager's WLAN profiles go through. `host-setup.sh` checks
+both.
+
+The packages of the image that Pandora does not use (Chromium, VNC,
+`rpi-connect`, CUPS, the developer toolchain, Thonny, Geany, VLC and the
+small Raspberry Pi OS desktop tools) were removed on purpose. Before
+removing more: `labwc`, LightDM and most of the session are marked
+automatic and hang only on the `rpd-*` metapackages, so simulate first
+(`apt-get -s remove --autoremove ...`) and stop if one of them is in the
+list.
+
 ## Restore a fresh card
 
 Target: under 15 minutes from flashing to `host-setup.sh` exiting 0. The
