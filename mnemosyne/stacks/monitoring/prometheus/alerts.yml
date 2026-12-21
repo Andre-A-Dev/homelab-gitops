@@ -373,7 +373,8 @@ groups:
   # up only proves the exporter answered, not that it delivered anything.
   # Twice in September 2026 it answered with nothing but its own Python
   # process metrics while the scrape stayed green:
-  #   boreas   — API session expired, HTTP 401, restart fixes it
+  #   boreas   — API session expired, HTTP 401, restart fixes it;
+  #              fixed upstream in e0ff346 (re-auth before expiry and on 401)
   #   zephyros — Caddy took port 80, FTL moved to 8081, exporter kept
   #              pointing at the old port after a change of our own
   # Neither was visible to any rule here. This one watches the payload.
@@ -386,7 +387,7 @@ groups:
       severity: warning
     annotations:
       summary: "Pi-hole exporter delivers no query data"
-      description: "Scrape succeeds but no payload arrives. Check `journalctl -u pihole6-exporter`. Past causes: expired session (401, restart helps) and a port that moved out from under it."
+      description: "Scrape succeeds but no payload arrives. Check `journalctl -u pihole6-exporter`. Past causes: expired session (401; fixed upstream in e0ff346, on an older checkout a restart helps) and a port that moved out from under it."
 
   - alert: PiholeHighBlockRate
     expr: |
