@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# deploy-prompt.sh — copy prompt.sh to all servers and hook it into ~/.bashrc
-# of the login user and of root (sudo -i / sudo -s read /root/.bashrc).
+# deploy-prompt.sh — copy prompt.sh to all servers and Pandora and hook it into
+# ~/.bashrc of the login user and of root (sudo -i / sudo -s read /root/.bashrc).
 # Idempotent: re-running only updates the .prompt.sh copies, each .bashrc hook
 # is added once. sudo asks for the password once per host.
 # Run from the repo root: ./scripts/deploy-prompt.sh [host ...]
@@ -10,7 +10,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="${SCRIPT_DIR}/prompt.sh"
 USER_NAME="<user>"
 HOSTS=("$@")
-(( ${#HOSTS[@]} == 0 )) && HOSTS=(mnemosyne boreas hephaestus zephyros daidalos eos)
+(( ${#HOSTS[@]} == 0 )) && HOSTS=(mnemosyne boreas hephaestus zephyros daidalos eos pandora)
 
 # Runs on the host, once as the user and once as root (~ = that account's home)
 HOOK_SCRIPT=$(cat <<'REMOTE'
@@ -39,6 +39,13 @@ REMOTE
 ROOT_SCRIPT="install -m 0644 -o root -g root ~${USER_NAME}/.prompt.sh /root/.prompt.sh || exit 1
 ${HOOK_SCRIPT}"
 
+# Remote command that bash and fish (Pandora's login shell) both parse: base64
+# holds no shell metacharacters, printf %q would emit bash-only $'...' quoting
+remote_bash() {
+  # shellcheck disable=SC2016  # expanded by the remote shell, not here
+  printf 'bash -c "$(echo %s | base64 -d)"' "$(printf '%s' "$1" | base64 -w0)"
+}
+
 failed=()
 for h in "${HOSTS[@]}"; do
   echo "==> ${h}"
@@ -46,10 +53,9 @@ for h in "${HOSTS[@]}"; do
     echo "    copy failed" >&2
     failed+=("$h"); continue
   fi
-  # One connection with a TTY for the sudo password; %q quotes the scripts for
-  # the remote bash (login shell on all servers)
+  # One connection with a TTY for the sudo password
   if ! ssh -t "${USER_NAME}@${h}" \
-      "bash -c $(printf '%q' "$HOOK_SCRIPT") && sudo bash -c $(printf '%q' "$ROOT_SCRIPT")"; then
+      "$(remote_bash "$HOOK_SCRIPT") && sudo $(remote_bash "$ROOT_SCRIPT")"; then
     echo "    remote check failed" >&2
     failed+=("$h")
   fi

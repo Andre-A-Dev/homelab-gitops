@@ -21,6 +21,7 @@ case "${HOSTNAME,,}" in
   hephaestus) _host_color='1;38;5;214'; _host_tag='heat·home' ;;  # amber
   daidalos)   _host_color='1;38;5;112'; _host_tag='k8s·home'  ;;  # green
   eos)        _host_color='1;38;5;211'; _host_tag='desk·home' ;;  # pink (dawn)
+  pandora)    _host_color='1;38;5;208'; _host_tag='ws·mobile' ;;  # orange (bash only: root, sudo -i)
   *)          _host_color='1;38;5;250'; _host_tag='unknown'   ;;  # grey = not in list
 esac
 

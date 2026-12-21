@@ -16,7 +16,7 @@ into `~/.local/bin` as `sync-public` and `audit-repo`.
 | `audit_repo.py` | Python | Scan repo for secrets before publishing |
 | `update-hosts.sh` | Bash | Guided `system-update` run over all servers, with a Markdown report |
 | `prompt.sh` | Bash | Host-aware bash prompt for all servers (sourced, not executed) |
-| `deploy-prompt.sh` | Bash | Copy `prompt.sh` to all servers and hook it into `~/.bashrc` of the login user and root |
+| `deploy-prompt.sh` | Bash | Copy `prompt.sh` to all servers and Pandora and hook it into `~/.bashrc` of the login user and root |
 | `sync_public.py` | Python | Sync the sanitized repo into the local clone of the public mirror; linked as `sync-public` |
 | `publicignore.py`, `publiccheck.py` | Python | Blocklist and content checks shared by `export_public.py` and `sync_public.py` |
 | `ci/` | Python, sh | CI checks (`check_configs.py`, `check_env_drift.py`) and the ntfy notifier, run by the Gitea and the GitHub CI; runnable locally |
