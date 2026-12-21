@@ -446,6 +446,7 @@ case "$HOST" in
       plymouth plymouth-label                # boot splash
       syncthing syncthingtray                # vault sync (3_Homelab only, #150)
       lazygit ripgrep python3-pylsp          # Neovim, shared/workstations/dotfiles/README.md
+      aerc                                   # mail, pandora/README.md "Mail (aerc)"
       libkf6notifications6 libkf6xmlgui6 libkf6coreaddons6   # ntfyDesktop: its .deb declares no
       libkf6i18n6 libkf6widgetsaddons6 libqt6sql6-sqlite     # dependencies (pandora/README.md, ntfy)
     )
@@ -512,6 +513,8 @@ case "$HOST" in
       "/var/log/system-update.log|shared/README.md, Installation (or the first system-update run creates it)"
       "/etc/system-update.conf|TEXTFILE_DIR=/var/lib/prometheus/node-exporter, pandora/README.md \"System updates\""
       "/etc/cloud/cloud-init.disabled|sudo touch /etc/cloud/cloud-init.disabled, pandora/README.md \"Image leftovers\""
+      "$HOME/.config/aerc/accounts.conf|both mail accounts, mode 600, pandora/README.md \"Mail (aerc)\""
+      "$HOME/.config/aerc/microsoft-token|pandora/scripts/aerc_microsoft_token.py, pandora/README.md \"Mail (aerc)\""
     )
     CHECKS=(
       # The image's keys carry root@clockworkpi; ssh-keygen -A names them root@<hostname>

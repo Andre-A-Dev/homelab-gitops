@@ -28,6 +28,8 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon |
 | `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher |
 | `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications |
+| `dotfiles/aerc/aerc.conf` | `~/.config/aerc/aerc.conf` | Mail client: editor and viewer filters, no accounts, see "Mail (aerc)" |
+| `scripts/aerc_microsoft_token.py` | — (run from the checkout) | Gets the Microsoft refresh token for aerc, see "Mail (aerc)" |
 | `dotfiles/applications/obsidian.desktop` | `~/.local/share/applications/obsidian.desktop` | Obsidian in fuzzel and as handler of `obsidian://` links, see "Obsidian" |
 | `dotfiles/applications/night-light.desktop` | `~/.local/share/applications/night-light.desktop` (linked by `install.sh`) | "Night light" in fuzzel, runs `labwc/night-light`. Fuzzel starts `Exec=` without a shell, hence `sh -c` for `$HOME` |
 | `dotfiles/background/grid.png` | `~/.local/share/backgrounds/pandora-grid.png` | 40x40 background tile: graphite with a faint teal grid line |
@@ -358,6 +360,87 @@ sudo ln -sf /opt/nvim-linux-arm64/bin/nvim /usr/local/bin/nvim
 Neovim finds its runtime through the link (`/opt/nvim-linux-arm64/share`).
 lazygit, ripgrep and `python3-pylsp` come from apt (`host-setup.sh`).
 
+## Mail (aerc)
+
+aerc replaces Thunderbird (#163): it runs in foot with the shared font and
+colours, reads better on the 5" panel and is a fraction of the size. The
+package comes from Debian (`host-setup.sh`), `aerc.desktop` puts it into
+fuzzel. `dotfiles/aerc/aerc.conf` holds only settings; the two accounts
+live in `~/.config/aerc/accounts.conf`, local only and mode 600: it holds
+the Google app password.
+
+The accounts sign in differently:
+
+- **Google:** an app password (needs 2-Step Verification), created at
+  `myaccount.google.com/apppasswords`. Google revokes it when the account
+  password changes. No OAuth client, no Cloud project.
+- **Microsoft:** personal Outlook.com accounts accept only OAuth2 for IMAP
+  and SMTP since September 2024. With `token_endpoint` in the URL aerc
+  exchanges a refresh token for access tokens itself; the first refresh
+  token comes from `scripts/aerc_microsoft_token.py`. It uses
+  Thunderbird's public client ID, so no app registration of our own, but
+  that ID is Thunderbird's, not ours: Microsoft may block it for other
+  clients at any time. Then an own Entra app registration replaces it
+  (`CLIENT_ID` in the script, `client_id` in `accounts.conf`).
+  The token sits in `~/.config/aerc/microsoft-token` and reaches aerc
+  through the `*-cred-cmd` options, not inline in the URL: it contains
+  characters that would need percent-encoding there, and copying it
+  through the clipboard would leave it in cliphist's history.
+
+Set up, before the first start of aerc (without `accounts.conf` aerc
+opens its account wizard):
+
+```bash
+mkdir -p ~/.config/aerc
+pandora/scripts/aerc_microsoft_token.py --login-hint <address> ~/.config/aerc/microsoft-token
+nano ~/.config/aerc/accounts.conf   # template below
+chmod 600 ~/.config/aerc/accounts.conf
+```
+
+The script prints a sign-in URL; open it in any browser. Microsoft then
+redirects to `http://127.0.0.1/?code=…`, which fails to load: paste that
+address into the script. The code is single-use and expires within
+minutes, so it may pass through the clipboard.
+
+`accounts.conf`, with the real values in the `<…>` places. In the user part
+of a URL `@` is written `%40`; the app password without spaces:
+
+```ini
+[Google]
+source            = imaps://<user>%40gmail.com:<app password>@imap.gmail.com:993
+outgoing          = smtps://<user>%40gmail.com:<app password>@smtp.gmail.com:465
+from              = <name> <<user>@gmail.com>
+
+[Outlook]
+source            = imaps+xoauth2://<user>%40<domain>@outlook.office365.com:993?token_endpoint=https://login.microsoftonline.com/common/oauth2/v2.0/token&client_id=9e5f94bc-e8a4-4e73-b8be-63364c29d753&scope=https://outlook.office.com/IMAP.AccessAsUser.All
+source-cred-cmd   = cat ~/.config/aerc/microsoft-token
+outgoing          = smtp+xoauth2://<user>%40<domain>@smtp-mail.outlook.com:587?token_endpoint=https://login.microsoftonline.com/common/oauth2/v2.0/token&client_id=9e5f94bc-e8a4-4e73-b8be-63364c29d753&scope=https://outlook.office.com/SMTP.Send
+outgoing-cred-cmd = cat ~/.config/aerc/microsoft-token
+from              = <name> <<user>@<domain>>
+```
+
+No `copy-to`: aerc copies sent mail nowhere by default, and Gmail files
+mail sent over its SMTP server in Sent itself; Outlook.com is expected to
+do the same (unverified). If a test mail is missing there, add
+`copy-to = <Sent folder>` to that account.
+
+aerc keeps using the refresh token from the file and does not store the
+new ones Microsoft hands out. Once Microsoft stops accepting it, aerc
+reports a sign-in error for the Outlook account: run the script again.
+
+Check: both accounts list their folders, an HTML-only mail renders as text
+(`html` filter, w3m), a test mail from each account arrives and shows up
+in Sent.
+
+Thunderbird stays until aerc has been in use for a while. Then simulate
+first, as with every removal on this image ("Image leftovers"):
+
+```bash
+sudo apt-get -s remove --autoremove thunderbird
+sudo apt-get remove --autoremove thunderbird
+rm -rf ~/.thunderbird
+```
+
 ## Boot splash
 
 Own Plymouth theme `pandora` in the desktop's look (#162) instead of Rex's
@@ -524,8 +607,8 @@ EEPROM keeps `SD_QUIRKS=1` across cards; the check warns if it is gone
 7. `shared/workstations/install.sh --dry-run`, then `install.sh`; the
    initramfs (`update-initramfs -u -k all`), reboot.
 8. Claude Code: RUNBOOK "Set up Claude Code read-only SSH" (new
-   `claude-ro` line, `setup-claude-ro.sh` on every host), kubeconfig, `gt`
-   token, `.claude/settings.local.json`.
+   `claude-ro` line, `setup-claude-ro.sh` on every host and on Pandora
+   itself), kubeconfig, `gt` token, `.claude/settings.local.json`.
 9. Password login off (RUNBOOK "Disable SSH password login") once every
    client logs in to Pandora by key (the other workstations, the phone:
    the RUNBOOK's `Accepted password` check comes back empty), then
