@@ -230,9 +230,9 @@ Skills cover the recurring tasks. None of them commits or pushes. *Started by* `
 | Before a commit | [`repo-review`](.claude/skills/repo-review/) | me | Findings on the diff against these rules; read-only |
 | After a push | [`deploy-check`](.claude/skills/deploy-check/) | me or agent | What the deploy did and which manual steps remain; read-only |
 | Monthly update window | [`container-updates`](.claude/skills/container-updates/) | me or agent | Ordered plan for pending image updates, with versions and release notes; read-only |
-| Adding, retiring or auditing a host | [`host-lifecycle`](.claude/skills/host-lifecycle/) | me | Every place the host is registered |
+| Adding, retiring or auditing a host | [`host-lifecycle`](.claude/skills/host-lifecycle/) | me or agent | Every place the host is registered |
 | After a sync into this mirror | [`mirror-review`](.claude/skills/mirror-review/) | me | Leaks and sanitizer artefacts, commits that follow the private history; read-only |
-| Milestone release | [`release`](.claude/skills/release/) | me | Draft of the `CHANGELOG.md` section; I set the tags |
+| Milestone release | [`release`](.claude/skills/release/) | me or agent | Draft of the `CHANGELOG.md` section; I set the tags |
 | Working the backlog | [`issue`](.claude/skills/issue/) | me | The backlog as issues on a project board in my private Gitea: a board review (due dates, drift, next candidates), a walk through the In progress and Next columns to resume or pick one, one issue, by number or found by text, worked with its real state checked first, closed only after a verified deploy, and review findings imported as issues |
 | Periodic security review | [`security-review-live`](.claude/skills/security-review-live/) | me | Review of the running system rather than a diff: regression checks from earlier reviews plus what changed since the last one; the check list stays private |
 
