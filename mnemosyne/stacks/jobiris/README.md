@@ -86,7 +86,9 @@ stacks/jobiris/
 ├── board.py                     # Board: Flask routes, DB queries, run trigger
 ├── templates/
 │   ├── board.html               # Board UI: metrics bar, table, dark mode
-│   └── run.html                 # Live run output page
+│   ├── run.html                 # Live run output page
+│   └── map.html                 # Map of the filtered jobs (Leaflet, OSM)
+├── static/leaflet/              # Vendored Leaflet 1.9.4 (BSD-2-Clause)
 ├── search-profiles.yaml         # Search profiles (terms, radii, tiers)
 ├── Dockerfile                   # Shared image for both services
 ├── docker-compose.yml
@@ -115,7 +117,7 @@ stacks/jobiris/
 |---|---|---|
 | Search terms, radii, profiles | `search-profiles.yaml` | No |
 | Source per profile (`ba`, `eures`), EURES countries and text filter, ntfy per profile | `search-profiles.yaml` | No |
-| Board design / layout | `templates/board.html`, `templates/run.html` | No (deploy handler recreates the board) |
+| Board design / layout | `templates/board.html`, `templates/run.html`, `templates/map.html` | No (deploy handler recreates the board) |
 | ntfy topic/token | `.env` | No |
 | Schedule | `mnemosyne/systemd/jobiris/jobiris-monitor-*.timer` (`OnCalendar`), then copy and `daemon-reload` | No |
 | Archive cap | `MAX_ENTRIES` in `job-monitor.py` | No |
@@ -145,6 +147,14 @@ Web UI at `jobiris.home` with:
   jobdetail URL reuses its refnr, so the monitor won't report the job again.
   The optional description feeds the AI rating instead of the BA detail call.
   Entries can't be edited or deleted from the board.
+- **🗺 Karte** (`/map`): the jobs of the current table view (same filters
+  and saved views) on an OpenStreetMap map. One circle per location, its
+  size by job count, its colour by the most advanced status there; the
+  popup lists the jobs. Jobs without coordinates (EURES, manual entries)
+  are listed below the map. In dark mode a CSS filter darkens the tiles.
+  Leaflet is vendored in `static/leaflet/`; the browser loads the tiles
+  from `tile.openstreetmap.org` (attribution on the map, no prefetch, as
+  the OSM tile usage policy requires).
 
 Caddy site:
 

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <title>JobIris – Karte</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='leaflet/leaflet.css') }}">
+  <script src="{{ url_for('static', filename='leaflet/leaflet.js') }}"></script>
+  <style>
+    :root {
+      --bg:       #f7f7f9;
+      --bg-card:  #ffffff;
+      --fg:       #1f1f23;
+      --muted:    #6b6b76;
+      --border:   #e0e0e6;
+      --accent:   #5b4b8a;
+      --shadow:   0 1px 3px rgba(0,0,0,0.08);
+    }
+    [data-theme="dark"] {
+      --bg:       #16161e;
+      --bg-card:  #1e1e2a;
+      --fg:       #d8d8e8;
+      --muted:    #888898;
+      --border:   #2e2e3e;
+      --accent:   #9d85d4;
+      --shadow:   0 1px 3px rgba(0,0,0,0.4);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--fg);
+      margin: 0; padding: 1rem;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .header {
+      display: flex; align-items: baseline;
+      justify-content: space-between; flex-wrap: wrap;
+      gap: 0.5rem; margin-bottom: 0.8rem;
+    }
+    h1 { font-size: 1.4rem; margin: 0; }
+
+    .nav { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .nav a {
+      color: var(--muted); text-decoration: none; font-size: 0.88rem;
+      padding: 0.25rem 0.6rem; border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+    .nav a:hover, .nav a.active {
+      color: var(--accent); border-color: var(--accent);
+      background: var(--bg-card);
+    }
+
+    .theme-toggle {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 0.25rem 0.7rem;
+      font-size: 0.8rem; cursor: pointer; color: var(--muted);
+    }
+    .theme-toggle:hover { color: var(--fg); border-color: var(--accent); }
+
+    .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.6rem; }
+    .meta a { color: var(--accent); text-decoration: none; }
+
+    .legend { display: flex; gap: 0.9rem; flex-wrap: wrap;
+              font-size: 0.8rem; color: var(--muted); margin-bottom: 0.6rem; }
+    .dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%;
+           vertical-align: -0.05rem; margin-right: 0.3rem; }
+
+    #map {
+      height: 72vh; min-height: 400px;
+      border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
+    }
+    /* Dark map from the same OSM tiles: invert, then turn the hues back so
+       water stays blue. Only the tile pane: markers keep their status colours. */
+    [data-theme="dark"] .leaflet-tile-pane {
+      filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+    }
+    [data-theme="dark"] .leaflet-container { background: var(--bg); }
+
+    /* Popup: Leaflet draws it light in both themes */
+    .popup-place { font-weight: 700; margin-bottom: 0.3rem; }
+    .popup-list  { margin: 0; padding: 0; list-style: none; max-height: 16rem; overflow-y: auto; }
+    .popup-list li { margin: 0.35rem 0; }
+    .popup-list a { font-weight: 600; text-decoration: none; }
+    .popup-sub { color: #6b6b76; font-size: 0.8rem; }
+
+    .unplaced {
+      margin-top: 1rem; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.8rem 1rem; box-shadow: var(--shadow); font-size: 0.88rem;
+    }
+    .unplaced h2 { font-size: 0.95rem; margin: 0 0 0.5rem; }
+    .unplaced ul { margin: 0; padding-left: 1.1rem; }
+    .unplaced li { margin: 0.25rem 0; }
+    .unplaced a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .unplaced .sub { color: var(--muted); }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>🔍 JobIris</h1>
+    <div class="nav">
+      <a href="/{{ qs() }}">📋 Board</a>
+      <a href="/charts">📊 Charts</a>
+      <a href="/map{{ qs() }}" class="active">🗺 Karte</a>
+      <button class="theme-toggle" id="theme-btn" onclick="toggleTheme()">🌙 Dark</button>
+    </div>
+  </div>
+
+  <div class="meta">
+    {{ job_count }} {{ 'Eintrag' if job_count == 1 else 'Einträge' }}
+    an {{ points|length }} {{ 'Ort' if points|length == 1 else 'Orten' }}{% if unplaced %},
+    {{ unplaced|length }} ohne Koordinaten{% endif %}
+    {% if active_filters %}· <strong>{{ active_filters }} Filter aktiv</strong>{% endif %}
+    &mdash; Filter und Ansicht wie im <a href="/{{ qs() }}">Board</a>
+  </div>
+
+  <div class="legend">
+    {% for status, colour in colours.items() if status not in hidden_statuses %}
+      <span><span class="dot" style="background:{{ colour }}"></span>{{ status }}</span>
+    {% endfor %}
+    <span><span class="dot" style="background:#8a8a96"></span>{{ hidden_statuses|sort|join(', ') }}</span>
+    <span>Größe = Anzahl Jobs am Ort</span>
+  </div>
+
+  <div id="map"></div>
+
+  {% if unplaced %}
+  <div class="unplaced">
+    <h2>Ohne Koordinaten ({{ unplaced|length }})</h2>
+    <ul>
+      {% for job in unplaced %}
+      <li>
+        <span class="dot" style="background:{{ colours.get(job.status, '#8a8a96') }}"></span>
+        {% if job.url %}<a href="{{ job.url }}" target="_blank" rel="noopener">{{ job.title }}</a>{% else %}{{ job.title }}{% endif %}
+        <span class="sub">· {{ job.company }} · {{ job.place }} · {{ job.status }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <script id="map-data" type="application/json">{{ {"points": points, "colours": colours}|tojson }}</script>
+  <script>
+    // ------------------------------------------------------------------ //
+    // Dark mode                                                            //
+    // ------------------------------------------------------------------ //
+    const html = document.documentElement;
+    const btn  = document.getElementById('theme-btn');
+
+    function applyTheme(t) {
+      html.setAttribute('data-theme', t);
+      btn.textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
+      localStorage.setItem('jobiris-theme', t);
+    }
+    function toggleTheme() {
+      applyTheme(html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    }
+    (function(){
+      const s = localStorage.getItem('jobiris-theme');
+      if (s) applyTheme(s);
+      else if (window.matchMedia('(prefers-color-scheme: dark)').matches) applyTheme('dark');
+    })();
+
+    // ------------------------------------------------------------------ //
+    // Map: one circle per location, radius grows with the job count       //
+    // ------------------------------------------------------------------ //
+    const { points, colours } = JSON.parse(document.getElementById('map-data').textContent);
+    const GREY = '#8a8a96';
+
+    const map = L.map('map');
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    // Titles and employers come from the job APIs: built as text nodes, never as HTML
+    function popupFor(point) {
+      const box = el('div');
+      const n = point.jobs.length;
+      box.appendChild(el('div', 'popup-place', `${point.place} · ${n} ${n === 1 ? 'Job' : 'Jobs'}`));
+      const list = el('ul', 'popup-list');
+      for (const job of point.jobs) {
+        const item = el('li');
+        if (job.url && /^https?:\/\//.test(job.url)) {
+          const link = el('a', null, job.title);
+          link.href = job.url; link.target = '_blank'; link.rel = 'noopener';
+          link.style.color = colours[job.status] || GREY;
+          item.appendChild(link);
+        } else {
+          item.appendChild(el('strong', null, job.title));
+        }
+        item.appendChild(el('div', 'popup-sub', `${job.company} · ${job.status}`));
+        list.appendChild(item);
+      }
+      box.appendChild(list);
+      return box;
+    }
+
+    const markers = points.map(point => {
+      const n = point.jobs.length;
+      return L.circleMarker([point.lat, point.lon], {
+        radius: 6 + 3 * Math.sqrt(n - 1),
+        color: '#ffffff', weight: 1.5,
+        fillColor: colours[point.status] || GREY, fillOpacity: 0.85,
+      })
+        .bindTooltip(`${point.place} · ${n}`)
+        .bindPopup(popupFor(point), { maxWidth: 360 })
+        .addTo(map);
+    });
+
+    if (markers.length) {
+      map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [30, 30], maxZoom: 12 });
+    } else {
+      map.setView([51.2, 10.4], 6);  // Germany
+    }
+  </script>
+</body>
+</html>

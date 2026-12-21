@@ -14,6 +14,7 @@ WebSocket required, works through any proxy.
 Templates live in templates/ next to this file:
   templates/board.html  - main job table with metrics bar
   templates/run.html    - live run output page
+  templates/map.html    - the filtered jobs on an OpenStreetMap map
 
 Intended to run as a long-lived Docker service behind Caddy on a .home
 domain - not exposed publicly.
@@ -74,6 +75,19 @@ STATUS_OPTIONS = [
 
 # Statuses that hide jobs from the default view
 HIDDEN_STATUSES = {"Absage erhalten", "Nicht relevant", "Archiviert"}
+
+# Map: marker colour per status, the .status-* text colours of board.html
+# (the hidden statuses share one grey). A point with several jobs takes the
+# colour of the first status in this order.
+MAP_STATUS_COLOURS = {
+    "Feedback ausstehend": "#b07800",
+    "Beworben":            "#2a7a4f",
+    "Interessant":         "#1d6fae",
+    "Neu":                 "#5b4b8a",
+    "Absage erhalten":     "#8a8a96",
+    "Nicht relevant":      "#8a8a96",
+    "Archiviert":          "#8a8a96",
+}
 
 # Jobs entered by hand: profile marker (same value as MANUAL_PROFILE in
 # job-monitor.py, which exempts them from auto-archive and pruning) and tag
@@ -954,6 +968,52 @@ def run_status(run_id):
 @app.route("/charts")
 def charts():
     return render_template("charts.html")
+
+
+@app.route("/map")
+def job_map():
+    """Jobs on a map, filtered like the table (same query args). One point
+    per distinct coordinate; jobs without coordinates are listed below it."""
+    where_parts, params, _, active_filters = build_filters(request.args)
+    where_clause = ("WHERE " + " AND ".join(where_parts)) if where_parts else ""
+
+    conn = get_connection()
+    conn.create_function("PYLOWER", 1, lambda s: s.lower() if isinstance(s, str) else s)
+    rows = conn.execute(
+        f"SELECT titel, arbeitgeber, ort, land, url, status, lat, lon FROM seen_jobs "
+        f"{where_clause} ORDER BY first_seen DESC",
+        params,
+    ).fetchall()
+    conn.close()
+
+    rank = {status: i for i, status in enumerate(MAP_STATUS_COLOURS)}
+    points: dict[tuple, dict] = {}
+    unplaced = []
+    for row in rows:
+        land = row["land"] if row["land"] and row["land"] != "Deutschland" else ""
+        place = f"{row['ort']} ({land})" if land else (row["ort"] or "—")
+        job = {"title": row["titel"], "company": row["arbeitgeber"], "place": place,
+               "status": row["status"], "url": row["url"]}
+        if row["lat"] is None or row["lon"] is None:
+            unplaced.append(job)
+            continue
+        point = points.setdefault((row["lat"], row["lon"]), {
+            "lat": row["lat"], "lon": row["lon"], "place": place,
+            "status": row["status"], "jobs": [],
+        })
+        point["jobs"].append(job)
+        if rank.get(row["status"], len(rank)) < rank.get(point["status"], len(rank)):
+            point["status"] = row["status"]
+
+    return render_template(
+        "map.html",
+        points=list(points.values()),
+        unplaced=unplaced,
+        job_count=len(rows),
+        active_filters=active_filters,
+        colours=MAP_STATUS_COLOURS,
+        hidden_statuses=HIDDEN_STATUSES,
+    )
 
 
 @app.route("/api/charts")
