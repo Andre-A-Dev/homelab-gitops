@@ -23,6 +23,13 @@ EnvironmentFile=%h/.config/desk-display.env
 ExecStart=/usr/bin/python3 desk_client.py
 Restart=always
 RestartSec=5
+# Back off 5 s -> 5 min: a client that cannot start (kmsdrm not available)
+# otherwise restarts every few seconds day and night, and its tracebacks
+# push everything else out of the capped journal within hours. Only a
+# manual start or a reboot resets the counter, so the 5 min also apply to
+# rare crashes late in a boot; the deploy restart resets it.
+RestartSteps=5
+RestartMaxDelaySec=5min
 
 [Install]
 WantedBy=default.target

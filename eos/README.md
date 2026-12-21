@@ -888,7 +888,10 @@ user and restarts it with `systemctl --user` after a pull that touches
 `eos/desk-display/` or `eos/systemd/` (`daemon-reload` first for the
 latter), then checks after 5 s that it still runs. A system unit would need
 a sudoers rule for that restart, with the user name in it. Logs:
-`journalctl --user -u desk-display`.
+`journalctl --user -u desk-display`. A crashing client restarts with
+exponential backoff, 5 s up to 5 min (`RestartSteps=`), so a crash loop
+cannot flush the capped journal; a manual start, a deploy restart or a
+reboot resets the delay.
 
 Setup, once, on Eos as the login user (`host-setup.sh` checks every step):
 
