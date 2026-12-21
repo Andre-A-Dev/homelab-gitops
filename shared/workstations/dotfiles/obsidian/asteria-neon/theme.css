@@ -90,17 +90,18 @@
   --link-external-color: #468cf0;
   --link-external-color-hover: #82b4ff;
 
-  --tag-color: #a078e6;
-  --tag-color-hover: #c3a5fa;
-  --tag-background: rgba(160, 120, 230, 0.15);
-  --tag-background-hover: rgba(160, 120, 230, 0.25);
-  /* Tags violet in the graph too; Obsidian's default there is green */
-  --graph-node-tag: #a078e6;
+  /* Tags yellow: warm against the teal, apart from both link colours */
+  --tag-color: #ebc85a;
+  --tag-color-hover: #fae18c;
+  --tag-background: rgba(235, 200, 90, 0.15);
+  --tag-background-hover: rgba(235, 200, 90, 0.25);
+  /* Yellow in the graph too (Obsidian's default there is green), shared
+     with attachment nodes */
+  --graph-node-tag: #ebc85a;
 
   /* Markdown emphasis as in the Code - OSS theme and Konsole: bold in the
-     intense white, list markers violet, quotes grey italic */
+     intense white, quotes grey italic */
   --bold-color: #ebf2fa;
-  --list-marker-color: #a078e6;
   --blockquote-color: #87909e;
   --blockquote-font-style: italic;
   /* The quote callout has a fixed grey of its own (#9e9e9e) */
