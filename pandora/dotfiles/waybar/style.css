@@ -37,20 +37,21 @@ window#waybar.hidden > * {
   background: #134E4A;
 }
 
-#taskbar button {
-  color: #8A9A98;
-  background: transparent;
-  box-shadow: none;
-  padding: 0 8px;
-  border-bottom: 2px solid transparent;
+/* Padding instead of the bar's spacing: the click area of a value reaches
+   its neighbour's, so the trackball finds no gap. WLAN, CPU and BAT open
+   the same status page and form one wide target. */
+#tray,
+#custom-tailscale,
+#network,
+#temperature,
+#battery {
+  padding: 0 12px;
 }
 
-#taskbar button.active {
-  color: #D7E0DE;
-  border-bottom: 2px solid #2DD4BF;
-}
-
-#taskbar button:hover {
+#network:hover,
+#temperature:hover,
+#battery:hover,
+#clock:hover {
   background: #134E4A;
 }
 

@@ -14,7 +14,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/fish/conf.d/fastfetch-greeting.fish` | `~/.config/fish/conf.d/fastfetch-greeting.fish` (linked by `install.sh`) | Local sessions only: fastfetch with the shared config (Asteria logo) in the first terminal of a login session, no greeting in later ones. Needs the `fastfetch` package |
 | `dotfiles/labwc/autostart` | `~/.config/labwc/autostart` | Starts kanshi, swaybg, waybar, dunst, the cliphist watchers and the XDG autostart entries, see "Desktop" |
 | `dotfiles/labwc/environment` | `~/.config/labwc/environment` | Environment of the session, carried over from the Pi session, see "Desktop" |
-| `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Keybinds (see "Keybinds"), every normal window opens maximized, without a titlebar; dialogs keep one with only minimize and close; the bar popups' placement; fonts, no corner radius; right button held plus trackball scrolls |
+| `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Keybinds (see "Keybinds"), every normal window opens maximized, without a titlebar; dialogs keep one with only minimize and close; the bar popups out of the window switcher; fonts, no corner radius; right button held plus trackball scrolls |
 | `dotfiles/labwc/speak-status` | `~/.config/labwc/speak-status` (linked by `install.sh`) | Speaks the time and the battery level in English with espeak-ng; a second press stops it, `--print` prints the sentence instead. Problems show up as a notification. Needs the `espeak-ng` package |
 | `dotfiles/labwc/speak-status.conf` | `~/.config/labwc/speak-status.conf` (linked by `install.sh`) | Voice (`SPEAK_VOICE`) and speed (`SPEAK_SPEED`) of `speak-status`; takes effect with the next key press |
 | `dotfiles/labwc/clipboard-history` | `~/.config/labwc/clipboard-history` (linked by `install.sh`) | `pick` or `delete` an entry of the clipboard history in fuzzel; `Esc` or an empty history changes nothing. The two `wl-paste --watch cliphist store` lines in `autostart` keep the newest 30 entries, in plain text in `~/.cache/cliphist/db`: also copied passwords, unless the source marks them sensitive. `cliphist wipe` empties it. Needs the `cliphist` package |
@@ -22,9 +22,9 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette; large, spaced titlebar buttons for the trackball |
 | `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Right-click desktop menu: terminals, Obsidian, Homelab sites, system monitor, lock, session |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
-| `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: `PANDORA` opens fuzzel on click (start menu), open windows, tray (Syncthing Tray), Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), clock. No tooltips: details open on click |
-| `dotfiles/waybar/popup` | `~/.config/waybar/popup` | Opens or closes a foot popup under the bar: btop for WLAN, CPU and battery, a calendar for the clock; a right click on WLAN opens `nmtui connect` to switch networks (NetworkManager never leaves a connected WLAN for a preferred one on its own). Placed by the `pandora-popup-*` window rule in `rc.xml`, without a titlebar: a second click on the value, `q`, `Esc` (calendar) or Alt+F4 closes it |
-| `dotfiles/waybar/btop.conf` | `~/.config/waybar/btop.conf` | btop settings of the popups (theme `TTY` = foot's colours). `popup` runs btop on a copy in `$XDG_RUNTIME_DIR`, so btop never writes into the repo |
+| `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: `PANDORA` opens fuzzel on click (start menu), tray (Syncthing Tray), Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), time. No taskbar: every window is maximized, `Alt+Tab` switches. No gaps between the values (padding instead of spacing), so the trackball always hits one; WLAN, CPU and battery open the same status page and form one wide target. No tooltips: details open on click or key, see "Keybinds" |
+| `dotfiles/waybar/popup` | `~/.config/waybar/popup` | Opens or closes a foot page under the bar, maximized like every window: the status page (btop with CPU, battery and network) for WLAN, CPU and battery, a calendar for the time; a right click on WLAN opens `nmtui connect` to switch networks (NetworkManager never leaves a connected WLAN for a preferred one on its own). The `pandora-popup-*` window rule in `rc.xml` keeps the pages out of the window switcher. A second click or keypress, `q`, `Esc` (calendar) or Alt+F4 closes it |
+| `dotfiles/waybar/btop.conf` | `~/.config/waybar/btop.conf` | btop settings of the status page (theme `TTY` = foot's colours, CPU and network boxes). `popup` runs btop on a copy in `$XDG_RUNTIME_DIR`, so btop never writes into the repo |
 | `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon |
 | `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher, text only (no icons), fuzzy matching on names and `Keywords=` |
 | `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications |
@@ -242,10 +242,9 @@ look also move the labwc and kanshi files from `~/.dotfiles-backup/` back.
 ## Keybinds
 
 One window per screen: every normal window opens maximized (window rule in
-`rc.xml`), `Alt+Tab` switches between them. Dialogs keep their size, the bar
-popups their place. Super is `Fn+Alt` on the uConsole, so most Super keys
-have a `Ctrl+Alt` twin. `Fn+Space` belongs to the keyboard itself
-(backlight).
+`rc.xml`), `Alt+Tab` switches between them. Dialogs keep their size. Super
+is `Fn+Alt` on the uConsole, so most Super keys have a `Ctrl+Alt` twin.
+`Fn+Space` belongs to the keyboard itself (backlight).
 
 | Keys | Action | Source |
 |---|---|---|
@@ -259,6 +258,8 @@ have a `Ctrl+Alt` twin. `Fn+Space` belongs to the keyboard itself
 | `Super+Enter` or `Ctrl+Alt+T` | foot | Own |
 | `Super+Space` or `Ctrl+Alt+Space` | fuzzel | Own |
 | `Super+B` or `Ctrl+Alt+B` | Show or hide the bar | Own |
+| `Super+I` or `Ctrl+Alt+I` | Status page (btop: CPU, battery, network), again: close | Own |
+| `Super+K` or `Ctrl+Alt+K` | Calendar, again: close | Own |
 | `Super+S` or `Ctrl+Alt+S` | Speak time and battery, again: stop | Own |
 | `Super+V` or `Ctrl+Alt+V` | Clipboard history: copy an older entry back, then `Ctrl+V` | Own |
 | `Super+Shift+V` or `Ctrl+Alt+Shift+V` | Clipboard history: delete an entry | Own |
@@ -305,9 +306,7 @@ cp -r squashfs-root/usr/share/icons/hicolor ~/.local/share/icons/
 ```
 
 Obsidian's Wayland `app_id` is `md.obsidian.Obsidian` (the
-`StartupWMClass` of the `.desktop` file inside the AppImage). The
-taskbar shows `app_id`s, so a `rewrite` rule in the Waybar config shortens
-it to `obsidian` like the other names.
+`StartupWMClass` of the `.desktop` file inside the AppImage).
 
 From foot: `setsid -f obsidian`. A plain `obsidian &` dies with the
 terminal: fish passes the SIGHUP on to its background jobs. The vault is

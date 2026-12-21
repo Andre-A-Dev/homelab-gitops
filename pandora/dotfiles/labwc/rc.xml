@@ -73,6 +73,19 @@
     <keybind key="C-A-b">
       <action name="Execute" command="pkill --signal USR1 -x waybar"/>
     </keybind>
+    <!-- Status page and calendar of the bar; again: close (waybar/popup) -->
+    <keybind key="W-i">
+      <action name="Execute" command="~/.config/waybar/popup sys"/>
+    </keybind>
+    <keybind key="C-A-i">
+      <action name="Execute" command="~/.config/waybar/popup sys"/>
+    </keybind>
+    <keybind key="W-k">
+      <action name="Execute" command="~/.config/waybar/popup calendar"/>
+    </keybind>
+    <keybind key="C-A-k">
+      <action name="Execute" command="~/.config/waybar/popup calendar"/>
+    </keybind>
     <!-- Speak time and battery; a second press stops it (labwc/speak-status) -->
     <keybind key="W-s">
       <action name="Execute" command="~/.config/labwc/speak-status"/>
@@ -125,16 +138,11 @@
       <action name="Maximize"/>
     </windowRule>
     <!--
-      Bar popups (waybar/popup): border only, top right under the bar. The
-      layout is 1024x576 at scale 1.25; x = 1024 - 640 (popup width) - 8,
-      y = 34 (bar height, waybar/config.jsonc) + 8. Comes after the
-      maximize rule and undoes it.
+      Bar popups (waybar/popup): maximized like every normal window, a page
+      under the bar; out of the window switcher, since the click or key that
+      opened one closes it.
     -->
-    <windowRule identifier="pandora-popup-*" skipTaskbar="yes" skipWindowSwitcher="yes">
-      <action name="UnMaximize"/>
-      <action name="SetDecorations" decorations="border"/>
-      <action name="MoveTo" x="376" y="42"/>
-    </windowRule>
+    <windowRule identifier="pandora-popup-*" skipWindowSwitcher="yes"/>
   </windowRules>
   <!--
     A-Tab list styled like fuzzel: text only, app name and title. Size,

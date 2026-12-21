@@ -1,18 +1,18 @@
 #!/bin/sh
-# popup — opens a small foot window under Pandora's bar, or closes it.
-# Called by the bar's on-click (waybar/config.jsonc) and the desktop menu.
-# labwc's window rule for app_id pandora-popup-* places it top right without
-# a titlebar (labwc/rc.xml). A second click on the same module closes it,
-# so do q (btop, calendar), Esc (calendar) and Alt+F4; only one popup is
-# open at a time.
+# popup — opens a foot page under Pandora's bar, or closes it.
+# Called by the bar's on-click (waybar/config.jsonc), the keybinds and the
+# desktop menu (labwc/rc.xml, menu.xml). The page is maximized like every
+# normal window; labwc's window rule for app_id pandora-popup-* keeps it out
+# of the window switcher. A second click or keypress on the same popup
+# closes it, so do q (btop, calendar), Esc (calendar) and Alt+F4; only one
+# popup is open at a time.
 #
-#   popup cpu        btop: CPU graph, load, battery
-#   popup net        btop: network graph
+#   popup sys        btop: CPU graph, load, battery, network graph
 #   popup wlan       nmtui: switch to another known or visible WLAN
 #   popup calendar   three months and the time
 set -eu
 
-kind=${1:?usage: popup cpu|net|wlan|calendar}
+kind=${1:?usage: popup sys|wlan|calendar}
 app="pandora-popup-$kind"
 
 # Second click on the same module: close and stop
@@ -56,17 +56,19 @@ while True:
         break
 '
 
-# Smaller font than the terminal, so btop gets its minimum size
-set -- foot --app-id="$app" --window-size-pixels=640x360 -o 'main.font=JetBrains Mono:size=9'
+# Smaller font than the terminal (16): btop needs 80x24 cells, and the page
+# has about 1004x526 px (1024x576 at scale 1.25, minus the 34 px bar and
+# foot's padding); size 12 leaves barely 24 rows
+set -- foot --app-id="$app" -o 'main.font=JetBrains Mono:size=11'
 
 case $kind in
-  cpu|net)
+  sys)
     # btop gets a copy: it may write its config back, and the repo file is a
     # link. btop 1.3 has no option for a config file, only the directory
     # $XDG_CONFIG_HOME/btop; set it for btop alone, foot keeps its foot.ini.
-    dir="${XDG_RUNTIME_DIR:?}/pandora-btop-$kind"
+    dir="${XDG_RUNTIME_DIR:?}/pandora-btop"
     mkdir -p "$dir/btop"
-    sed "s/^shown_boxes = .*/shown_boxes = \"$kind\"/" "$HOME/.config/waybar/btop.conf" > "$dir/btop/btop.conf"
+    cp "$HOME/.config/waybar/btop.conf" "$dir/btop/btop.conf"
     exec "$@" env XDG_CONFIG_HOME="$dir" btop
     ;;
   wlan)

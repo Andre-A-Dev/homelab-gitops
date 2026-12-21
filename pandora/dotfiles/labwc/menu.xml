@@ -46,7 +46,7 @@
     </menu>
     <menu id="pandora-menu" label="Pandora">
       <item label="System monitor">
-        <action name="Execute" command="~/.config/waybar/popup cpu"/>
+        <action name="Execute" command="~/.config/waybar/popup sys"/>
       </item>
       <item label="Reconfigure labwc">
         <action name="Reconfigure"/>
