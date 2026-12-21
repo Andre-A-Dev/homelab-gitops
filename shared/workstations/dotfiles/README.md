@@ -95,3 +95,11 @@ defaults (`K`, `grn`, `gra`, `grr`, `gO`).
 
 claudecode.nvim runs the `claude` CLI in a split and connects to it like
 the VS Code extension, so the CLI's settings and sandbox apply unchanged.
+
+Prose mode: a Neovim started by Claude Code (`CLAUDECODE` set, e.g. the
+prompt editor behind `Ctrl+G` when `VISUAL` is `nvim`, as on Pandora)
+turns on spell check for German and English and completion as you type,
+from the text and both spell dictionaries (`'autocomplete'`, `kspell`).
+`Ctrl+N`/`Ctrl+P` move, `Ctrl+Y` accepts; Enter keeps the typed text
+and breaks the line.
+`]s`/`[s` jump between misspelled words, `z=` lists corrections.

@@ -12,6 +12,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/labwc/ssh-agent-environment` | `~/.config/labwc/environment.d/ssh-agent.env` (linked by `install.sh`) | Points the desktop session at the systemd `ssh-agent` with `ksshaskpass`. No `.env` suffix in the repo: `*.env` files are treated as secrets here |
 | `dotfiles/fish/conf.d/prompt-colour.fish` | `~/.config/fish/conf.d/prompt-colour.fish` (linked by `install.sh`) | Over SSH only: colours `user@host` in fish's default prompt like the bash prompt from `scripts/prompt.sh` (orange, bold) and appends its `[ws·mobile]` tag. Local sessions keep their own prompt |
 | `dotfiles/fish/conf.d/fastfetch-greeting.fish` | `~/.config/fish/conf.d/fastfetch-greeting.fish` (linked by `install.sh`) | Local sessions only: fastfetch with the shared config (Asteria logo) in the first terminal of a login session, no greeting in later ones. Needs the `fastfetch` package |
+| `dotfiles/fish/functions/claude.fish` | `~/.config/fish/functions/claude.fish` (linked by `install.sh`) | Starts Claude Code with `VISUAL=nvim`, so `Ctrl+G` writes the prompt in Neovim with spell check and word completion, see "Neovim". Only for `claude`: git prefers `VISUAL` over `EDITOR` and stays on nano |
 | `dotfiles/labwc/autostart` | `~/.config/labwc/autostart` | Starts kanshi, swaybg, waybar, dunst, the cliphist watchers and the XDG autostart entries, see "Desktop" |
 | `dotfiles/labwc/environment` | `~/.config/labwc/environment` | Environment of the session, carried over from the Pi session, see "Desktop" |
 | `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Keybinds (see "Keybinds"), every normal window opens maximized, without a titlebar; dialogs keep one with only minimize and close; the bar popups out of the window switcher; fonts, no corner radius; right button held plus trackball scrolls |
@@ -372,6 +373,14 @@ sudo ln -sf /opt/nvim-linux-arm64/bin/nvim /usr/local/bin/nvim
 
 Neovim finds its runtime through the link (`/opt/nvim-linux-arm64/share`).
 lazygit, ripgrep and `python3-pylsp` come from apt (`host-setup.sh`).
+
+Long Claude Code prompts are easier in Neovim than on the small keyboard:
+`Ctrl+G` in Claude Code opens the prompt there (`claude.fish` sets
+`VISUAL`), with the prose mode of the shared config
+(`shared/workstations/dotfiles/README.md` "Neovim"). Save and quit puts
+the text back into the prompt. The first `Ctrl+G` asks to download the German spell file into
+`~/.local/share/nvim/site/spell/`; answer yes once. Claude started from
+Neovim (`<leader>ac`) does not pass the wrapper and keeps nano.
 
 ## Mail (aerc)
 

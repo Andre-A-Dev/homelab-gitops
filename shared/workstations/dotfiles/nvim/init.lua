@@ -105,3 +105,21 @@ vim.api.nvim_create_autocmd('LspAttach', {
     end
   end,
 })
+
+-- Prose -----------------------------------------------------------------------
+-- Started by Claude Code (Ctrl+G edits the prompt in $VISUAL, which Pandora's
+-- `claude` wrapper points at nvim): spell check in German and English, and
+-- word completion as you type from the text and both spell dictionaries.
+-- VimEnter, because the spellfile plugin that offers to download the missing
+-- German dictionary loads only after init.lua.
+if vim.env.CLAUDECODE then
+  vim.api.nvim_create_autocmd('VimEnter', {
+    group = vim.api.nvim_create_augroup('user.prose', {}),
+    callback = function()
+      vim.o.spell = true
+      vim.o.spelllang = 'de,en'
+      vim.o.complete = '.^5,kspell^5'   -- at most 5 words from each source
+      vim.o.autocomplete = true
+    end,
+  })
+end
