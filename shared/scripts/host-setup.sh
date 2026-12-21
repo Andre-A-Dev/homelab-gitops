@@ -450,6 +450,7 @@ case "$HOST" in
       libkf6notifications6 libkf6xmlgui6 libkf6coreaddons6   # ntfyDesktop: its .deb declares no
       libkf6i18n6 libkf6widgetsaddons6 libqt6sql6-sqlite     # dependencies (pandora/README.md, ntfy)
       libfuse2t64 zlib1g-dev                 # Obsidian AppImage; -dev for the unversioned libz.so (pandora/README.md, Obsidian)
+      fonts-hack                             # code font of the Obsidian theme Asteria Neon
     )
     LINKS=(
       "shared/scripts/system-update.sh|/usr/local/bin/system-update"   # pandora/README.md "System updates"

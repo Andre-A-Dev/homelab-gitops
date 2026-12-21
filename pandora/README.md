@@ -313,6 +313,10 @@ terminal: fish passes the SIGHUP on to its background jobs. The vault is
 `~/Documents/ObsidianVault/Main`, synced by Syncthing (`3_Homelab` only,
 #150).
 
+The theme Asteria Neon (`shared/workstations/dotfiles/obsidian/`) sets
+code in Hack, so `host-setup.sh` installs `fonts-hack` next to JetBrains
+Mono. Without it Obsidian falls back to its default monospace font.
+
 ## ntfy
 
 Pandora receives ntfy notifications with ntfyDesktop, like the other
