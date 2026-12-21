@@ -87,6 +87,7 @@
       "ssh daidalos-ro *",
       "ssh zephyros-ro *",
       "ssh eos-ro *",
+      "ssh pandora-ro *",
       "kubectl get *",
       "kubectl describe *",
       "kubectl logs *",

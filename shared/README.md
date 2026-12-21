@@ -25,7 +25,7 @@ uses it (or run from the checkout where noted).
 | `gitea-webhook-handler.sh` | Pull repo changes and run host-specific actions | Boreas, Hephaestus, Zephyros, Daidalos, Eos |
 | `gitea-pull.sh` | Pull latest repo changes unattended (cron) | Boreas, Hephaestus, Zephyros, Daidalos, Eos |
 | `host-setup.sh` | Check what a host needs from the repo; `--apply` installs packages and links; run from the checkout | Hephaestus, Boreas, Zephyros, Daidalos, Eos, Pandora |
-| `setup-claude-ro.sh` | Provision the read-only user `claude-ro` from `ssh/claude-ro.keys`; run from the checkout with `sudo` | every server (RUNBOOK "Set up Claude Code read-only SSH") |
+| `setup-claude-ro.sh` | Provision the read-only user `claude-ro` from `ssh/claude-ro.keys`; run from the checkout with `sudo` | every server and Pandora (RUNBOOK "Set up Claude Code read-only SSH") |
 | `network-quality.sh` | Measure a link's throughput, latency and stability toward the iperf3 server on Mnemosyne (`network-quality.conf`) | by hand, on the host under test |
 | `network-health.py` | This host's own network without a peer: gateway and internet latency/loss/jitter, DNS, WLAN radio, optional throughput | every server (timer, copied) |
 | `wlan-relink.sh` | Reactivate the WLAN connection when the gateway RTT stays slow after a roam | Eos, Hephaestus (service, copied) |

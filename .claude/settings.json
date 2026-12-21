@@ -5,7 +5,9 @@
       "Bash(ssh boreas-ro *)",
       "Bash(ssh hephaestus-ro *)",
       "Bash(ssh daidalos-ro *)",
-      "Bash(ssh zephyros-ro *)"
+      "Bash(ssh zephyros-ro *)",
+      "Bash(ssh eos-ro *)",
+      "Bash(ssh pandora-ro *)"
     ],
     "deny": [
       "Bash(ssh mnemosyne *)",
@@ -17,6 +19,8 @@
       "Bash(ssh boreas-ts *)",
       "Bash(ssh hephaestus-ts *)",
       "Bash(ssh daidalos-ts *)",
+      "Bash(ssh eos-ts *)",
+      "Bash(ssh pandora-ts *)",
       "Bash(ssh git.home *)",
       "Bash(ssh-add *)",
       "Read(./**/.env)",

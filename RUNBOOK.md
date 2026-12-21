@@ -400,11 +400,11 @@ printf 'from="%s/32" %s\n' (tailscale ip -4) (cut -d' ' -f1-3 ~/.ssh/id_ed25519_
 
 After the next login: `echo $SSH_AUTH_SOCK` shows `/run/user/<uid>/ssh-agent.socket`. Then restart the agent once with `systemctl --user restart ssh-agent.service`: an agent started before step 3 lacks `SSH_ASKPASS` and refuses every confirm, and keys it already holds stay usable without confirm. Afterwards the first `ssh <host>` per key asks for the passphrase, every further one opens a Yes/No confirm dialog. A second passphrase prompt with `agent refused operation` instead means the agent still runs with the old environment.
 
-The `-ro` aliases verify host keys against the LAN entry in `known_hosts` (`HostKeyAlias`), so connect once to every LAN host via its admin alias (`ssh <host> true`) before the first `-ro` login. Zephyros is reached via Tailscale only and needs its admin alias once as well. In VS Code the passphrase prompt appears as an input box at the top of the window, not as a KDE dialog.
+The `-ro` aliases verify host keys against the LAN entry in `known_hosts` (`HostKeyAlias`), so connect once to every LAN host via its admin alias (`ssh <host> true`) before the first `-ro` login. Zephyros and Pandora are reached via Tailscale only and need their admin alias once as well (`zephyros`, `pandora-ts`). In VS Code the passphrase prompt appears as an input box at the top of the window, not as a KDE dialog.
 
 ### On every host (after each change to `claude-ro.keys`)
 
-Mnemosyne, Boreas, Hephaestus, Zephyros, Daidalos and Eos, once the push has been pulled:
+Mnemosyne, Boreas, Hephaestus, Zephyros, Daidalos, Eos, and the workstation Pandora with its checkout under `~/Projects/Gitea/homelab-infra`, once the push has been pulled:
 
 ```bash
 sudo ~/homelab-infra/shared/scripts/setup-claude-ro.sh --dry-run
