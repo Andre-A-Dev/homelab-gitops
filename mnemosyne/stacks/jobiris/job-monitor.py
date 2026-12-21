@@ -59,6 +59,52 @@ COUNTRY_NAMES = {
     "dk": "Dänemark",
 }
 
+# Geocoding of EURES jobs, which carry no coordinates. Nominatim usage policy:
+# at most 1 request/s, an own User-Agent, results cached (the cache is
+# seen_jobs itself, see geocode_eures_location). Results are ODbL.
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+NOMINATIM_USER_AGENT = "JobIris/1.0 (private homelab job board)"
+NOMINATIM_DELAY = 1.0
+# Austrian EURES jobs carry only a NUTS-3 region; it is geocoded as the
+# region's main town. Codes from the Eurostat NUTS classification.
+AT_NUTS3_TOWNS = {
+    "AT111": "Oberpullendorf",            # Mittelburgenland
+    "AT112": "Eisenstadt",                # Nordburgenland
+    "AT113": "Oberwart",                  # Südburgenland
+    "AT121": "Amstetten",                 # Mostviertel-Eisenwurzen
+    "AT122": "Wiener Neustadt",           # Niederösterreich-Süd
+    "AT123": "St. Pölten",                # Sankt Pölten
+    "AT124": "Krems an der Donau",        # Waldviertel
+    "AT125": "Mistelbach",                # Weinviertel
+    "AT126": "Korneuburg",                # Wiener Umland/Nordteil
+    "AT127": "Mödling",                   # Wiener Umland/Südteil
+    "AT130": "Wien",                      # Wien
+    "AT211": "Klagenfurt am Wörthersee",  # Klagenfurt-Villach
+    "AT212": "Spittal an der Drau",       # Oberkärnten
+    "AT213": "Wolfsberg",                 # Unterkärnten
+    "AT221": "Graz",                      # Graz
+    "AT222": "Liezen",                    # Liezen
+    "AT223": "Leoben",                    # Östliche Obersteiermark
+    "AT224": "Weiz",                      # Oststeiermark
+    "AT225": "Leibnitz",                  # West- und Südsteiermark
+    "AT226": "Judenburg",                 # Westliche Obersteiermark
+    "AT311": "Ried im Innkreis",          # Innviertel
+    "AT312": "Linz",                      # Linz-Wels
+    "AT313": "Freistadt",                 # Mühlviertel
+    "AT314": "Steyr",                     # Steyr-Kirchdorf
+    "AT315": "Vöcklabruck",               # Traunviertel
+    "AT321": "Tamsweg",                   # Lungau
+    "AT322": "Sankt Johann im Pongau",    # Pinzgau-Pongau
+    "AT323": "Salzburg",                  # Salzburg und Umgebung
+    "AT331": "Reutte",                    # Außerfern
+    "AT332": "Innsbruck",                 # Innsbruck
+    "AT333": "Lienz",                     # Osttirol
+    "AT334": "Imst",                      # Tiroler Oberland
+    "AT335": "Kufstein",                  # Tiroler Unterland
+    "AT341": "Bludenz",                   # Bludenz-Bregenzer Wald
+    "AT342": "Dornbirn",                  # Rheintal-Bodenseegebiet
+}
+
 DEFAULT_CONFIG = Path(__file__).resolve().parent / "search-profiles.yaml"
 DEFAULT_DB = Path("/mnt/vault/jobiris/seen_jobs.db")
 DEFAULT_LOG_FILE = Path("/mnt/vault/jobiris/jobiris.log")
@@ -607,7 +653,7 @@ def normalize_eures_job(jv: dict, country: str) -> dict:
         "ort": ort,
         "land": _country_name(land_code),
         "url": EURES_PORTAL_URL.format(id=jv["id"]),
-        "lat": None,  # EURES has region codes, no coordinates
+        "lat": None,  # EURES has no coordinates: add_eures_detail geocodes
         "lon": None,
         "distance_home_km": None,
         "distance_home": None,
@@ -647,14 +693,86 @@ def _format_eures_salary(salaries: list) -> tuple[str | None, int | None]:
     return None, None
 
 
-def add_eures_detail(job: dict) -> None:
-    """Fill city and salary of a new EURES job from the detail endpoint.
-    A failed call keeps the search fields; the rating then reads the text."""
+def eures_profile(detail: dict) -> dict:
+    """The vacancy profile of a detail response in its preferred language."""
+    profiles = detail.get("jvProfiles") or {}
+    return profiles.get(detail.get("preferredLanguage")) or next(iter(profiles.values()), {})
+
+
+_last_nominatim_call = 0.0
+
+
+def _nominatim(params: dict) -> tuple[float, float] | None:
+    """(lat, lon) of the first hit of a structured Nominatim query, or None.
+    Keeps NOMINATIM_DELAY between requests, whichever caller sends them."""
+    global _last_nominatim_call
+    wait = _last_nominatim_call + NOMINATIM_DELAY - time.monotonic()
+    if wait > 0:
+        time.sleep(wait)
+    _last_nominatim_call = time.monotonic()
+    try:
+        resp = requests.get(
+            NOMINATIM_URL,
+            params={**params, "format": "jsonv2", "limit": 1},
+            headers={"User-Agent": NOMINATIM_USER_AGENT},
+            timeout=REQUEST_TIMEOUT,
+        )
+        resp.raise_for_status()
+        hits = resp.json()
+        return (float(hits[0]["lat"]), float(hits[0]["lon"])) if hits else None
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
+        log.warning("Nominatim request failed (%s): %s", params, exc)
+        return None
+
+
+def locate_eures_job(conn: sqlite3.Connection, job: dict, locations: list,
+                     home_lat, home_lon) -> bool:
+    """Set lat, lon and the home distance of an EURES job from the location
+    its ort names. Coordinates come from an earlier job with the same land and
+    place, else from Nominatim: postcode first, then town. Austrian jobs have
+    only a NUTS-3 region, geocoded as its main town. Returns True if placed."""
+    if not locations:
+        return False
+    location = next((loc for loc in locations if loc.get("cityName")), locations[0])
+    country = (location.get("countryCode") or "").lower()
+    region = (location.get("region") or "").upper()
+    postcode = location.get("postalCode")
+    town = location.get("cityName") or AT_NUTS3_TOWNS.get(region)
+    place = location.get("cityName") or region  # the ort of the job, without "(+N more)"
+    if not country or not (town or postcode):
+        log.warning("EURES location without town or postcode (country=%r, region=%r), "
+                    "left without coordinates: %s", country, region, job.get("titel"))
+        return False
+
+    row = conn.execute(
+        "SELECT lat, lon FROM seen_jobs WHERE land IS ? AND (ort = ? OR ort LIKE ? || ' (+%') "
+        "AND lat IS NOT NULL AND lon IS NOT NULL LIMIT 1",
+        (job.get("land"), place, place),
+    ).fetchone()
+    coords = (row[0], row[1]) if row else None
+    if coords is None and postcode:
+        coords = _nominatim({"postalcode": postcode, "country": country})
+    if coords is None and town:
+        coords = _nominatim({"city": town, "country": country})
+    if coords is None:
+        log.warning("No coordinates for %s/%s/%s: %s", country, postcode, town, job.get("titel"))
+        return False
+
+    job["lat"], job["lon"] = coords
+    if home_lat and home_lon:
+        job["distance_home_km"] = _haversine_km(home_lat, home_lon, *coords)
+        job["distance_home"] = f"{job['distance_home_km']} km"
+    return True
+
+
+def add_eures_detail(job: dict, conn: sqlite3.Connection, home_lat, home_lon) -> None:
+    """Fill city, coordinates and salary of a new EURES job from the detail
+    endpoint. A failed call keeps the search fields; the rating then reads
+    the text."""
     detail = fetch_eures_detail(job["_eures_id"])
     if not detail:
         return
-    profiles = detail.get("jvProfiles") or {}
-    profile = profiles.get(detail.get("preferredLanguage")) or next(iter(profiles.values()), {})
+    profile = eures_profile(detail)
 
     locations = profile.get("locations") or []
     cities = [loc.get("cityName") for loc in locations if loc.get("cityName")]
@@ -662,6 +780,7 @@ def add_eures_detail(job: dict) -> None:
         job["ort"] = cities[0]
         if len(locations) > 1:
             job["ort"] = f"{cities[0]} (+{len(locations) - 1} more)"
+    locate_eures_job(conn, job, locations, home_lat, home_lon)
 
     salaries = (profile.get("offeredRemunerationPackage") or {}).get("salaries") or []
     job["salary"], job["salary_from"] = _format_eures_salary(salaries)
@@ -853,7 +972,7 @@ def run(config: dict, conn: sqlite3.Connection, schedule: str, dry_run: bool) ->
                             continue
                         seen_this_run.add(job["refnr"])
                         if job.get("_eures_id"):
-                            add_eures_detail(job)
+                            add_eures_detail(job, conn, home_lat, home_lon)
                             time.sleep(REQUEST_DELAY)
                         job["_tag"] = tag
                         # First term that found the job; later matches are deduped

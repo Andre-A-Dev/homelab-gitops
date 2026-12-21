@@ -150,8 +150,8 @@ Web UI at `jobiris.home` with:
 - **🗺 Karte** (`/map`): the jobs of the current table view (same filters
   and saved views) on an OpenStreetMap map. One circle per location, its
   size by job count, its colour by the most advanced status there; the
-  popup lists the jobs. Jobs without coordinates (EURES, manual entries)
-  are listed below the map. In dark mode a CSS filter darkens the tiles.
+  popup lists the jobs. Jobs without coordinates (manual entries, EURES
+  jobs that could not be geocoded) are listed below the map. In dark mode a CSS filter darkens the tiles.
   Leaflet is vendored in `static/leaflet/`; the browser loads the tiles
   from `tile.openstreetmap.org` (attribution on the map, no prefetch, as
   the OSM tile usage policy requires).
@@ -225,11 +225,23 @@ Tested 2026-12-13:
   salary (amount, currency, `month` or no interval). Only EUR amounts without
   a monthly interval go into `salary_from`, so the salary sort stays
   comparable.
-- No coordinates, so no distance. The country goes into the `land` column
+- The country goes into the `land` column
   (BA jobs: `adresse.land`); the board shows it outside Germany, the search
   box and the location filter match it ("Österreich, Schweiz",
   "-Deutschland"), and the rating gets it as `Country`. Austrian jobs carry no city, only a NUTS code
   such as `AT130`.
+- **Geocoding**: EURES has no coordinates. The detail's first location is
+  geocoded once per new job with Nominatim (`nominatim.openstreetmap.org`),
+  structured query by postcode and country, then by town; Austrian NUTS-3
+  codes map to their region's main town (`AT_NUTS3_TOWNS` in
+  `job-monitor.py`). An earlier job with the same `land` and `ort` serves as
+  the cache, so each place is looked up once. Requests keep 1 s apart and
+  send their own User-Agent, as the Nominatim usage policy requires. This
+  fills `lat`, `lon` and the home distance, so EURES jobs show on the map
+  and in the distance filters. A place Nominatim does not find, or an
+  unknown NUTS code, stays without coordinates and logs a warning. The
+  results (ODbL) stay in the private database. Jobs stored before
+  geocoding: `backfill_coords.py` (run instructions in its header).
 - Employer names are often missing or "siehe Beschreibung". For those jobs
   the monitor looks for the `ignore_employers` terms as whole words in the
   description and only flags a hit (`ANÜ? (Beschreibung): …`), because a
