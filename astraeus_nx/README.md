@@ -31,8 +31,8 @@ flatpak install flathub com.prusa3d.PrusaSlicer//stable
 ```
 
 Profiles live in `~/.var/app/com.prusa3d.PrusaSlicer/config/PrusaSlicer/`.
-`flatpak update` updates it; `sysup` does not touch Flatpaks. The Flatpak
-owns the `prusaslicer://` URL scheme used by the browser sign-in.
+`sysup` updates it with the other Flatpaks. The Flatpak owns the
+`prusaslicer://` URL scheme used by the browser sign-in.
 
 Pre-releases come from `flathub-beta` under the same app ID. Only the
 current branch gets a menu entry (`man flatpak-make-current`), so a beta
