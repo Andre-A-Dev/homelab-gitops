@@ -8,15 +8,25 @@ the bar's labels. A click on BAT opens the system monitor, on WLAN nmtui
 that cannot be read shows "unknown" instead of failing the whole menu,
 because labwc would show an empty submenu and no error.
 
+With --fuzzel it is the bar picker (Super+P, rc.xml): the bar's modules
+as rows in fuzzel, so Tab and Shift+Tab move through them. Enter acts like
+a click on the module, Alt+1 (fuzzel's custom-1) like a right click, the
+same commands as waybar/config.jsonc. Esc changes nothing.
+
     menu-status            print the pipe menu
+    menu-status --fuzzel   pick a module of the bar in fuzzel
 """
 
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
 BAT = Path("/sys/class/power_supply/axp20x-battery")
+# The bar's temperature module reads thermal zone 0
+TEMP = Path("/sys/class/thermal/thermal_zone0/temp")
 UNKNOWN = "unknown"
 POPUP = "~/.config/waybar/popup"
 
@@ -61,18 +71,19 @@ def battery() -> str:
     return text
 
 
-def wlan() -> tuple[str, str]:
-    """(SSID, IPv4) of the active WLAN; -e no keeps ':' in the SSID."""
-    ssid = ""
-    for line in run("nmcli", "-t", "-e", "no", "-f", "ACTIVE,SSID", "device", "wifi", "list", "--rescan", "no"):
+def wlan() -> tuple[str, str, str]:
+    """(SSID, signal in %, IPv4) of the active WLAN; -e no keeps ':' in the
+    SSID, which comes last so a ':' in it survives the split."""
+    ssid = signal = ""
+    for line in run("nmcli", "-t", "-e", "no", "-f", "ACTIVE,SIGNAL,SSID", "device", "wifi", "list", "--rescan", "no"):
         if line.startswith("yes:"):
-            ssid = line[4:]
+            _, signal, ssid = line.split(":", 2)
             break
     ip = ""
     for line in run("ip", "-4", "-o", "addr", "show", "dev", "wlan0", "scope", "global"):
         ip = line.split()[3].split("/")[0]
         break
-    return ssid or UNKNOWN, ip or UNKNOWN
+    return ssid or UNKNOWN, signal, ip or UNKNOWN
 
 
 def uptime() -> str:
@@ -81,6 +92,18 @@ def uptime() -> str:
     except (OSError, ValueError, IndexError):
         return UNKNOWN
     return duration(seconds / 3600)
+
+
+def temperature() -> str:
+    try:
+        return f"{round(int(TEMP.read_text()) / 1000)}°C"
+    except (OSError, ValueError):
+        return UNKNOWN
+
+
+def tailscale_up() -> bool:
+    """The bar's test: `tailscale status` fails while Tailscale is down."""
+    return bool(run("tailscale", "status", "--peers=false"))
 
 
 def item(label: str, command: str = "") -> str:
@@ -97,11 +120,73 @@ def copy(value: str) -> str:
     return "" if value in (UNKNOWN, "down") else f"wl-copy {value}"
 
 
+def notify(message: str) -> None:
+    """Report a problem: a keybind starts the picker, nobody sees stderr."""
+    print(f"menu-status: {message}", file=sys.stderr)
+    try:
+        subprocess.run(["notify-send", "menu-status", message], timeout=2, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def picker() -> int:
+    popup = os.path.expanduser(POPUP)
+    ssid, signal, ip = wlan()
+    ts = next(iter(run("tailscale", "ip", "-4")), "")
+    # (label, detail, click, right click), in the bar's order; the tray is
+    # left out: its icons are only reachable over D-Bus (StatusNotifierItem)
+    rows = [
+        # labwc has no IPC for ShowMenu: press its keybind like the bar does
+        ("PANDORA", "desktop menu",
+         ["wtype", "-M", "ctrl", "-M", "alt", "-k", "m", "-m", "alt", "-m", "ctrl"], ["fuzzel"]),
+        ("TS up" if tailscale_up() else "TS down", ts or UNKNOWN,
+         ["wl-copy", ts] if ts else None, None),
+        (f"WLAN {signal}%" if signal else "WLAN", f"{ssid} · {ip}",
+         [popup, "sys"], [popup, "wlan"]),
+        (f"CPU {temperature()}", "", [popup, "sys"], None),
+        ("BAT", battery(), [popup, "sys"], None),
+        (time.strftime("%H:%M"), time.strftime("%a %d %b"), [popup, "calendar"], None),
+    ]
+    lines = "\n".join(f"{label:<10} {detail}".rstrip() for label, detail, _, _ in rows)
+    try:
+        # --index: the row's number comes back, not its text. stderr stays
+        # free: a failed start (no Wayland) exits 1 and only says why there
+        result = subprocess.run(
+            ["fuzzel", "--dmenu", "--index", "--anchor", "top-right",
+             "--lines", str(len(rows)), "--prompt", "bar> "],
+            input=lines, stdout=subprocess.PIPE, text=True, check=False,
+        )
+    except OSError as err:
+        notify(f"cannot start fuzzel: {err}")
+        return 1
+    # 0: Enter, 10: custom-1 (Alt+1); anything else is Esc or no match
+    if result.returncode not in (0, 10):
+        return 0
+    try:
+        index = int(result.stdout.strip())
+    except ValueError:
+        return 0
+    if not 0 <= index < len(rows):
+        return 0
+    command = rows[index][2 if result.returncode == 0 else 3]
+    if command is None:
+        return 0
+    try:
+        # Own session: the popup or the menu outlives the picker
+        subprocess.Popen(command, start_new_session=True)
+    except OSError as err:
+        notify(f"cannot run {command[0]}: {err}")
+        return 1
+    return 0
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--fuzzel"]:
+        return picker()
     if len(sys.argv) > 1:
         print(__doc__.strip(), file=sys.stderr)
         return 0 if sys.argv[1] in ("-h", "--help") else 2
-    ssid, ip = wlan()
+    ssid, _, ip = wlan()
     ts = next(iter(run("tailscale", "ip", "-4")), "down")
     # "_" marks the letter in labwc; a literal one is doubled
     lines = [

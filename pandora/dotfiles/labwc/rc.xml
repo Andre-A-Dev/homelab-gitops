@@ -128,6 +128,13 @@
     <keybind key="C-A-k">
       <action name="Execute" command="~/.config/waybar/popup calendar"/>
     </keybind>
+    <!-- Bar picker: the bar's modules in fuzzel, Tab moves (labwc/menu-status) -->
+    <keybind key="W-p">
+      <action name="Execute" command="~/.config/labwc/menu-status --fuzzel"/>
+    </keybind>
+    <keybind key="C-A-p">
+      <action name="Execute" command="~/.config/labwc/menu-status --fuzzel"/>
+    </keybind>
     <!-- Speak time and battery; a second press stops it (labwc/speak-status) -->
     <keybind key="W-s">
       <action name="Execute" command="~/.config/labwc/speak-status"/>
