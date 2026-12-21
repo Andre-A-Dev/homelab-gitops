@@ -20,6 +20,7 @@
       "Read(~/.mozilla/**)",
       "Read(~/.thunderbird/**)",
       "Read(~/.config/Bitwarden/**)",
+      "Read(~/.config/gitea-cli/credentials/**)",
       "Edit(~/.config/**)",
       "Edit(~/.local/**)",
       "Edit(~/.ssh/**)",
