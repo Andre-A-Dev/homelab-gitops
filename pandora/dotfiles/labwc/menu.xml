@@ -26,9 +26,6 @@
     <item label="Mail (aerc)">
       <action name="Execute" command="foot aerc"/>
     </item>
-    <item label="Launche_r">
-      <action name="Execute" command="fuzzel"/>
-    </item>
 
     <separator label="GO"/>
     <!-- labwc's own window list, under the bar like this menu -->
@@ -89,25 +86,30 @@
       </item>
     </menu>
 
+    <!--
+      At 14 px with padding 5 an entry is about 35 px high, a heading 29:
+      12 entries and 3 headings fit the 542 px under the bar. A new entry
+      goes into a submenu, or the menu runs off the screen.
+    -->
     <separator label="SYSTEM"/>
-    <!-- Battery, WLAN, IPs and uptime, read each time the submenu opens -->
+    <!--
+      Battery, WLAN, IPs and uptime, read each time the submenu opens; BAT
+      opens the system monitor, WLAN nmtui, an IP is copied (menu-status)
+    -->
     <menu id="status-menu" label="Stat_us" execute="~/.config/labwc/menu-status"/>
-    <item label="System mon_itor">
-      <action name="Execute" command="~/.config/waybar/popup sys"/>
-    </item>
-    <item label="Calendar">
-      <action name="Execute" command="~/.config/waybar/popup calendar"/>
-    </item>
-    <item label="Network (nmtui)">
-      <action name="Execute" command="~/.config/waybar/popup wlan"/>
-    </item>
-    <item label="Ni_ght light">
-      <action name="Execute" command="~/.config/labwc/night-light"/>
-    </item>
     <item label="Show _desktop">
       <action name="ToggleShowDesktop"/>
     </item>
-    <menu id="maintenance-menu" label="M_aintenance">
+    <menu id="extras-menu" label="E_xtras">
+      <item label="Night light">
+        <action name="Execute" command="~/.config/labwc/night-light"/>
+      </item>
+      <item label="Calendar">
+        <action name="Execute" command="~/.config/waybar/popup calendar"/>
+      </item>
+      <item label="Launcher">
+        <action name="Execute" command="fuzzel"/>
+      </item>
       <item label="Reconfigure labwc">
         <action name="Reconfigure"/>
       </item>
@@ -118,8 +120,6 @@
         <action name="Execute" command="konsole"/>
       </item>
     </menu>
-
-    <separator/>
     <item label="Lock">
       <action name="Execute" command="swaylock -f -c 0B1011 --inside-color 0A0E0F --ring-color 2DD4BF --key-hl-color D7E0DE --line-color 0A0E0F --text-color D7E0DE"/>
     </item>

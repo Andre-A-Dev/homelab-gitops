@@ -196,8 +196,8 @@
       <size>11</size>
     </font>
     <!--
-      Desktop menu: entries one size below fuzzel, so the 17 entries and 3
-      headings fit the 542 px under the bar; headings small and bold
+      Desktop menu: entries one size below fuzzel, headings small and bold;
+      how many fit under the bar: see menu.xml
     -->
     <font place="MenuItem">
       <name>JetBrains Mono</name>

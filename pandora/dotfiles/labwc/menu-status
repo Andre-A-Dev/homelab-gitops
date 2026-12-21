@@ -3,7 +3,8 @@
 
 A labwc pipe menu (labwc-menu(5)): labwc runs it each time the submenu
 opens and shows the XML it prints. Battery, WLAN, both IPs and uptime, in
-the bar's labels. A click on an address copies it with wl-copy. A value
+the bar's labels. A click on BAT opens the system monitor, on WLAN nmtui
+(waybar/popup), on an address copies it with wl-copy. A value
 that cannot be read shows "unknown" instead of failing the whole menu,
 because labwc would show an empty submenu and no error.
 
@@ -17,6 +18,7 @@ from xml.sax.saxutils import quoteattr
 
 BAT = Path("/sys/class/power_supply/axp20x-battery")
 UNKNOWN = "unknown"
+POPUP = "~/.config/waybar/popup"
 
 
 def run(*cmd: str) -> list[str]:
@@ -81,13 +83,18 @@ def uptime() -> str:
     return duration(seconds / 3600)
 
 
-def item(label: str, copy: str = "") -> str:
-    if not copy or copy == UNKNOWN:
+def item(label: str, command: str = "") -> str:
+    if not command:
         return f"  <item label={quoteattr(label)}/>"
     return (
         f"  <item label={quoteattr(label)}>"
-        f"<action name=\"Execute\" command={quoteattr('wl-copy ' + copy)}/></item>"
+        f"<action name=\"Execute\" command={quoteattr(command)}/></item>"
     )
+
+
+def copy(value: str) -> str:
+    """wl-copy command for a value, none for a missing one."""
+    return "" if value in (UNKNOWN, "down") else f"wl-copy {value}"
 
 
 def main() -> int:
@@ -99,10 +106,10 @@ def main() -> int:
     # "_" marks the letter in labwc; a literal one is doubled
     lines = [
         "<openbox_pipe_menu>",
-        item(f"BAT   {battery()}"),
-        item(f"WLAN  {ssid.replace('_', '__')}"),
-        item(f"IP    {ip}", ip),
-        item(f"TS    {ts}", ts if ts != "down" else ""),
+        item(f"BAT   {battery()}", POPUP + " sys"),
+        item(f"WLAN  {ssid.replace('_', '__')}", POPUP + " wlan"),
+        item(f"IP    {ip}", copy(ip)),
+        item(f"TS    {ts}", copy(ts)),
         item(f"UP    {uptime()}"),
         "</openbox_pipe_menu>",
     ]
