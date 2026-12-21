@@ -440,7 +440,7 @@ case "$HOST" in
       python3-yaml python3-jinja2            # scripts/ci/check_configs.py
       docker-cli docker-compose              # client only: compose config needs no daemon
       ksshaskpass                            # agent confirm dialog; without recommends (no KDE)
-      waybar fuzzel foot btop fastfetch espeak-ng   # desktop, pandora/README.md
+      waybar fuzzel foot btop fastfetch espeak-ng cliphist   # desktop, pandora/README.md
       fonts-jetbrains-mono fonts-inter papirus-icon-theme
       plymouth plymouth-label                # boot splash
       syncthing syncthingtray                # vault sync (3_Homelab only, #150)

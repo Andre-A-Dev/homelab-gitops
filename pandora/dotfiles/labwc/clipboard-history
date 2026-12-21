@@ -1,0 +1,27 @@
+#!/bin/sh
+# clipboard-history — pick or delete an entry of the cliphist clipboard
+# history in fuzzel. Bound in labwc/rc.xml: Super+V or Ctrl+Alt+V picks,
+# Super+Shift+V or Ctrl+Alt+Shift+V deletes. The history itself is written
+# by the two `wl-paste --watch cliphist store` lines in labwc/autostart.
+#
+#   clipboard-history pick     copy the chosen entry back to the clipboard
+#   clipboard-history delete   remove the chosen entry from the history
+#
+# Esc in fuzzel changes nothing: without the check, wl-copy would get empty
+# input and clear the clipboard.
+set -u
+
+case ${1:-} in
+  pick)
+    sel=$(cliphist list | fuzzel --dmenu --prompt 'paste> ') || exit 0
+    printf '%s\n' "$sel" | cliphist decode | wl-copy
+    ;;
+  delete)
+    sel=$(cliphist list | fuzzel --dmenu --prompt 'delete> ') || exit 0
+    printf '%s\n' "$sel" | cliphist delete
+    ;;
+  *)
+    echo "Usage: clipboard-history pick|delete" >&2
+    exit 2
+    ;;
+esac

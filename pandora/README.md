@@ -12,11 +12,12 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/labwc/ssh-agent-environment` | `~/.config/labwc/environment.d/ssh-agent.env` (linked by `install.sh`) | Points the desktop session at the systemd `ssh-agent` with `ksshaskpass`. No `.env` suffix in the repo: `*.env` files are treated as secrets here |
 | `dotfiles/fish/conf.d/prompt-colour.fish` | `~/.config/fish/conf.d/prompt-colour.fish` (linked by `install.sh`) | Over SSH only: colours `user@host` in fish's default prompt like the bash prompt from `scripts/prompt.sh` (orange, bold) and appends its `[ws·mobile]` tag. Local sessions keep their own prompt |
 | `dotfiles/fish/conf.d/fastfetch-greeting.fish` | `~/.config/fish/conf.d/fastfetch-greeting.fish` (linked by `install.sh`) | Local sessions only: fastfetch with the shared config (Asteria logo) in the first terminal of a login session, no greeting in later ones. Needs the `fastfetch` package |
-| `dotfiles/labwc/autostart` | `~/.config/labwc/autostart` | Starts kanshi, swaybg, waybar, dunst and the XDG autostart entries, see "Desktop" |
+| `dotfiles/labwc/autostart` | `~/.config/labwc/autostart` | Starts kanshi, swaybg, waybar, dunst, the cliphist watchers and the XDG autostart entries, see "Desktop" |
 | `dotfiles/labwc/environment` | `~/.config/labwc/environment` | Environment of the session, carried over from the Pi session, see "Desktop" |
 | `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Keybinds (see "Keybinds"), every normal window opens maximized, the bar popups' placement; fonts, no corner radius |
 | `dotfiles/labwc/speak-status` | `~/.config/labwc/speak-status` (linked by `install.sh`) | Speaks the time and the battery level in English with espeak-ng; a second press stops it, `--print` prints the sentence instead. Problems show up as a notification. Needs the `espeak-ng` package |
 | `dotfiles/labwc/speak-status.conf` | `~/.config/labwc/speak-status.conf` (linked by `install.sh`) | Voice (`SPEAK_VOICE`) and speed (`SPEAK_SPEED`) of `speak-status`; takes effect with the next key press |
+| `dotfiles/labwc/clipboard-history` | `~/.config/labwc/clipboard-history` (linked by `install.sh`) | `pick` or `delete` an entry of the clipboard history in fuzzel; `Esc` changes nothing. The two `wl-paste --watch cliphist store` lines in `autostart` keep the newest 30 entries, in plain text in `~/.cache/cliphist/db`: also copied passwords, unless the source marks them sensitive. `cliphist wipe` empties it. Needs the `cliphist` package |
 | `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette |
 | `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Right-click desktop menu: terminals, Obsidian, Homelab sites, system monitor, lock, session |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
@@ -193,7 +194,7 @@ which are links into this repo.
 Packages (`host-setup.sh --apply` installs them; by hand):
 
 ```bash
-sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme btop fastfetch
+sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme btop fastfetch cliphist
 ```
 
 `btop` serves the bar popups, `fastfetch` the fish greeting, the calendar
@@ -254,6 +255,8 @@ have a `Ctrl+Alt` twin. `Fn+Space` belongs to the keyboard itself
 | `Super+Space` or `Ctrl+Alt+Space` | fuzzel | Own |
 | `Super+B` or `Ctrl+Alt+B` | Show or hide the bar | Own |
 | `Super+S` or `Ctrl+Alt+S` | Speak time and battery, again: stop | Own |
+| `Super+V` or `Ctrl+Alt+V` | Clipboard history: copy an older entry back, then `Ctrl+V` | Own |
+| `Super+Shift+V` or `Ctrl+Alt+Shift+V` | Clipboard history: delete an entry | Own |
 | Volume, brightness keys | `wpctl`, `brightnessctl` with Rex's OSD scripts | Own, from the Pi desktop |
 | Right click on the desktop | Menu (`menu.xml`) | Own |
 

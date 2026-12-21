@@ -10,6 +10,9 @@ swaybg -c '#0B1011' -m tile -i "$HOME/.local/share/backgrounds/pandora-grid.png"
 # lwrespawn restarts the bar if it crashes, as Rex's autostart does for its panel
 /usr/bin/lwrespawn waybar &
 /usr/bin/dunst &
+# Clipboard history for labwc/clipboard-history, newest 30 entries
+wl-paste --type text --watch cliphist -max-items 30 store &
+wl-paste --type image --watch cliphist -max-items 30 store &
 
 # XDG autostart entries (/etc/xdg/autostart, ~/.config/autostart): power key,
 # polkit agent, ntfyDesktop, Syncthing Tray, ...
