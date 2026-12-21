@@ -7,8 +7,11 @@ QT_WAYLAND_DISABLE_WINDOWDECORATION=1
 WLR_XWAYLAND=/usr/bin/xwayland-xauth
 XAUTHORITY=~/.Xauthority
 XCURSOR_THEME=PiXtrix
-XCURSOR_SIZE=24
 LABWC_FALLBACK_OUTPUT=NOOP-1
+
+# Larger pointer than the image's 24: 36 is one of PiXtrix' native sizes
+# (24, 36, 48). GTK 3 apps take it from gsettings cursor-size instead.
+XCURSOR_SIZE=36
 
 # Keyboard as set by the image's setup wizard (the uConsole keyboard is US)
 XKB_DEFAULT_MODEL=pc105
