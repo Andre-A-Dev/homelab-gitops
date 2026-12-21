@@ -16,6 +16,9 @@
     "format": "{app_id}",
     "on-click": "activate",
     "on-click-middle": "close",
+    "rewrite": {
+      "^md\\.obsidian\\.Obsidian$": "obsidian"
+    },
     "tooltip": false
   },
   "tray": {

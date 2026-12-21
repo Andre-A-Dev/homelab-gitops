@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Obsidian
+Comment=Knowledge base
+Exec=obsidian %u
+Icon=obsidian
+Terminal=false
+Categories=Office;
+MimeType=x-scheme-handler/obsidian;
+StartupWMClass=md.obsidian.Obsidian

@@ -18,7 +18,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/labwc/speak-status` | `~/.config/labwc/speak-status` (linked by `install.sh`) | Speaks the time and the battery level in English with espeak-ng; a second press stops it, `--print` prints the sentence instead. Problems show up as a notification. Needs the `espeak-ng` package |
 | `dotfiles/labwc/speak-status.conf` | `~/.config/labwc/speak-status.conf` (linked by `install.sh`) | Voice (`SPEAK_VOICE`) and speed (`SPEAK_SPEED`) of `speak-status`; takes effect with the next key press |
 | `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette |
-| `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Right-click desktop menu: terminals, Homelab sites, system monitor, lock, session |
+| `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Right-click desktop menu: terminals, Obsidian, Homelab sites, system monitor, lock, session |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
 | `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: `PANDORA` opens fuzzel on click (start menu), open windows, tray (Syncthing Tray), Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), clock. No tooltips: details open on click |
 | `dotfiles/waybar/popup` | `~/.config/waybar/popup` | Opens or closes a foot popup under the bar: btop for WLAN, CPU and battery, a calendar for the clock. Placed by the `pandora-popup-*` window rule in `rc.xml`, without a titlebar: a second click on the value, `q`, `Esc` (calendar) or Alt+F4 closes it |
@@ -26,6 +26,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon |
 | `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher |
 | `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications |
+| `dotfiles/applications/obsidian.desktop` | `~/.local/share/applications/obsidian.desktop` | Obsidian in fuzzel and as handler of `obsidian://` links, see "Obsidian" |
 | `dotfiles/background/grid.png` | `~/.local/share/backgrounds/pandora-grid.png` | 40x40 background tile: graphite with a faint teal grid line |
 | `plymouth/pandora/` | `/usr/share/plymouth/themes/pandora/` (copied) | Boot and shutdown splash, Plymouth script theme, see "Boot splash" |
 | `plymouth/render_background.py` | — | Writes the theme's `background.png` and progress line PNGs (standard library); `test_render_background.py` checks them |
@@ -263,6 +264,42 @@ keybind on the same keys replaces the default (`Super+Enter` starts foot, not
 After a change to `rc.xml`: `labwc --reconfigure` in the session, or over
 SSH `pkill -HUP -x labwc`.
 
+## Obsidian
+
+Obsidian has no .deb for arm64, only the AppImage from obsidian.md (needs
+`libfuse2t64`). It lives as `~/Applications/Obsidian.AppImage`, without the
+version in the name, so a new download replaces it and the link below
+stays valid. `Exec=` in a `.desktop` file expands neither `~` nor `$HOME`,
+so a link in `/usr/local/bin` puts it on the `PATH`: the `.desktop` file,
+the desktop menu and a terminal all call `obsidian`. Once, after
+`install.sh` linked the `.desktop` file:
+
+```bash
+sudo ln -s ~/Applications/Obsidian.AppImage /usr/local/bin/obsidian
+xdg-mime default obsidian.desktop x-scheme-handler/obsidian
+```
+
+The icon comes from the AppImage itself (hicolor, 16–512 px), not from the
+repo: Obsidian is proprietary, and Papirus has no app icon for it. Again
+after an update that changes the icon:
+
+```bash
+cd "$(mktemp -d)"
+~/Applications/Obsidian.AppImage --appimage-extract 'usr/share/icons/*'
+mkdir -p ~/.local/share/icons
+cp -r squashfs-root/usr/share/icons/hicolor ~/.local/share/icons/
+```
+
+Obsidian's Wayland `app_id` is `md.obsidian.Obsidian` (the
+`StartupWMClass` of the `.desktop` file inside the AppImage). The
+taskbar shows `app_id`s, so a `rewrite` rule in the Waybar config shortens
+it to `obsidian` like the other names.
+
+From foot: `setsid -f obsidian`. A plain `obsidian &` dies with the
+terminal: fish passes the SIGHUP on to its background jobs. The vault is
+`~/Documents/ObsidianVault/Main`, synced by Syncthing (`3_Homelab` only,
+#150).
+
 ## Boot splash
 
 Own Plymouth theme `pandora` in the desktop's look (#162) instead of Rex's
@@ -407,5 +444,7 @@ EEPROM keeps `SD_QUIRKS=1` across cards; the check warns if it is gone
 8. Claude Code: RUNBOOK "Set up Claude Code read-only SSH" (new
    `claude-ro` line, `setup-claude-ro.sh` on every host), kubeconfig, `gt`
    token, `.claude/settings.local.json`.
-9. Password login off (RUNBOOK "Disable SSH password login") once the keys
-   work, then `shared/scripts/host-setup.sh` until it exits 0.
+9. Password login off (RUNBOOK "Disable SSH password login") once every
+   client logs in to Pandora by key (the other workstations, the phone:
+   the RUNBOOK's `Accepted password` check comes back empty), then
+   `shared/scripts/host-setup.sh` until it exits 0.

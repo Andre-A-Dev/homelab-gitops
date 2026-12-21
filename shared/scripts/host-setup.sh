@@ -474,6 +474,7 @@ case "$HOST" in
       "/usr/local/bin/amtool|GitHub release of prometheus/alertmanager in Mnemosyne's version, SHA256 checked"
       "/usr/local/bin/flux|GitHub release of fluxcd/flux2, SHA256 checked"
       "/usr/bin/prometheus-node-exporter|copy the drop-in first, then sudo apt-get install --no-install-recommends prometheus-node-exporter (pandora/README.md, Node Exporter)"
+      "/usr/local/bin/obsidian|arm64 AppImage from obsidian.md as ~/Applications/Obsidian.AppImage (needs libfuse2t64), then link it (pandora/README.md, Obsidian)"
     )
     UNITS=(
       "tailscaled.service|enabled"
