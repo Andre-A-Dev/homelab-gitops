@@ -191,13 +191,15 @@ def build_filters(args) -> tuple[list[str], list, str, int]:
             where.append(f"{column} {op} ?")
             params.append(value)
 
-    # Global search box: title, company and location at once
+    # Global search box: title, company, location and country at once
     if args.get("f_q", "").strip():
-        _text_filter("(COALESCE(titel,'') || ' ' || COALESCE(arbeitgeber,'') || ' ' || COALESCE(ort,''))",
+        _text_filter("(COALESCE(titel,'') || ' ' || COALESCE(arbeitgeber,'') || ' ' || COALESCE(ort,'')"
+                     " || ' ' || COALESCE(land,''))",
                      args["f_q"], where, params)
 
-    # Text columns
-    for key, column in (("f_title", "titel"), ("f_company", "arbeitgeber"), ("f_location", "ort")):
+    # Text columns; the location filter matches the country too ("Österreich")
+    for key, column in (("f_title", "titel"), ("f_company", "arbeitgeber"),
+                        ("f_location", "(COALESCE(ort,'') || ' ' || COALESCE(land,''))")):
         value = args.get(key, "").strip()
         if value:
             _text_filter(column, value, where, params)

@@ -216,8 +216,9 @@ Tested 2026-12-13:
   a monthly interval go into `salary_from`, so the salary sort stays
   comparable.
 - No coordinates, so no distance. The country goes into the `land` column
-  (BA jobs: `adresse.land`); the board shows it outside Germany and the
-  rating gets it as `Country`. Austrian jobs carry no city, only a NUTS code
+  (BA jobs: `adresse.land`); the board shows it outside Germany, the search
+  box and the location filter match it ("Österreich, Schweiz",
+  "-Deutschland"), and the rating gets it as `Country`. Austrian jobs carry no city, only a NUTS code
   such as `AT130`.
 - Employer names are often missing or "siehe Beschreibung". For those jobs
   the monitor looks for the `ignore_employers` terms as whole words in the
