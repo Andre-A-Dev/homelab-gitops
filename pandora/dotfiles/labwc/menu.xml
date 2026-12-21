@@ -17,6 +17,9 @@
     <item label="Obsidian">
       <action name="Execute" command="obsidian"/>
     </item>
+    <item label="Aerc">
+      <action name="Execute" command="aerc"/>
+    </item>
     <separator/>
     <menu id="homelab-menu" label="Homelab">
       <item label="Grafana">
@@ -36,6 +39,9 @@
       </item>
       <item label="Alertmanager">
         <action name="Execute" command="xdg-open https://alertmanager.home"/>
+      </item>
+      <item label="Cyberspace">
+        <action name="Execute" command="xdg-open https://cyberspace.online/"/>
       </item>
     </menu>
     <menu id="pandora-menu" label="Pandora">
