@@ -93,19 +93,22 @@
     <keybind key="C-A-S-v">
       <action name="Execute" command="~/.config/labwc/clipboard-history delete"/>
     </keybind>
-    <!-- Ctrl+Alt fallbacks for the default W-a (maximize) and A-F4 (close) -->
+    <!-- Ctrl+Alt fallbacks for the default W-a (maximize), A-F4 (close) and W-d (show desktop) -->
     <keybind key="C-A-Up">
       <action name="ToggleMaximize"/>
     </keybind>
     <keybind key="C-A-q">
       <action name="Close"/>
     </keybind>
+    <keybind key="C-A-d">
+      <action name="ToggleShowDesktop"/>
+    </keybind>
   </keyboard>
   <libinput>
     <!--
       Hold the right button and move the trackball to scroll. The keyboard
-      firmware has no scroll mode and the device sends no middle button;
-      a right click without movement still clicks.
+      firmware has no scroll mode, and the middle button is the trackball
+      press itself; a right click without movement still clicks.
     -->
     <device category="ClockworkPI uConsole Mouse">
       <scrollMethod>onbutton</scrollMethod>
@@ -134,6 +137,15 @@
     </windowRule>
   </windowRules>
   <theme>
+    <!--
+      Every normal window is maximized (see windowRules), so the titlebar
+      only costs height there: maximized windows get none, close with C-A-q
+      or A-F4. Dialogs keep it, with only the buttons they need.
+    -->
+    <maximizedDecoration>none</maximizedDecoration>
+    <titlebar>
+      <layout>:iconify,close</layout>
+    </titlebar>
     <cornerRadius>0</cornerRadius>
     <dropShadows>no</dropShadows>
     <!-- No place attribute: applies to titlebars, menus and OSD alike -->

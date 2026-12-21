@@ -9,6 +9,12 @@ window.label.text.justify: Left
 window.active.button.unpressed.image.color: #2DD4BF
 window.inactive.button.unpressed.image.color: #8A9A98
 window.button.hover.bg.color: #134E4A
+# Large, spaced buttons: the default 26 px are too small for the trackball
+window.button.width: 40
+window.button.height: 34
+window.button.spacing: 8
+window.titlebar.padding.width: 4
+window.button.hover.bg.corner-radius: 4
 menu.items.bg.color: #111719
 menu.items.text.color: #D7E0DE
 menu.items.active.bg.color: #134E4A
