@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Night light
+Comment=Toggle the warm colour filter
+Exec=sh -c "\\$HOME/.config/labwc/night-light"
+Icon=redshift
+Terminal=false
+Categories=Utility;

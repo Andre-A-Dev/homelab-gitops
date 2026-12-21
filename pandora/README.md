@@ -18,6 +18,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/labwc/speak-status` | `~/.config/labwc/speak-status` (linked by `install.sh`) | Speaks the time and the battery level in English with espeak-ng; a second press stops it, `--print` prints the sentence instead. Problems show up as a notification. Needs the `espeak-ng` package |
 | `dotfiles/labwc/speak-status.conf` | `~/.config/labwc/speak-status.conf` (linked by `install.sh`) | Voice (`SPEAK_VOICE`) and speed (`SPEAK_SPEED`) of `speak-status`; takes effect with the next key press |
 | `dotfiles/labwc/clipboard-history` | `~/.config/labwc/clipboard-history` (linked by `install.sh`) | `pick` or `delete` an entry of the clipboard history in fuzzel; `Esc` changes nothing. The two `wl-paste --watch cliphist store` lines in `autostart` keep the newest 30 entries, in plain text in `~/.cache/cliphist/db`: also copied passwords, unless the source marks them sensitive. `cliphist wipe` empties it. Needs the `cliphist` package |
+| `dotfiles/labwc/night-light` | `~/.config/labwc/night-light` (linked by `install.sh`) | Switches a warm colour filter (3500 K) on or off, started from fuzzel as "Night light". The filter is a background `gammastep -O`: labwc drops the gamma ramps when it exits, so the next start kills it. Manual only, no schedule, and off again after a new login. Problems show up as a notification. Needs the `gammastep` package |
 | `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette |
 | `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Right-click desktop menu: terminals, Obsidian, Homelab sites, system monitor, lock, session |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
@@ -28,6 +29,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher |
 | `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications |
 | `dotfiles/applications/obsidian.desktop` | `~/.local/share/applications/obsidian.desktop` | Obsidian in fuzzel and as handler of `obsidian://` links, see "Obsidian" |
+| `dotfiles/applications/night-light.desktop` | `~/.local/share/applications/night-light.desktop` (linked by `install.sh`) | "Night light" in fuzzel, runs `labwc/night-light`. Fuzzel starts `Exec=` without a shell, hence `sh -c` for `$HOME` |
 | `dotfiles/background/grid.png` | `~/.local/share/backgrounds/pandora-grid.png` | 40x40 background tile: graphite with a faint teal grid line |
 | `plymouth/pandora/` | `/usr/share/plymouth/themes/pandora/` (copied) | Boot and shutdown splash, Plymouth script theme, see "Boot splash" |
 | `plymouth/render_background.py` | — | Writes the theme's `background.png` and progress line PNGs (standard library); `test_render_background.py` checks them |

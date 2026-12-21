@@ -1,0 +1,39 @@
+#!/bin/sh
+# night-light — switches a warm colour filter on or off, like KDE's Night
+# Color. Started from fuzzel (applications/night-light.desktop); the next
+# start switches it off.
+#
+# The filter is a running gammastep: wlroots compositors such as labwc drop
+# a client's gamma ramps when it exits, so `gammastep -O` stays in the
+# background until it is killed, and killing it restores normal colours.
+set -u
+
+# Colour temperature of the filter in kelvin; 6500 is neutral
+temp=3500
+
+log="${XDG_RUNTIME_DIR:-/tmp}/night-light.log"
+
+# Started from fuzzel nobody sees stderr: report problems as a notification.
+fail() {
+  notify-send "night-light" "$1"
+  exit 1
+}
+
+# On: switch off. Only this user's gammastep.
+if pkill -x -u "$(id -u)" gammastep; then
+  exit 0
+fi
+
+command -v gammastep > /dev/null || fail "gammastep is not installed (apt install gammastep)"
+
+gammastep -m wayland -O "$temp" > "$log" 2>&1 &
+pid=$!
+
+# Catch a gammastep that exits right away (no Wayland display, no gamma
+# control) and show its last message. kill's own "No such process" is the
+# expected failure here, hence the redirect.
+sleep 1
+if ! kill -0 "$pid" 2> /dev/null; then
+  fail "gammastep exited: $(tail -n 1 "$log")"
+fi
+exit 0
