@@ -101,6 +101,17 @@
       <action name="Close"/>
     </keybind>
   </keyboard>
+  <libinput>
+    <!--
+      Hold the right button and move the trackball to scroll. The keyboard
+      firmware has no scroll mode and the device sends no middle button;
+      a right click without movement still clicks.
+    -->
+    <device category="ClockworkPI uConsole Mouse">
+      <scrollMethod>onbutton</scrollMethod>
+      <scrollButton>273</scrollButton>
+    </device>
+  </libinput>
   <windowRules>
     <!--
       One window per screen: every normal window opens maximized, so A-Tab
