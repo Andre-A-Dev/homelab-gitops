@@ -82,11 +82,11 @@ which are links into this repo.
 Packages (by hand until `host-setup.sh` has a `pandora)` branch, #149):
 
 ```bash
-sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme btop bsdextrautils
+sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme btop
 ```
 
-`btop` and `cal` (`bsdextrautils`) serve the bar popups; `swaylock` for the
-menu's Lock comes with the image.
+`btop` serves the bar popups, the calendar popup uses `python3`; both
+`python3` and `swaylock` (the menu's Lock) come with the image.
 
 GTK 3 on Wayland takes theme, icons and font from gsettings, not from
 `~/.config/gtk-3.0/settings.ini`. Set once (dconf, not a file):

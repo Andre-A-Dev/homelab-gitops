@@ -20,18 +20,51 @@ fi
 # Close another open popup; exit status 1 just means none was open
 pkill -f -- "--app-id=pandora-popup-" || :
 
+# Last, this and the next month, weeks from Monday, today reversed;
+# redraws every 20 s so the time and the day stay current
+calendar_py='
+import calendar, datetime, time
+
+cal = calendar.TextCalendar(calendar.MONDAY)
+
+def month(year, mon, today):
+    lines = [f"{calendar.month_name[mon]} {year}".center(20), cal.formatweekheader(2)]
+    for week in cal.monthdayscalendar(year, mon):
+        cells = [f"{d:2}" if d else "  " for d in week]
+        pad = " " * (20 - len(" ".join(cells)))
+        if (year, mon) == (today.year, today.month) and today.day in week:
+            i = week.index(today.day)
+            cells[i] = f"\033[7m{cells[i]}\033[0m"
+        lines.append(" ".join(cells) + pad)
+    return lines + [" " * 20] * (8 - len(lines))
+
+while True:
+    now = datetime.datetime.now()
+    first = now.date().replace(day=1)
+    prev = first - datetime.timedelta(days=1)
+    nxt = first + datetime.timedelta(days=32)
+    blocks = [month(d.year, d.month, now) for d in (prev, first, nxt)]
+    print("\033[H\033[2J\033[?25l" + now.strftime("%A %d %B %Y  %H:%M") + "\n")
+    print("\n".join("   ".join(row) for row in zip(*blocks)), flush=True)
+    time.sleep(20)
+'
+
 # Smaller font than the terminal, so btop gets its minimum size
 set -- foot --app-id="$app" --window-size-pixels=640x360 -o 'main.font=JetBrains Mono:size=9'
 
 case $kind in
   cpu|net)
-    # btop gets a copy: it may write its config back, and the repo file is a link
-    conf="${XDG_RUNTIME_DIR:?}/pandora-btop-$kind.conf"
-    sed "s/^shown_boxes = .*/shown_boxes = \"$kind\"/" "$HOME/.config/waybar/btop.conf" > "$conf"
-    exec "$@" btop -c "$conf"
+    # btop gets a copy: it may write its config back, and the repo file is a
+    # link. btop 1.3 has no option for a config file, only the directory
+    # $XDG_CONFIG_HOME/btop; set it for btop alone, foot keeps its foot.ini.
+    dir="${XDG_RUNTIME_DIR:?}/pandora-btop-$kind"
+    mkdir -p "$dir/btop"
+    sed "s/^shown_boxes = .*/shown_boxes = \"$kind\"/" "$HOME/.config/waybar/btop.conf" > "$dir/btop/btop.conf"
+    exec "$@" env XDG_CONFIG_HOME="$dir" btop
     ;;
   calendar)
-    exec "$@" sh -c 'while :; do clear; date "+%A %d %B %Y  %H:%M"; echo; cal -3 -m; sleep 20; done'
+    # Python's calendar instead of cal: Debian's cal cannot start weeks on Monday
+    exec "$@" python3 -c "$calendar_py"
     ;;
   *)
     echo "popup: unknown kind '$kind'" >&2
