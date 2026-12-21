@@ -1,4 +1,9 @@
-source /usr/share/cachyos-fish-config/cachyos-config.fish
+# CachyOS only; on Debian (Pandora) the file does not exist
+if test -f /usr/share/cachyos-fish-config/cachyos-config.fish
+    source /usr/share/cachyos-fish-config/cachyos-config.fish
+end
+# Repo commands linked by install.sh; on CachyOS cachyos-config.fish adds it too
+fish_add_path -g ~/.local/bin
 
 # overwrite greeting
 # potentially disabling fastfetch

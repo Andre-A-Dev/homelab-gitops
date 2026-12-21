@@ -120,7 +120,7 @@ sudo reboot               # only if it reports "Reboot required" - same window, 
 - **No timer exists, on purpose.** `apt-daily.timer` and `apt-daily-upgrade.timer` are active but install nothing: `unattended-upgrades` is not installed and `APT::Periodic::*` is unset.
 - **Daidalos: apt only.** k3s and Flux are installed outside apt (installer script, binary in `/usr/local/bin`) and `system-update` does not touch them. Its Node Exporter is the Debian package, which reads `/var/lib/prometheus/node-exporter`: `/etc/system-update.conf` there sets `TEXTFILE_DIR` accordingly.
 - **What is waiting:** every server reports its pending apt packages (`apt_upgrades_pending`, refreshed every 15 min from the apt lists apticron updates daily), shown as "Pending" in the Homelab Overview table "Updates". Setup: `shared/README.md`, "Pending apt updates".
-- **Not covered:** AstraeusNX and Proteus (workstations, updated on demand) report no `system_update_*` or pending-update metrics.
+- **Not covered:** AstraeusNX, Proteus and Pandora (workstations, updated on demand) report no `system_update_*` or pending-update metrics.
 
 ### Alerts instead of a timer
 

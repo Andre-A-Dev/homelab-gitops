@@ -22,10 +22,10 @@ tooling in `scripts/` exist only in the private repo.
 | Eos                          | Raspberry Pi 4 (2 GB), Touch Display 2 (7")                | Desk display (office/bedroom)            |
 | Proteus                      | Acer Switch Alpha 12 (N16P3)                               | Secondary workstation, mobile, CachyOS   |
 | Theseus                      | Framework 13 pro                                           | Planned replacement for Proteus; Ordered |
-| Pandora                      | ClockworkPi uConsole, Raspberry Pi CM5 (8 GB)              | Cyberdeck workstation; CM5 ordered       |
+| Pandora                      | ClockworkPi uConsole, Raspberry Pi CM5 (8 GB)              | Cyberdeck workstation, Debian 13, Labwc  |
 
-Edits happen on the workstations: AstraeusNX (primary), Proteus and the
-planned Framework 13. Never edit versioned files directly on a server.
+Edits happen on the workstations: AstraeusNX (primary), Proteus, Pandora and
+the planned Framework 13. Never edit versioned files directly on a server.
 
 Devices (not deploy targets, but monitored and controlled from the stacks):
 
@@ -238,11 +238,11 @@ Current flow:
   `eos/desk-display/` or `eos/systemd/`. Hephaestus restarts `vcontrold` when
   its unit changed; Boreas and Daidalos only pull. Any other change there
   needs a manual step.
--  **Workstations (AstraeusNX, Proteus):** no handler.
+-  **Workstations (AstraeusNX, Proteus, Pandora):** no handler.
   `shared/workstations/install.sh`
   symlinks the dotfiles into the repo checkout, so on the workstation you run
-  on, saving a linked file is the deploy. The other workstation gets it with
-  its next `git pull`; a link that was added or moved needs `install.sh` on
+  on, saving a linked file is the deploy. The other workstations get it with
+  their next `git pull`; a link that was added or moved needs `install.sh` on
   every workstation. Compose stacks in `<node>/stacks/` are started by hand.
 - **Not deployed by anything:** `/etc/docker/daemon.json`, systemd unit files,
   `.env`.

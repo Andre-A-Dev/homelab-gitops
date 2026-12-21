@@ -6,7 +6,7 @@ All files are linked into place by [`../install.sh`](../README.md#installsh).
 |---|---|
 | [`ssh_config`](ssh_config) | SSH client config covering all homelab hosts (private, not in the public mirror) |
 | [`git/gitconfig`](git/gitconfig) | Git config, linked to `~/.gitconfig`: Meld as diff and merge tool, includes `~/.gitconfig.local` for the identity and, for repos under `~/Projects/Github/`, `~/.config/git/github.inc` for the GitHub identity (both kept out of the repo) |
-| [`fish/config.fish`](fish/config.fish) | Fish config, linked to `~/.config/fish/config.fish`: CachyOS defaults, `lumux` alias, `sync-public` abbreviation, `EDITOR=nano`, LM Studio CLI on `PATH` |
+| [`fish/config.fish`](fish/config.fish) | Fish config, linked to `~/.config/fish/config.fish`: CachyOS defaults (where installed), `~/.local/bin` on `PATH`, `lumux` alias, `sync-public` abbreviation, `EDITOR=nano`, LM Studio CLI on `PATH` |
 | [`fish/functions/sysup.fish`](fish/functions/sysup.fish) | `sysup [paru args]`: full update (`paru -Syu`, then `flatpak update`), then `checkrebuild` lists AUR packages that need a rebuild; run `syscheck` afterwards |
 | [`fish/functions/syscheck.fish`](fish/functions/syscheck.fish) | `syscheck`: read-only check after an update: reboot needed (running kernel's modules gone), failed system and user units, pending `.pacnew`/`.pacsave`, orphans, errors in this boot, btrfs usage, latest `root` snapshots. The last two need sudo |
 | [`fish/functions/alertmanager-tunnel.fish`](fish/functions/alertmanager-tunnel.fish) | `alertmanager-tunnel [host]`: SSH tunnel to Alertmanager (`http://localhost:19093`) for silences, since `alertmanager.home` is read-only. Host defaults to `mnemosyne`, away from home `mnemosyne-ts` |
@@ -27,7 +27,8 @@ All files are linked into place by [`../install.sh`](../README.md#installsh).
 Linked to `~/.ssh/config`.
 
 Covers:
-- `mnemosyne` / `boreas` / `hephaestus` / `daidalos` / `eos` — LAN hosts by IP
+- `mnemosyne` / `boreas` / `hephaestus` / `daidalos` / `eos` / `pandora` — LAN
+  hosts by IP
 - `git.home` — Gitea SSH on port 2222 via Mnemosyne's Tailscale IP (the remote
   LAN shares the subnet, so the LAN IP is unreachable there)
 - `mnemosyne-ts` / `boreas-ts` / `hephaestus-ts` / `daidalos-ts` / `eos-ts` —

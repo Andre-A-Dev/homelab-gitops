@@ -1,6 +1,6 @@
 # shared/workstations
 
-Files for every workstation (AstraeusNX, Proteus). A file tied to one
+Files for every workstation (AstraeusNX, Proteus, Pandora). A file tied to one
 machine's hardware stays in its node folder (`astraeus_nx/dotfiles/`); files
 for the servers, or for servers and workstations alike, live directly in
 `shared/`.
@@ -29,9 +29,9 @@ first.
 
 It also links two repo commands into `~/.local/bin`: `sync-public`
 (`scripts/sync_public.py`) and `audit-repo` (`scripts/audit_repo.py`).
-CachyOS's fish config puts `~/.local/bin` on the `PATH` only if it exists, so
-they work in shells started after the first run. In fish, the abbreviation
-`sync-public` (in `dotfiles/fish/config.fish`) expands to
+`dotfiles/fish/config.fish` puts `~/.local/bin` on the `PATH` only if it
+exists, so they work in shells started after the first run. In fish, the
+abbreviation `sync-public` (in `dotfiles/fish/config.fish`) expands to
 `sync-public ~/Projects/Github/homelab-gitops`, the mirror clone.
 
 ```fish
@@ -46,10 +46,11 @@ nowhere, so the SSH aliases (`git.home`, `<host>-ro`) are missing.
 
 At the end it checks the tools for working on the repo and prints a
 `paru -S --needed ...` line for whatever is missing, required and optional
-separately. It never installs anything. Required: `REQUIRED_TOOLS` and
-`REQUIRED_PY_MODULES` (CI checks, `shellcheck`, `kubectl`, `flux`, the
-`-ro` SSH path); optional: `OPTIONAL_TOOLS` (`actionlint`, `kubeconform`).
-A missing tool does not change the exit code. `kubectl` still needs the
+separately. Without `paru` (Pandora, Debian) it prints the Arch package
+names only, to look up the local ones. It never installs anything.
+Required: `REQUIRED_TOOLS` and `REQUIRED_PY_MODULES` (CI checks,
+`shellcheck`, `kubectl`, `flux`, the `-ro` SSH path); optional:
+`OPTIONAL_TOOLS` (`actionlint`, `kubeconform`). A missing tool does not change the exit code. `kubectl` still needs the
 `claude-ro` kubeconfig from RUNBOOK "Set up Claude Code read-only SSH"; it
 holds a token and is never linked from the repo.
 

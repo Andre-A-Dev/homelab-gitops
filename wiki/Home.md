@@ -18,6 +18,7 @@ Infrastructure-as-code for a privacy-first Raspberry Pi homelab. Self-hosted alt
 | **Eos** | Raspberry Pi 4 (2 GB), Touch Display 2 | Desk display |
 | **AstraeusNX** | Desktop PC (Ryzen 9 9950X3D, RTX 5080) | Primary workstation, CachyOS (Windows 11 dual-boot for a few exceptions) |
 | **Proteus** | Acer Switch Alpha 12 (N16P3) | Secondary workstation, mobile, CachyOS |
+| **Pandora** | ClockworkPi uConsole (Raspberry Pi CM5, 8 GB) | Cyberdeck workstation, mobile, Debian 13 |
 
 ---
 
