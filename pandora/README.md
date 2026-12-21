@@ -33,6 +33,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/aerc/aerc.conf` | `~/.config/aerc/aerc.conf` | Mail client: styleset, editor and viewer filters, no accounts, see "Mail (aerc)" |
 | `dotfiles/aerc/stylesets/pandora` | `~/.config/aerc/stylesets/pandora` | aerc's selection, borders and titles in the palette of `foot.ini`: the built-in defaults (colour 15 on 12) are near-white on light blue there |
 | `scripts/aerc_microsoft_token.py` | — (run from the checkout) | Gets the Microsoft refresh token for aerc, see "Mail (aerc)" |
+| `scripts/build-waybar-backport.sh` | — (run in a container on AstraeusNX) | Cross-builds waybar from sid as an arm64 trixie backport, see "waybar backport" |
 | `dotfiles/applications/obsidian.desktop` | `~/.local/share/applications/obsidian.desktop` | Obsidian in fuzzel and as handler of `obsidian://` links, see "Obsidian" |
 | `dotfiles/applications/night-light.desktop` | `~/.local/share/applications/night-light.desktop` (linked by `install.sh`) | "Night light" in fuzzel, runs `labwc/night-light`. Fuzzel starts `Exec=` without a shell, hence `sh -c` for `$HOME` |
 | `dotfiles/applications/claude-homelab.desktop` | `~/.local/share/applications/claude-homelab.desktop` (linked by `install.sh`) | "Claude homelab" in fuzzel: Claude Code in foot, started in the checkout `~/Projects/Gitea/homelab-infra` through fish, so the `claude` function (nvim as prompt editor) applies. The window closes when Claude Code exits |
@@ -172,6 +173,40 @@ provides: kanshi, `lxsession-xdg-autostart`, Rex's environment lines,
 from `/usr/bin/setup_env`. An upgrade that changes those system files is not
 picked up: compare them after Rex's image updates the Pi desktop.
 
+## waybar backport
+
+Pandora runs waybar 0.16 as a local backport from sid: trixie ships 0.12,
+which lacks the `ext/workspaces` module (ext-workspace-v1) for a desktop
+indicator in the bar. `scripts/build-waybar-backport.sh` cross-builds it in
+a `debian:trixie` container on AstraeusNX, where Docker needs `sudo`. Create
+the output folder first, or Docker creates it as root:
+
+```bash
+mkdir -p ~/waybar-bpo
+sudo docker run --rm -e HOST_UID=$(id -u) -e HOST_GID=$(id -g) \
+  -v ~/Projects/Gitea/homelab-infra/pandora/scripts/build-waybar-backport.sh:/build.sh:ro \
+  -v ~/waybar-bpo:/out debian:trixie bash /build.sh
+```
+
+The script prints `dpkg-deb -I`, the `waybar-ext-workspaces.5` man page
+(proof that the module is built) and the sha256 sums; `build.log` holds the
+rest. Copy `waybar_<version>_arm64.deb` to Pandora (the `dbgsym` package is
+not needed) and install it with
+`sudo apt install ./waybar_<version>_arm64.deb`; the running bar keeps the
+old binary until waybar starts again.
+
+- `wayland-protocols` comes from trixie-backports during the build: waybar
+  0.16 always builds the `ext-background-effect` protocol (bar blur), which
+  trixie's 1.44 lacks. It is build-time XML only, so the package depends on
+  trixie libraries alone and Pandora needs no backports repo.
+- The `cava` module is missing: the build cannot fetch libcava as a meson
+  subproject.
+- apt brings no updates for it, security fixes included. The version
+  (`~bpo13+0~local1`) sorts below an official backport of the same release,
+  so an official waybar from trixie-backports (if enabled) or the upgrade to
+  forky replaces it. A newer release: change `VERSION` in the script, as
+  long as sid still has it.
+
 ## WLAN power save
 
 brcmfmac turns WLAN power save on, and the sleeping radio misses ARP
@@ -204,6 +239,9 @@ Packages (`host-setup.sh --apply` installs them; by hand):
 ```bash
 sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme btop fastfetch cliphist wtype
 ```
+
+trixie's `waybar` is 0.12; the bar needs the backport on top, see "waybar
+backport".
 
 `btop` serves the bar popups, `wtype` the click on `PANDORA` (it presses
 `Ctrl+Alt+M`: labwc has no IPC), `fastfetch` the fish greeting, the calendar
@@ -652,7 +690,8 @@ EEPROM keeps `SD_QUIRKS=1` across cards; the check warns if it is gone
    create `~/.gitconfig.local`.
 5. The tools from other sources (`host-setup.sh` lists them under
    "binary" with their source): apt repos of Kubernetes and Claude Code,
-   the `gitea-cli` .deb, `promtool`, `amtool` and `flux` from GitHub.
+   the `gitea-cli` .deb, `promtool`, `amtool` and `flux` from GitHub. Not
+   listed there: the waybar backport ("waybar backport").
 6. `shared/scripts/host-setup.sh --apply`, then work through every
    `MISSING`/`WRONG` with its hint: the Node Exporter drop-in before its
    package, `plymouthd.conf`, units, Caddy roots, gsettings, LightDM,
