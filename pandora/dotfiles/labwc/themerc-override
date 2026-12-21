@@ -15,12 +15,23 @@ window.button.height: 34
 window.button.spacing: 8
 window.titlebar.padding.width: 4
 window.button.hover.bg.corner-radius: 4
-menu.items.bg.color: #111719
+# Desktop menu like fuzzel: its background, padding and selection bar;
+# headings (APPS, GO, SYSTEM) in teal, left, without a bar. Width: room for
+# the root menu, the Status submenu grows up to max (menu-status)
+menu.width.min: 300
+menu.width.max: 520
+menu.items.padding.x: 12
+menu.items.padding.y: 5
+menu.items.bg.color: #0A0E0F
 menu.items.text.color: #D7E0DE
 menu.items.active.bg.color: #134E4A
 menu.items.active.text.color: #FFFFFF
 menu.border.color: #2DD4BF
 menu.separator.color: #23302F
+menu.separator.padding.height: 6
+menu.title.bg.color: #0A0E0F
+menu.title.text.color: #2DD4BF
+menu.title.text.justify: Left
 osd.bg.color: #0A0E0F
 osd.label.text.color: #D7E0DE
 osd.border.color: #2DD4BF

@@ -2,37 +2,77 @@
 <!--
   Desktop menu of Pandora (labwc's root-menu): right click on the desktop,
   a click on the bar's PANDORA, Super+M or Ctrl+Alt+M (rc.xml).
-  Colours come from themerc-override. Homelab sites need the Caddy root CA.
+  Colours and sizes come from themerc-override, fonts from rc.xml. Homelab
+  sites need the Caddy root CA.
+
+  Every entry has its own letter within its menu (labwc-menu(5),
+  accelerators): the first one of the label, or the one after "_". So
+  Super+M, then o starts Obsidian, s m opens a shell on Mnemosyne. A letter
+  used twice in one menu only cycles between the entries, keep them unique.
 -->
 <openbox_menu>
   <menu id="root-menu">
+    <separator label="APPS"/>
     <item label="Terminal">
       <action name="Execute" command="foot"/>
     </item>
-    <item label="Launcher">
-      <action name="Execute" command="fuzzel"/>
-    </item>
-    <item label="Konsole">
-      <action name="Execute" command="konsole"/>
+    <item label="Firefox">
+      <action name="Execute" command="firefox"/>
     </item>
     <item label="Obsidian">
       <action name="Execute" command="obsidian"/>
     </item>
-    <item label="Aerc">
-      <action name="Execute" command="aerc"/>
+    <!-- aerc is a terminal program: Execute opens no terminal by itself -->
+    <item label="Mail (aerc)">
+      <action name="Execute" command="foot aerc"/>
     </item>
-    <item label="Show desktop">
-      <action name="ToggleShowDesktop"/>
+    <item label="Launche_r">
+      <action name="Execute" command="fuzzel"/>
     </item>
-    <separator/>
+
+    <separator label="GO"/>
+    <!-- labwc's own window list, under the bar like this menu -->
+    <item label="Windows">
+      <action name="ShowMenu">
+        <menu>client-list-combined-menu</menu>
+        <position>
+          <x>0</x>
+          <y>34</y>
+        </position>
+      </action>
+    </item>
+    <!--
+      Shells on the servers. The -ts aliases (shared ssh_config) work at home
+      and away; Pandora's subnet routes reach only Mnemosyne and Boreas.
+    -->
+    <menu id="ssh-menu" label="SSH">
+      <item label="Mnemosyne">
+        <action name="Execute" command="foot ssh mnemosyne-ts"/>
+      </item>
+      <item label="Boreas">
+        <action name="Execute" command="foot ssh boreas-ts"/>
+      </item>
+      <item label="Zephyros">
+        <action name="Execute" command="foot ssh zephyros"/>
+      </item>
+      <item label="Hephaestus">
+        <action name="Execute" command="foot ssh hephaestus-ts"/>
+      </item>
+      <item label="Daidalos">
+        <action name="Execute" command="foot ssh daidalos-ts"/>
+      </item>
+      <item label="Eos">
+        <action name="Execute" command="foot ssh eos-ts"/>
+      </item>
+    </menu>
     <menu id="homelab-menu" label="Homelab">
       <item label="Grafana">
         <action name="Execute" command="xdg-open https://grafana.home"/>
       </item>
-      <item label="Gitea">
+      <item label="G_itea">
         <action name="Execute" command="xdg-open https://git.home"/>
       </item>
-      <item label="Galatea">
+      <item label="Ga_latea">
         <action name="Execute" command="xdg-open https://galatea.home"/>
       </item>
       <item label="RomM">
@@ -48,23 +88,43 @@
         <action name="Execute" command="xdg-open https://cyberspace.online/"/>
       </item>
     </menu>
-    <menu id="pandora-menu" label="Pandora">
-      <item label="System monitor">
-        <action name="Execute" command="~/.config/waybar/popup sys"/>
-      </item>
+
+    <separator label="SYSTEM"/>
+    <!-- Battery, WLAN, IPs and uptime, read each time the submenu opens -->
+    <menu id="status-menu" label="Stat_us" execute="~/.config/labwc/menu-status"/>
+    <item label="System mon_itor">
+      <action name="Execute" command="~/.config/waybar/popup sys"/>
+    </item>
+    <item label="Calendar">
+      <action name="Execute" command="~/.config/waybar/popup calendar"/>
+    </item>
+    <item label="Network (nmtui)">
+      <action name="Execute" command="~/.config/waybar/popup wlan"/>
+    </item>
+    <item label="Ni_ght light">
+      <action name="Execute" command="~/.config/labwc/night-light"/>
+    </item>
+    <item label="Show _desktop">
+      <action name="ToggleShowDesktop"/>
+    </item>
+    <menu id="maintenance-menu" label="M_aintenance">
       <item label="Reconfigure labwc">
         <action name="Reconfigure"/>
       </item>
-      <item label="Restart bar">
+      <item label="Restart _bar">
         <action name="Execute" command="pkill -x waybar"/>
       </item>
+      <item label="Konsole">
+        <action name="Execute" command="konsole"/>
+      </item>
     </menu>
+
     <separator/>
     <item label="Lock">
       <action name="Execute" command="swaylock -f -c 0B1011 --inside-color 0A0E0F --ring-color 2DD4BF --key-hl-color D7E0DE --line-color 0A0E0F --text-color D7E0DE"/>
     </item>
     <!-- Own submenu, so a slip does not power off -->
-    <menu id="session-menu" label="Session">
+    <menu id="session-menu" label="S_ession">
       <item label="Log out">
         <action name="Exit"/>
       </item>

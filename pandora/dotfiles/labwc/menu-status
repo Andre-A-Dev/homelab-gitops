@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""menu-status: the "Status" submenu of Pandora's desktop menu (menu.xml).
+
+A labwc pipe menu (labwc-menu(5)): labwc runs it each time the submenu
+opens and shows the XML it prints. Battery, WLAN, both IPs and uptime, in
+the bar's labels. A click on an address copies it with wl-copy. A value
+that cannot be read shows "unknown" instead of failing the whole menu,
+because labwc would show an empty submenu and no error.
+
+    menu-status            print the pipe menu
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+from xml.sax.saxutils import quoteattr
+
+BAT = Path("/sys/class/power_supply/axp20x-battery")
+UNKNOWN = "unknown"
+
+
+def run(*cmd: str) -> list[str]:
+    """Output lines of a command, or [] if it fails or hangs (2 s)."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=2, check=True).stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+
+def read(name: str) -> str:
+    try:
+        return (BAT / name).read_text().strip()
+    except OSError:
+        return ""
+
+
+def duration(hours: float) -> str:
+    minutes = round(hours * 60)
+    return f"{minutes // 60} h {minutes % 60:02d} min"
+
+
+def battery() -> str:
+    capacity, status = read("capacity"), read("status").lower()
+    if not capacity:
+        return UNKNOWN
+    text = f"{capacity} % · {status}"
+    try:
+        # power_now is negative while discharging on the AXP221
+        power = abs(int(read("power_now"))) / 1e6
+        now, full = int(read("energy_now")) / 1e6, int(read("energy_full")) / 1e6
+    except ValueError:
+        return text
+    if power < 0.1:
+        return text
+    if status == "discharging":
+        text += f" · ~{duration(now / power)} left"
+    elif status == "charging":
+        text += f" · full in ~{duration((full - now) / power)}"
+    return text
+
+
+def wlan() -> tuple[str, str]:
+    """(SSID, IPv4) of the active WLAN; -e no keeps ':' in the SSID."""
+    ssid = ""
+    for line in run("nmcli", "-t", "-e", "no", "-f", "ACTIVE,SSID", "device", "wifi", "list", "--rescan", "no"):
+        if line.startswith("yes:"):
+            ssid = line[4:]
+            break
+    ip = ""
+    for line in run("ip", "-4", "-o", "addr", "show", "dev", "wlan0", "scope", "global"):
+        ip = line.split()[3].split("/")[0]
+        break
+    return ssid or UNKNOWN, ip or UNKNOWN
+
+
+def uptime() -> str:
+    try:
+        seconds = float(Path("/proc/uptime").read_text().split()[0])
+    except (OSError, ValueError, IndexError):
+        return UNKNOWN
+    return duration(seconds / 3600)
+
+
+def item(label: str, copy: str = "") -> str:
+    if not copy or copy == UNKNOWN:
+        return f"  <item label={quoteattr(label)}/>"
+    return (
+        f"  <item label={quoteattr(label)}>"
+        f"<action name=\"Execute\" command={quoteattr('wl-copy ' + copy)}/></item>"
+    )
+
+
+def main() -> int:
+    if len(sys.argv) > 1:
+        print(__doc__.strip(), file=sys.stderr)
+        return 0 if sys.argv[1] in ("-h", "--help") else 2
+    ssid, ip = wlan()
+    ts = next(iter(run("tailscale", "ip", "-4")), "down")
+    # "_" marks the letter in labwc; a literal one is doubled
+    lines = [
+        "<openbox_pipe_menu>",
+        item(f"BAT   {battery()}"),
+        item(f"WLAN  {ssid.replace('_', '__')}"),
+        item(f"IP    {ip}", ip),
+        item(f"TS    {ts}", ts if ts != "down" else ""),
+        item(f"UP    {uptime()}"),
+        "</openbox_pipe_menu>",
+    ]
+    print("\n".join(lines))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

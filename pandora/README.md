@@ -19,8 +19,9 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/labwc/speak-status.conf` | `~/.config/labwc/speak-status.conf` (linked by `install.sh`) | Voice (`SPEAK_VOICE`) and speed (`SPEAK_SPEED`) of `speak-status`; takes effect with the next key press |
 | `dotfiles/labwc/clipboard-history` | `~/.config/labwc/clipboard-history` (linked by `install.sh`) | `pick` or `delete` an entry of the clipboard history in fuzzel; `Esc` or an empty history changes nothing. The two `wl-paste --watch cliphist store` lines in `autostart` keep the newest 30 entries, in plain text in `~/.cache/cliphist/db`: also copied passwords, unless the source marks them sensitive. `cliphist wipe` empties it. Needs the `cliphist` package |
 | `dotfiles/labwc/night-light` | `~/.config/labwc/night-light` (linked by `install.sh`) | Switches a warm colour filter (3500 K) on or off, started from fuzzel as "Night light". The filter is a background `gammastep -O`: labwc drops the gamma ramps when it exits, so the next start kills it. Manual only, no schedule, and off again after a new login. Problems show up as a notification. Needs the `gammastep` package |
-| `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette; large, spaced titlebar buttons for the trackball |
-| `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Desktop menu (right click on the desktop, click on `PANDORA`, `Super+M`): terminals, Obsidian, show desktop, Homelab sites, system monitor, lock, session |
+| `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette, the menu sized and coloured like fuzzel with teal headings; large, spaced titlebar buttons for the trackball |
+| `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Desktop menu (right click on the desktop, click on `PANDORA`, `Super+M`) in three sections: APPS (terminal, Firefox, Obsidian, aerc, fuzzel), GO (window list, SSH to the servers over their `-ts` aliases, Homelab sites), SYSTEM (status, system monitor, calendar, `nmtui`, night light, show desktop, maintenance), then lock and session. Every entry has its own letter within its menu (labwc's accelerators): `Super+M`, `o` starts Obsidian, `Super+M`, `s`, `m` opens a shell on Mnemosyne |
+| `dotfiles/labwc/menu-status` | `~/.config/labwc/menu-status` (linked by `install.sh`) | The menu's "Status" submenu, a labwc pipe menu run each time it opens: battery with an estimate of the time left, SSID, WLAN and Tailscale IP, uptime. A click on an IP copies it. A value it cannot read shows `unknown` |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
 | `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: `PANDORA` opens the desktop menu on a click (through `wtype`, see "Keybinds") and fuzzel on a right click, tray (Syncthing Tray), Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), time. No taskbar: every window is maximized, `Alt+Tab` switches. No gaps between the values (padding instead of spacing), so the trackball always hits one; WLAN, CPU and battery open the same status page and form one wide target. No tooltips: details open on click or key, see "Keybinds" |
 | `dotfiles/waybar/popup` | `~/.config/waybar/popup` | Opens or closes a foot page under the bar, maximized like every window: the status page (btop with CPU, battery and network) for WLAN, CPU and battery, a calendar for the time; a right click on WLAN opens `nmtui connect` to switch networks (NetworkManager never leaves a connected WLAN for a preferred one on its own). The `pandora-popup-*` window rule in `rc.xml` keeps the pages out of the window switcher. A second click or keypress, `q`, `Esc` (calendar) or Alt+F4 closes it |
@@ -204,7 +205,7 @@ sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-ico
 
 `btop` serves the bar popups, `wtype` the click on `PANDORA` (it presses
 `Ctrl+Alt+M`: labwc has no IPC), `fastfetch` the fish greeting, the calendar
-popup uses `python3`; both
+popup and the menu's Status use `python3`; both
 `python3` and `swaylock` (the menu's Lock) come with the image.
 
 GTK 3 on Wayland takes theme, icons, font and pointer size from gsettings,
@@ -258,7 +259,7 @@ is `Fn+Alt` on the uConsole, so most Super keys have a `Ctrl+Alt` twin.
 | `Ctrl+Alt+1`–`4` | Desktop 1–4, again: back to the last | Own |
 | `Super+Enter` or `Ctrl+Alt+T` | foot | Own |
 | `Super+Space` or `Ctrl+Alt+Space` | fuzzel | Own |
-| `Super+M` or `Ctrl+Alt+M` | Desktop menu under `PANDORA`; the bar's click presses `Ctrl+Alt+M` with `wtype` | Own |
+| `Super+M` or `Ctrl+Alt+M` | Desktop menu under `PANDORA`, then an entry's letter (see `menu.xml`); the bar's click presses `Ctrl+Alt+M` with `wtype` | Own |
 | `Super+B` or `Ctrl+Alt+B` | Show or hide the bar | Own |
 | `Super+I` or `Ctrl+Alt+I` | Status page (btop: CPU, battery, network), again: close | Own |
 | `Super+K` or `Ctrl+Alt+K` | Calendar, again: close | Own |

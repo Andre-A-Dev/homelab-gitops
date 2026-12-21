@@ -195,6 +195,19 @@
       <name>JetBrains Mono</name>
       <size>11</size>
     </font>
+    <!--
+      Desktop menu: entries one size below fuzzel, so the 17 entries and 3
+      headings fit the 542 px under the bar; headings small and bold
+    -->
+    <font place="MenuItem">
+      <name>JetBrains Mono</name>
+      <size>14</size>
+    </font>
+    <font place="MenuHeader">
+      <name>JetBrains Mono</name>
+      <size>11</size>
+      <weight>bold</weight>
+    </font>
     <!-- Switcher and desktop popup in fuzzel's size (fuzzel/fuzzel.ini) -->
     <font place="OnScreenDisplay">
       <name>JetBrains Mono</name>
