@@ -34,6 +34,7 @@ The public GitHub repository is a sanitized mirror of a private Gitea repository
 | **Eos** | Raspberry Pi 4 (2 GB, arm64), Touch Display 2 (7") | Desk display | `192.168.1.x` | `100.x.x.x` |
 | **AstraeusNX** | Desktop PC (Ryzen 9 9950X3D, RTX 5080, 64 GB) | Primary workstation, CachyOS (Windows 11 dual-boot for a few exceptions) | `192.168.1.x` | `100.x.x.x` |
 | **Proteus** | Acer Switch Alpha 12 (N16P3) | Secondary workstation, mobile, CachyOS | `192.168.1.x` | `100.x.x.x` |
+| **Pandora** | ClockworkPi uConsole (Raspberry Pi CM5, 8 GB, arm64) | Cyberdeck workstation, mobile, Debian 13 | `192.168.1.x` | `100.x.x.x` |
 
 > \* Zephyros is on the remote network, which uses the same `192.168.1.0/24` range as the home network.
 

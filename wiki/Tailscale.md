@@ -11,7 +11,7 @@ Tailnet (100.x.x.x)
 ├── Mnemosyne      ← Subnet Router for 192.168.1.10/32 (itself) and 192.168.1.11/32 (Boreas)
 ├── Boreas, Hephaestus, Daidalos, Eos
 ├── Zephyros       (tag:remote, restricted, see Security considerations)
-├── AstraeusNX, Proteus (workstations)
+├── AstraeusNX, Proteus, Pandora (workstations)
 └── Phone, tablet
 
 Reachable via Subnet Router by LAN IP:
