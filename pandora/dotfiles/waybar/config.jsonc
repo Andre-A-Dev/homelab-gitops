@@ -9,6 +9,7 @@
 
   "custom/brand": {
     "format": "PANDORA",
+    "on-click": "fuzzel",
     "tooltip": false
   },
   "wlr/taskbar": {

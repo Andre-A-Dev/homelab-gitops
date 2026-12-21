@@ -16,7 +16,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Default keybinds plus the uConsole volume and brightness keys, `Super+Enter` or `Ctrl+Alt+T` foot, `Super+Space` or `Ctrl+Alt+Space` fuzzel (Super is `Fn+Alt` on the uConsole); fonts, no corner radius |
 | `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
-| `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: open windows, Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), clock |
+| `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: `PANDORA` opens fuzzel on click (start menu), open windows, Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), clock |
 | `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon |
 | `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher |
 | `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications |

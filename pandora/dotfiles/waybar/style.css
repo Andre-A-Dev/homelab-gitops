@@ -21,6 +21,10 @@ window#waybar {
   border-right: 1px solid #23302F;
 }
 
+#custom-brand:hover {
+  background: #134E4A;
+}
+
 #taskbar button {
   color: #8A9A98;
   background: transparent;
