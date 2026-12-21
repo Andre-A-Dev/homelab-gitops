@@ -1,0 +1,10 @@
+# Linked to ~/.config/labwc/environment.d/ssh-agent.env by install.sh. The
+# source has no .env suffix: the repo treats *.env files as secrets; Labwc
+# only needs it on the link name.
+# Labwc does not take the systemd user environment, so the session-wide
+# ssh-agent from shared/workstations/dotfiles/environment.d/ssh-agent.conf
+# never reaches programs started from the desktop. Debian's
+# ssh-agent.socket listens on openssh_agent, not on Arch's ssh-agent.socket.
+SSH_AUTH_SOCK=${XDG_RUNTIME_DIR}/openssh_agent
+SSH_ASKPASS=/usr/bin/ksshaskpass
+SSH_ASKPASS_REQUIRE=prefer
