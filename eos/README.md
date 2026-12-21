@@ -1070,11 +1070,8 @@ Still open:
   panel at night, the first real one the Quadrantids (night of 3 January);
   tune `SHOWER_RATES`, `Painter.SHOWER_*` and the radiants in `SHOWERS`.
   The peek's CPU from the client metrics during a shower peek.
-- Constellation of the night: at night at the peek's level, whether each
-  shape reads, the lines show without catching the eye and no
-  constellation star outshines the clock (`theme_night.star_line`,
-  `Painter.FIGURE_*`), first in the window (`c`); the peek's CPU at rest
-  from the client metrics, unchanged against before.
+- Constellation of the night: the peek's CPU at rest from the client
+  metrics over a real night, unchanged against before.
 - Mode fades: at night, whether 500 ms into black and from the peek to
   `ACTIVE` read as calm rather than slow (`animation.fade`), and whether
   the last step of the ramp, from level 1 to off, still shows as one.
