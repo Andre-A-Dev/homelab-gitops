@@ -17,11 +17,21 @@
   <keyboard>
     <!-- Own keybinds replace the defaults unless loaded here (A-Tab, A-F4, ...) -->
     <default />
-    <keybind key="C-Left">
-      <action name="GoToDesktop" to="left"/>
+    <!--
+      Desktops by number; again on the current one goes back to the last.
+      Not C-Left/C-Right: those jump by word in foot, fish and editors.
+    -->
+    <keybind key="C-A-1">
+      <action name="GoToDesktop" to="1" toggle="yes"/>
     </keybind>
-    <keybind key="C-Right">
-      <action name="GoToDesktop" to="right"/>
+    <keybind key="C-A-2">
+      <action name="GoToDesktop" to="2" toggle="yes"/>
+    </keybind>
+    <keybind key="C-A-3">
+      <action name="GoToDesktop" to="3" toggle="yes"/>
+    </keybind>
+    <keybind key="C-A-4">
+      <action name="GoToDesktop" to="4" toggle="yes"/>
     </keybind>
     <keybind key="XF86_AudioLowerVolume">
       <action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"/>

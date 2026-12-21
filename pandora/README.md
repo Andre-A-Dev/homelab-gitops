@@ -248,7 +248,7 @@ have a `Ctrl+Alt` twin. `Fn+Space` belongs to the keyboard itself
 | `Super+D` | Show the desktop on or off | Labwc default |
 | `Alt+F4` or `Ctrl+Alt+Q` | Close the window | Default, own twin |
 | `Alt+Space` | Window menu | Labwc default |
-| `Ctrl+←/→` | Previous, next desktop (4) | Own, from the Pi desktop |
+| `Ctrl+Alt+1`–`4` | Desktop 1–4, again: back to the last | Own |
 | `Super+Enter` or `Ctrl+Alt+T` | foot | Own |
 | `Super+Space` or `Ctrl+Alt+Space` | fuzzel | Own |
 | `Super+B` or `Ctrl+Alt+B` | Show or hide the bar | Own |
