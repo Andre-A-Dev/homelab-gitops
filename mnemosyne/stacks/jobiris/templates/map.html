@@ -1,66 +1,15 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="light">
+<html lang="de" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <title>JobIris – Karte</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='leaflet/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='jobiris.css') }}">
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <script src="{{ url_for('static', filename='leaflet/leaflet.js') }}"></script>
   <style>
-    :root {
-      --bg:       #f7f7f9;
-      --bg-card:  #ffffff;
-      --fg:       #1f1f23;
-      --muted:    #6b6b76;
-      --border:   #e0e0e6;
-      --accent:   #5b4b8a;
-      --shadow:   0 1px 3px rgba(0,0,0,0.08);
-    }
-    [data-theme="dark"] {
-      --bg:       #16161e;
-      --bg-card:  #1e1e2a;
-      --fg:       #d8d8e8;
-      --muted:    #888898;
-      --border:   #2e2e3e;
-      --accent:   #9d85d4;
-      --shadow:   0 1px 3px rgba(0,0,0,0.4);
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg); color: var(--fg);
-      margin: 0; padding: 1rem;
-      transition: background 0.2s, color 0.2s;
-    }
-
-    .header {
-      display: flex; align-items: baseline;
-      justify-content: space-between; flex-wrap: wrap;
-      gap: 0.5rem; margin-bottom: 0.8rem;
-    }
-    h1 { font-size: 1.4rem; margin: 0; }
-
-    .nav { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-    .nav a {
-      color: var(--muted); text-decoration: none; font-size: 0.88rem;
-      padding: 0.25rem 0.6rem; border-radius: 4px;
-      border: 1px solid var(--border);
-    }
-    .nav a:hover, .nav a.active {
-      color: var(--accent); border-color: var(--accent);
-      background: var(--bg-card);
-    }
-
-    .theme-toggle {
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: 20px; padding: 0.25rem 0.7rem;
-      font-size: 0.8rem; cursor: pointer; color: var(--muted);
-    }
-    .theme-toggle:hover { color: var(--fg); border-color: var(--accent); }
-
     .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.6rem; }
     .meta a { color: var(--accent); text-decoration: none; }
 
@@ -97,10 +46,7 @@
     .popup-list a { font-weight: 600; text-decoration: none; }
     .popup-sub { color: #6b6b76; font-size: 0.8rem; }
 
-    .unplaced {
-      margin-top: 1rem; background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: 8px; padding: 0.8rem 1rem; box-shadow: var(--shadow); font-size: 0.88rem;
-    }
+    .unplaced { margin-top: 1rem; padding: 0.8rem 1rem; font-size: 0.88rem; }
     .unplaced h2 { font-size: 0.95rem; margin: 0 0 0.5rem; }
     .unplaced ul { margin: 0; padding-left: 1.1rem; }
     .unplaced li { margin: 0.25rem 0; }
@@ -110,15 +56,7 @@
 </head>
 <body>
 
-  <div class="header">
-    <h1>🔍 JobIris</h1>
-    <div class="nav">
-      <a href="/{{ qs() }}">📋 Board</a>
-      <a href="/charts">📊 Charts</a>
-      <a href="/map{{ qs() }}" class="active">🗺 Karte</a>
-      <button class="theme-toggle" id="theme-btn" onclick="toggleTheme()">🌙 Dark</button>
-    </div>
-  </div>
+  {% include "_header.html" %}
 
   <div class="meta">
     {{ job_count }} {{ 'Eintrag' if job_count == 1 else 'Einträge' }}
@@ -139,7 +77,7 @@
   <div id="map"></div>
 
   {% if unplaced %}
-  <div class="unplaced">
+  <div class="card unplaced">
     <h2>Ohne Koordinaten ({{ unplaced|length }})</h2>
     <ul>
       {% for job in unplaced %}
@@ -155,26 +93,6 @@
 
   <script id="map-data" type="application/json">{{ {"points": points, "colours": colours, "order": colours|list}|tojson }}</script>
   <script>
-    // ------------------------------------------------------------------ //
-    // Dark mode                                                            //
-    // ------------------------------------------------------------------ //
-    const html = document.documentElement;
-    const btn  = document.getElementById('theme-btn');
-
-    function applyTheme(t) {
-      html.setAttribute('data-theme', t);
-      btn.textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
-      localStorage.setItem('jobiris-theme', t);
-    }
-    function toggleTheme() {
-      applyTheme(html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-    }
-    (function(){
-      const s = localStorage.getItem('jobiris-theme');
-      if (s) applyTheme(s);
-      else if (window.matchMedia('(prefers-color-scheme: dark)').matches) applyTheme('dark');
-    })();
-
     // ------------------------------------------------------------------ //
     // Map: points closer than MERGE_PX on screen merge into one circle,   //
     // regrouped on every zoom; the number in it counts the jobs           //

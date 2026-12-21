@@ -1,24 +1,18 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="light">
+<html lang="de" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <title>JobIris Board</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='jobiris.css') }}">
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <style>
     /* ------------------------------------------------------------------ */
-    /* Tokens – light mode                                                  */
+    /* Board tokens – light mode (shared tokens: static/jobiris.css)        */
     /* ------------------------------------------------------------------ */
     :root {
-      --bg:           #f7f7f9;
-      --bg-card:      #ffffff;
-      --fg:           #1f1f23;
-      --muted:        #6b6b76;
-      --border:       #e0e0e6;
-      --accent:       #5b4b8a;
-      --accent-dim:   #efe9fb;
       --new-bg:       #f0eaff;
-      --shadow:       0 1px 3px rgba(0,0,0,0.08);
 
       --metric-total-bg:   #f0eaff; --metric-total-fg:   #5b4b8a;
       --metric-today-bg:   #e6f4ea; --metric-today-fg:   #2a7a4f;
@@ -30,18 +24,10 @@
     }
 
     /* ------------------------------------------------------------------ */
-    /* Tokens – dark mode                                                   */
+    /* Board tokens – dark mode                                             */
     /* ------------------------------------------------------------------ */
     [data-theme="dark"] {
-      --bg:           #16161e;
-      --bg-card:      #1e1e2a;
-      --fg:           #d8d8e8;
-      --muted:        #888898;
-      --border:       #2e2e3e;
-      --accent:       #9d85d4;
-      --accent-dim:   #2a2040;
       --new-bg:       #23183a;
-      --shadow:       0 1px 3px rgba(0,0,0,0.4);
 
       --metric-total-bg:   #2a2040; --metric-total-fg:   #c4aff0;
       --metric-today-bg:   #1a2e20; --metric-today-fg:   #6ecf94;
@@ -51,33 +37,6 @@
       --metric-ho-bg:      #102a18; --metric-ho-fg:      #60d898;
       --reminder-bg:       #2a2008; --reminder-fg:       #f0c040;
     }
-
-    *, *::before, *::after { box-sizing: border-box; }
-
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg); color: var(--fg);
-      margin: 0; padding: 1rem;
-      transition: background 0.2s, color 0.2s;
-    }
-
-    a { color: var(--accent); }
-
-    /* Header */
-    .header {
-      display: flex; align-items: baseline;
-      justify-content: space-between; flex-wrap: wrap;
-      gap: 0.5rem; margin-bottom: 0.5rem;
-    }
-    h1 { font-size: 1.4rem; margin: 0; }
-
-    .theme-toggle {
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: 20px; padding: 0.25rem 0.7rem;
-      font-size: 0.8rem; cursor: pointer; color: var(--muted);
-      transition: background 0.2s, border-color 0.2s; white-space: nowrap;
-    }
-    .theme-toggle:hover { color: var(--fg); border-color: var(--accent); }
 
     /* Meta */
     .meta { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.4rem; }
@@ -139,7 +98,9 @@
     .btn:hover     { opacity: 0.85; }
     .btn-daily     { background: var(--accent); color: #fff; }
     .btn-weekly    { background: #3d7ab5;       color: #fff; }
+    .btn-secondary { background: var(--bg-card); color: var(--fg); border: 1px solid var(--border); }
     .btn-add       { margin-left: auto; }
+    .run-form      { display: contents; }
 
     /* Add job dialog */
     .add-dialog {
@@ -170,6 +131,7 @@
     th, td { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border);
              text-align: left; vertical-align: top; }
     th { background: var(--bg-card); }
+    th.col-select { width: 2rem; }
     th a { color: var(--fg); text-decoration: none; }
     th a:hover { color: var(--accent); }
     th a.sort-active { color: var(--accent); font-weight: 700; }
@@ -423,6 +385,7 @@
       z-index: 100;
     }
     .bulk-count { font-weight: 600; color: var(--accent); font-size: 0.9rem; }
+    .bulk-saved { color: var(--metric-today-fg); font-weight: 600; }
 
     /* ------------------------------------------------------------------ */
     /* Expandable detail row                                                */
@@ -555,6 +518,7 @@
     }
     .btn-rate:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
     .btn-rate:disabled { opacity: 0.5; cursor: default; }
+    .btn-rate.rerate { margin-top: 0.3rem; }
     .rating-pending { font-size: 0.78rem; color: var(--muted); font-style: italic; }
     @media (max-width: 700px) {
       table, thead, tbody, th, td, tr { display: block; }
@@ -570,22 +534,7 @@
 </head>
 <body>
 
-  <!-- Header -->
-  <div class="header">
-    <h1>🔍 JobIris Board</h1>
-    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
-      <a href="/charts" style="color:var(--muted);text-decoration:none;font-size:0.88rem;
-         padding:0.25rem 0.6rem;border-radius:4px;border:1px solid var(--border);">
-        📊 Charts
-      </a>
-      <a href="/map{{ qs() }}" style="color:var(--muted);text-decoration:none;font-size:0.88rem;
-         padding:0.25rem 0.6rem;border-radius:4px;border:1px solid var(--border);"
-         title="Die gefilterten Jobs auf der Karte">
-        🗺 Karte
-      </a>
-      <button class="theme-toggle" id="theme-btn" onclick="toggleTheme()">🌙 Dark</button>
-    </div>
-  </div>
+  {% include "_header.html" %}
 
   <!-- Meta -->
   <div class="meta">
@@ -677,7 +626,7 @@
 
   <!-- Run controls -->
   <div class="run-controls">
-    <form method="post" action="{{ url_for('start_run') }}" style="display:contents">
+    <form method="post" action="{{ url_for('start_run') }}" class="run-form">
       <button class="btn btn-daily"  name="schedule" value="daily">▶ Run daily</button>
       <button class="btn btn-weekly" name="schedule" value="weekly">▶ Run weekly</button>
       <button class="btn btn-weekly" name="schedule" value="abroad">▶ Run abroad</button>
@@ -715,8 +664,7 @@
         </label>
       </div>
       <div class="add-actions">
-        <button type="button" class="btn" id="add-cancel"
-                style="background:var(--bg-card);color:var(--fg);border:1px solid var(--border)">Abbrechen</button>
+        <button type="button" class="btn btn-secondary" id="add-cancel">Abbrechen</button>
         <button type="submit" class="btn btn-daily">Speichern</button>
       </div>
     </form>
@@ -793,7 +741,7 @@
   <table>
     <thead>
       <tr>
-        <th style="width:2rem">
+        <th class="col-select">
           <input type="checkbox" id="select-all" title="Alle auswählen">
         </th>
         {% for key, label in [
@@ -892,7 +840,7 @@
               ✦ {{ row['ai_score'] }}/10
             </span>
             <br>
-            <button class="btn-rate" style="margin-top:0.3rem"
+            <button class="btn-rate rerate"
                     onclick="triggerRating('{{ row['refnr'] }}', this)">↺ Re-rate</button>
           {% else %}
             <button class="btn-rate" onclick="triggerRating('{{ row['refnr'] }}', this)">✦ Rate</button>
@@ -953,28 +901,11 @@
       {% endfor %}
     </select>
     <button class="btn btn-daily" onclick="applyBulkStatus()">Anwenden</button>
-    <button class="btn" style="background:var(--bg-card);color:var(--fg);border:1px solid var(--border)"
-            onclick="clearSelection()">Abbrechen</button>
-    <span id="bulk-saved" style="display:none;color:var(--metric-today-fg);font-weight:600">✓ Gespeichert</span>
+    <button class="btn btn-secondary" onclick="clearSelection()">Abbrechen</button>
+    <span id="bulk-saved" class="bulk-saved" style="display:none">✓ Gespeichert</span>
   </div>
 
   <script>
-    const html = document.documentElement;
-    const btn  = document.getElementById('theme-btn');
-    function applyTheme(t) {
-      html.setAttribute('data-theme', t);
-      btn.textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
-      localStorage.setItem('jobiris-theme', t);
-    }
-    function toggleTheme() {
-      applyTheme(html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-    }
-    (function(){
-      const s = localStorage.getItem('jobiris-theme');
-      if (s) applyTheme(s);
-      else if (window.matchMedia('(prefers-color-scheme: dark)').matches) applyTheme('dark');
-    })();
-
     // ------------------------------------------------------------------ //
     // AI rating – fire-and-poll, no page reload required
     // ------------------------------------------------------------------ //
@@ -991,7 +922,7 @@
       cell.innerHTML = `
         <span class="ai-badge ${scoreClass(score)}">✦ ${score}/10</span>
         <br>
-        <button class="btn-rate" style="margin-top:0.3rem"
+        <button class="btn-rate rerate"
                 onclick="triggerRating('${refnr}', this)">↺ Re-rate</button>`;
 
       // Update (or create) the ai-detail-block in the corresponding detail row

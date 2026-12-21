@@ -1,0 +1,80 @@
+/* JobIris: tokens, base and the components every page shares.
+   Page-specific styles stay in the page's template. */
+
+/* ------------------------------------------------------------------ */
+/* Tokens                                                               */
+/* ------------------------------------------------------------------ */
+:root {
+  --bg:         #f7f7f9;
+  --bg-card:    #ffffff;
+  --fg:         #1f1f23;
+  --muted:      #6b6b76;
+  --border:     #e0e0e6;
+  --accent:     #5b4b8a;
+  --accent-dim: #efe9fb;
+  --shadow:     0 1px 3px rgba(0,0,0,0.08);
+  --radius:     8px;
+}
+[data-theme="dark"] {
+  --bg:         #16161e;
+  --bg-card:    #1e1e2a;
+  --fg:         #d8d8e8;
+  --muted:      #888898;
+  --border:     #2e2e3e;
+  --accent:     #9d85d4;
+  --accent-dim: #2a2040;
+  --shadow:     0 1px 3px rgba(0,0,0,0.4);
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                 */
+/* ------------------------------------------------------------------ */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg); color: var(--fg);
+  margin: 0; padding: 1rem;
+  transition: background 0.2s, color 0.2s;
+}
+
+a { color: var(--accent); }
+
+/* ------------------------------------------------------------------ */
+/* App header: brand, page navigation, theme switch                     */
+/* ------------------------------------------------------------------ */
+.app-header {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: 0.6rem 1.25rem; margin-bottom: 1rem;
+}
+.brand { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.brand span { color: var(--accent); }
+.app-header .spacer { flex: 1; }
+
+/* ------------------------------------------------------------------ */
+/* Segmented control: one group, the active entry filled                */
+/* ------------------------------------------------------------------ */
+.segmented {
+  display: inline-flex; gap: 2px; padding: 3px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+}
+.segmented > a, .segmented > button {
+  display: inline-flex; align-items: center;
+  padding: 0.35rem 0.9rem; border: none; border-radius: 7px;
+  background: transparent; color: var(--muted);
+  font: inherit; font-size: 0.88rem; text-decoration: none; cursor: pointer;
+}
+.segmented > a:hover, .segmented > button:hover { color: var(--fg); }
+.segmented > .active, .segmented > [aria-pressed="true"] {
+  background: var(--accent-dim); color: var(--accent); font-weight: 600;
+}
+.segmented.round, .segmented.round > * { border-radius: 999px; }
+.segmented.round > * { padding: 0.25rem 0.75rem; font-size: 0.8rem; }
+
+/* ------------------------------------------------------------------ */
+/* Card                                                                 */
+/* ------------------------------------------------------------------ */
+.card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem;
+}

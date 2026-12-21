@@ -85,9 +85,14 @@ stacks/jobiris/
 ├── job-monitor.py               # Monitor: API polling, dedup, ntfy
 ├── board.py                     # Board: Flask routes, DB queries, run trigger
 ├── templates/
-│   ├── board.html               # Board UI: metrics bar, table, dark mode
+│   ├── _header.html             # App header of every page: nav, theme switch
+│   ├── board.html               # Board UI: metrics bar, table
+│   ├── charts.html              # Charts (Chart.js)
 │   ├── run.html                 # Live run output page
 │   └── map.html                 # Map of the filtered jobs (Leaflet, OSM)
+├── static/jobiris.css           # Shared tokens, base and components
+├── static/theme.js              # Colour theme (dark by default)
+├── static/chartjs/              # Vendored Chart.js 4.4.1 (MIT)
 ├── static/leaflet/              # Vendored Leaflet 1.9.4 (BSD-2-Clause)
 ├── search-profiles.yaml         # Search profiles (terms, radii, tiers)
 ├── Dockerfile                   # Shared image for both services
@@ -117,7 +122,7 @@ stacks/jobiris/
 |---|---|---|
 | Search terms, radii, profiles | `search-profiles.yaml` | No |
 | Source per profile (`ba`, `eures`), EURES countries and text filter, ntfy per profile | `search-profiles.yaml` | No |
-| Board design / layout | `templates/board.html`, `templates/run.html`, `templates/map.html` | No (deploy handler recreates the board) |
+| Board design / layout | `static/jobiris.css` (shared), `templates/_header.html`, the page templates in `templates/` | No (deploy handler recreates the board) |
 | ntfy topic/token | `.env` | No |
 | Schedule | `mnemosyne/systemd/jobiris/jobiris-monitor-*.timer` (`OnCalendar`), then copy and `daemon-reload` | No |
 | Archive cap | `MAX_ENTRIES` in `job-monitor.py` | No |
@@ -132,8 +137,11 @@ Web UI at `jobiris.home` with:
   Home-Office — all clickable (filter table or sort by column)
 -  **Sortable columns**: date, title, company, location, distance, salary,
   tag, status
-- **Dark mode**: toggle top-right, persisted in `localStorage`,
-  respects `prefers-color-scheme` on first visit
+- **Header**: the same on every page (`templates/_header.html`): Board,
+  Charts and Karte as one segmented control, the current page highlighted;
+  Board and Karte keep the current filters
+- **Colour theme**: dark by default; the Hell / Dunkel switch top-right
+  stores the choice in `localStorage`
 - **Status dropdown**: Neu / Interessant / Beworben / Feedback ausstehend /
   Absage erhalten / Nicht relevant / Archiviert per row ("Archiviert" is set
   by the monitor's auto-archive). Absage erhalten, Nicht relevant and
@@ -149,7 +157,7 @@ Web UI at `jobiris.home` with:
   jobdetail URL reuses its refnr, so the monitor won't report the job again.
   The optional description feeds the AI rating instead of the BA detail call.
   Entries can't be edited or deleted from the board.
-- **🗺 Karte** (`/map`): the jobs of the current table view (same filters
+- **Karte** (`/map`): the jobs of the current table view (same filters
   and saved views) on an OpenStreetMap map. Jobs closer than 40 px on
   screen merge into one circle, regrouped on every zoom: zoomed out a
   circle covers a region, zoomed in a street. The number in the circle

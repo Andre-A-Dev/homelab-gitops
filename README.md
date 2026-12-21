@@ -246,6 +246,7 @@ Unless listed below, everything in this repository is licensed under the [MIT Li
 |---|---|---|
 | `hephaestus/vcontrold/vcontrold.xml`, `vito.xml` | Based on the KW samples of [vcontrold](https://github.com/openv/vcontrold) (`xml/kw/`) | GPL-3.0 |
 | `mnemosyne/stacks/aether/static/leaflet/`, `mnemosyne/stacks/jobiris/static/leaflet/` | [Leaflet](https://github.com/Leaflet/Leaflet) | BSD-2-Clause |
+| `mnemosyne/stacks/jobiris/static/chartjs/` | [Chart.js](https://github.com/chartjs/Chart.js) | MIT |
 | `mnemosyne/stacks/ghostwrite/app/static/easymde.min.*` | [EasyMDE](https://github.com/Ionaru/easy-markdown-editor) | MIT |
 | `mnemosyne/stacks/ghostwrite/app/static/all.min.css`, `webfonts/` | [Font Awesome Free](https://fontawesome.com/license/free) | CC-BY-4.0 (icons), OFL-1.1 (fonts), MIT (code) |
 | `mnemosyne/stacks/carousel/app/static/fonts/Cabin.ttf` | [Cabin](https://github.com/impallari/Cabin) | OFL-1.1 |

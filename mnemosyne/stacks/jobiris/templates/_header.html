@@ -1,0 +1,16 @@
+{# App header of every page. Board and map links keep the current filters. #}
+{% set page = request.endpoint %}
+<header class="app-header">
+  <h1 class="brand">Job<span>Iris</span></h1>
+  <nav class="segmented" aria-label="Seiten">
+    <a href="/{{ qs() }}"{% if page == 'board' %} class="active" aria-current="page"{% endif %}>Board</a>
+    <a href="/charts"{% if page == 'charts' %} class="active" aria-current="page"{% endif %}>Charts</a>
+    <a href="/map{{ qs() }}"{% if page == 'job_map' %} class="active" aria-current="page"{% endif %}
+       title="Die gefilterten Jobs auf der Karte">Karte</a>
+  </nav>
+  <span class="spacer"></span>
+  <div class="segmented round" role="group" aria-label="Farbschema">
+    <button type="button" data-theme-set="light" aria-pressed="false">Hell</button>
+    <button type="button" data-theme-set="dark" aria-pressed="true">Dunkel</button>
+  </div>
+</header>
