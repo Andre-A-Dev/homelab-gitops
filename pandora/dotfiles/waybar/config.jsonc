@@ -1,0 +1,50 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 28,
+  "spacing": 14,
+  "modules-left": ["custom/brand", "wlr/taskbar"],
+  "modules-center": [],
+  "modules-right": ["custom/tailscale", "network", "temperature", "battery", "clock"],
+
+  "custom/brand": {
+    "format": "PANDORA",
+    "tooltip": false
+  },
+  "wlr/taskbar": {
+    "format": "{app_id}",
+    "tooltip-format": "{title}",
+    "on-click": "activate",
+    "on-click-middle": "close"
+  },
+  "custom/tailscale": {
+    "exec": "if tailscale status --peers=false >/dev/null 2>&1; then printf 'TS\\nTailscale up\\nup\\n'; else printf 'TS\\nTailscale down\\ndown\\n'; fi",
+    "interval": 30
+  },
+  "network": {
+    "format-wifi": "WLAN {signalStrength}%",
+    "format-ethernet": "ETH",
+    "format-linked": "NO IP",
+    "format-disconnected": "OFFLINE",
+    "tooltip-format-wifi": "{essid} · {ipaddr} · {frequency} MHz",
+    "interval": 30
+  },
+  "temperature": {
+    "thermal-zone": 0,
+    "critical-threshold": 75,
+    "format": "CPU {temperatureC}°C",
+    "interval": 10
+  },
+  "battery": {
+    "bat": "axp20x-battery",
+    "adapter": "axp22x-ac",
+    "format": "BAT {capacity}%",
+    "format-charging": "CHG {capacity}%",
+    "states": { "warning": 25, "critical": 10 },
+    "interval": 30
+  },
+  "clock": {
+    "format": "{:%a %d %b %H:%M}",
+    "tooltip": false
+  }
+}

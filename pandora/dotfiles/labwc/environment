@@ -1,0 +1,21 @@
+# Labwc environment of Pandora's plain `labwc` session (see pandora/README.md).
+# Without `labwc -m` labwc reads only this file and environment.d/*.env, not
+# /etc/xdg/labwc/environment: its lines are carried over here.
+
+# From /etc/xdg/labwc/environment (Rex's image)
+QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+WLR_XWAYLAND=/usr/bin/xwayland-xauth
+XAUTHORITY=~/.Xauthority
+XCURSOR_THEME=PiXtrix
+XCURSOR_SIZE=24
+LABWC_FALLBACK_OUTPUT=NOOP-1
+
+# Keyboard as set by the image's setup wizard (the uConsole keyboard is US)
+XKB_DEFAULT_MODEL=pc105
+XKB_DEFAULT_LAYOUT=us
+
+# From /usr/bin/labwc-pi, which the Pi session runs before labwc
+WLR_DRM_FORCE_LIBLIFTOFF=1
+
+# From /usr/bin/setup_env: Qt theming, needed by ksshaskpass
+QT_QPA_PLATFORMTHEME=qt5ct

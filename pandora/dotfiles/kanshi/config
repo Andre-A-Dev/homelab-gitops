@@ -1,0 +1,18 @@
+# Output profiles of Pandora, as written by Rex's image, plus scale 1.25 on
+# the uConsole panel (720x1280 at about 296 ppi). The 480x1280 profiles are
+# the image's, for other hardware, and stay unscaled.
+profile {
+	output DSI-2 enable mode 720x1280@59.901 position 0,0 transform 270 scale 1.25
+}
+
+profile {
+	output DSI-1 enable mode 720x1280@59.901 position 0,0 transform 270 scale 1.25
+}
+
+profile {
+	output DSI-1 enable mode 480x1280@60.000 position 0,0 transform 270
+}
+
+profile {
+	output DSI-2 enable mode 480x1280@60.000 position 0,0 transform 270
+}

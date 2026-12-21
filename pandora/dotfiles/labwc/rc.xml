@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<!--
+  Labwc config of Pandora's plain `labwc` session (see pandora/README.md).
+  Starts from the rc.xml the Pi desktop wrote (desktops, uConsole volume and
+  brightness keys). Colours live in themerc-override.
+-->
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <desktops>
+    <popupTime>1000</popupTime>
+    <names>
+      <name>Desktop 1</name>
+      <name>Desktop 2</name>
+      <name>Desktop 3</name>
+      <name>Desktop 4</name>
+    </names>
+  </desktops>
+  <keyboard>
+    <!-- Own keybinds replace the defaults unless loaded here (A-Tab, A-F4, ...) -->
+    <default />
+    <keybind key="C-Left">
+      <action name="GoToDesktop" to="left"/>
+    </keybind>
+    <keybind key="C-Right">
+      <action name="GoToDesktop" to="right"/>
+    </keybind>
+    <keybind key="XF86_AudioLowerVolume">
+      <action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"/>
+      <action name="Execute" command="~/.config/volume_osd.sh"/>
+    </keybind>
+    <keybind key="XF86_AudioRaiseVolume">
+      <action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"/>
+      <action name="Execute" command="~/.config/volume_osd.sh"/>
+    </keybind>
+    <keybind key="XF86_AudioMute">
+      <action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"/>
+      <action name="Execute" command="~/.config/volume_osd.sh"/>
+    </keybind>
+    <keybind key="XF86_MonBrightnessUp">
+      <action name="Execute" command="brightnessctl set +10%"/>
+      <action name="Execute" command="~/.config/brightness_osd.sh"/>
+    </keybind>
+    <keybind key="XF86_MonBrightnessDown">
+      <action name="Execute" command="brightnessctl set 10%-"/>
+      <action name="Execute" command="~/.config/brightness_osd.sh"/>
+    </keybind>
+    <keybind key="W-Return">
+      <action name="Execute" command="foot"/>
+    </keybind>
+    <keybind key="W-space">
+      <action name="Execute" command="fuzzel"/>
+    </keybind>
+  </keyboard>
+  <theme>
+    <cornerRadius>0</cornerRadius>
+    <dropShadows>no</dropShadows>
+    <!-- No place attribute: applies to titlebars, menus and OSD alike -->
+    <font>
+      <name>JetBrains Mono</name>
+      <size>11</size>
+    </font>
+  </theme>
+</openbox_config>

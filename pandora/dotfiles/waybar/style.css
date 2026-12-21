@@ -1,0 +1,57 @@
+/* Pandora bar: teal on graphite, see pandora/README.md. GTK CSS. */
+* {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+}
+
+window#waybar {
+  background: #0A0E0F;
+  color: #D7E0DE;
+  border-bottom: 1px solid #23302F;
+}
+
+#custom-brand {
+  color: #2DD4BF;
+  font-weight: bold;
+  letter-spacing: 2px;
+  padding: 0 10px;
+  border-right: 1px solid #23302F;
+}
+
+#taskbar button {
+  color: #8A9A98;
+  background: transparent;
+  box-shadow: none;
+  padding: 0 8px;
+  border-bottom: 2px solid transparent;
+}
+
+#taskbar button.active {
+  color: #D7E0DE;
+  border-bottom: 2px solid #2DD4BF;
+}
+
+#taskbar button:hover {
+  background: #134E4A;
+}
+
+#custom-tailscale.up { color: #2DD4BF; }
+#custom-tailscale.down { color: #8A9A98; }
+
+#network.disconnected,
+#network.linked { color: #8A9A98; }
+
+#temperature.critical { color: #F2685B; }
+
+#battery.charging { color: #2DD4BF; }
+#battery.warning:not(.charging) { color: #F2B84B; }
+#battery.critical:not(.charging) { color: #F2685B; }
+
+#clock {
+  font-weight: 500;
+  padding: 0 10px;
+  border-left: 1px solid #23302F;
+}

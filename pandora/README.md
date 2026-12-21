@@ -11,6 +11,16 @@ workstation; this folder holds what only Pandora needs.
 |---|---|---|
 | `dotfiles/labwc/ssh-agent-environment` | `~/.config/labwc/environment.d/ssh-agent.env` (linked by `install.sh`) | Points the desktop session at the systemd `ssh-agent` with `ksshaskpass`. No `.env` suffix in the repo: `*.env` files are treated as secrets here |
 | `dotfiles/fish/conf.d/prompt-colour.fish` | `~/.config/fish/conf.d/prompt-colour.fish` (linked by `install.sh`) | Over SSH only: colours `user@host` in fish's default prompt like the bash prompt from `scripts/prompt.sh` (orange, bold) and appends its `[ws·mobile]` tag. Local sessions keep their own prompt |
+| `dotfiles/labwc/autostart` | `~/.config/labwc/autostart` | Starts kanshi, swaybg, waybar, dunst and the XDG autostart entries, see "Desktop" |
+| `dotfiles/labwc/environment` | `~/.config/labwc/environment` | Environment of the session, carried over from the Pi session, see "Desktop" |
+| `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Default keybinds plus the uConsole volume and brightness keys, `Super+Enter` foot, `Super+Space` fuzzel; fonts, no corner radius |
+| `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette |
+| `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
+| `dotfiles/waybar/` | `~/.config/waybar/config.jsonc`, `style.css` | Top bar: open windows, Tailscale, WLAN, CPU temperature, battery (`axp20x-battery`), clock |
+| `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon |
+| `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher |
+| `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications |
+| `dotfiles/background/grid.png` | `~/.local/share/backgrounds/pandora-grid.png` | 40x40 background tile: graphite with a faint teal grid line |
 
 The persistent journal comes from `shared/workstations/journald/` like on
 every workstation; on Pandora it also overrides the image's
@@ -42,6 +52,67 @@ Check after the next login, in a terminal on the device:
 `echo $SSH_AUTH_SOCK` prints `/run/user/<uid>/openssh_agent`, and the
 second `ssh mnemosyne true` opens a Yes/No dialog instead of asking for the
 passphrase.
+
+## Desktop
+
+Pandora runs the plain `labwc` session, not the Pi session `rpd-labwc`
+(#161). `/usr/bin/labwc-pi` starts `labwc -m`, which merges Rex's
+`/etc/xdg/labwc/autostart` into every session, and that file keeps
+`wf-panel-pi` and `pcmanfm-pi` running under `lwrespawn`: a user file cannot
+replace them. Without `-m` labwc reads only the first `autostart`, `rc.xml`
+and `environment` it finds, `~/.config/labwc` first (labwc-config(5)). So
+`labwc/autostart` and `labwc/environment` carry over what the Pi session
+provides: kanshi, `lxsession-xdg-autostart`, Rex's environment lines,
+`WLR_DRM_FORCE_LIBLIFTOFF=1` from `labwc-pi` and `QT_QPA_PLATFORMTHEME=qt5ct`
+from `/usr/bin/setup_env`. An upgrade that changes those system files is not
+picked up: compare them after Rex's image updates the Pi desktop.
+
+Look: teal `#2DD4BF` on graphite `#0A0E0F`, square, 1 px lines, no blur,
+shadows or animation. The formats share no variables, so each file carries
+the colours itself. The output scale is 1.25, set in kanshi: kanshi
+re-applies its profile on output changes and would undo a `wlr-randr` call.
+
+Don't use the Pi tools "Appearance Settings" and "Screen Configuration"
+anymore: they write `rc.xml`, `themerc-override` and the kanshi config,
+which are links into this repo.
+
+Packages (by hand until `host-setup.sh` has a `pandora)` branch, #149):
+
+```bash
+sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-icon-theme
+```
+
+GTK 3 on Wayland takes theme, icons and font from gsettings, not from
+`~/.config/gtk-3.0/settings.ini`. Set once (dconf, not a file):
+
+```bash
+gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+gsettings set org.gnome.desktop.interface gtk-theme Adwaita-dark
+gsettings set org.gnome.desktop.interface accent-color teal
+gsettings set org.gnome.desktop.interface icon-theme Papirus-Dark
+gsettings set org.gnome.desktop.interface font-name 'Inter 10'
+```
+
+Switch the session: link the files, then point LightDM's autologin at
+`labwc` (`install.sh` moves the files the Pi tools wrote to
+`~/.dotfiles-backup/<timestamp>/`):
+
+```bash
+ps -eo args > ~/session-rpd.txt    # processes of the Pi session, to compare
+~/Projects/Gitea/homelab-infra/shared/workstations/install.sh --dry-run
+~/Projects/Gitea/homelab-infra/shared/workstations/install.sh
+sudo sed -i 's/^autologin-session=rpd-labwc$/autologin-session=labwc/; s/^user-session=rpd-labwc$/user-session=labwc/' /etc/lightdm/lightdm.conf
+sudo systemctl restart lightdm
+```
+
+Check after the switch, against `~/session-rpd.txt`: `kanshi`, `waybar`,
+`swaybg`, `dunst`, exactly one polkit agent, `pwrkey`, ntfyDesktop and
+Syncthing Tray run; an X11 app starts (`xwayauth` is an XDG autostart entry
+for `rpd-wayland` only); the volume and brightness keys work.
+
+Rollback, over `ssh pandora`: set both LightDM lines back to `rpd-labwc` and
+restart LightDM. The Pi session merges `~/.config/labwc` in, so for its old
+look also move the labwc and kanshi files from `~/.dotfiles-backup/` back.
 
 ## Image leftovers
 

@@ -1,0 +1,26 @@
+# Pandora notifications (dunst, started by labwc/autostart), teal on
+# graphite, see pandora/README.md. Unset options keep dunst's defaults.
+
+[global]
+    font = Inter 10
+    origin = top-right
+    frame_width = 1
+    frame_color = "#23302F"
+    separator_color = frame
+    corner_radius = 0
+    padding = 10
+    horizontal_padding = 12
+
+[urgency_low]
+    background = "#111719"
+    foreground = "#8A9A98"
+
+[urgency_normal]
+    background = "#111719"
+    foreground = "#D7E0DE"
+    frame_color = "#2DD4BF"
+
+[urgency_critical]
+    background = "#111719"
+    foreground = "#D7E0DE"
+    frame_color = "#F2685B"

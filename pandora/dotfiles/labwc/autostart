@@ -1,0 +1,16 @@
+# Labwc autostart of Pandora's plain `labwc` session (see pandora/README.md).
+# Without `labwc -m` this file replaces /etc/xdg/labwc/autostart, so it
+# starts what that file starts, except wf-panel-pi and pcmanfm-pi (replaced
+# by waybar and swaybg). Run by labwc with /bin/sh.
+
+# Output rotation and scale, from ~/.config/kanshi/config
+/usr/bin/kanshi &
+
+swaybg -c '#0B1011' -m tile -i "$HOME/.local/share/backgrounds/pandora-grid.png" &
+# lwrespawn restarts the bar if it crashes, as Rex's autostart does for its panel
+/usr/bin/lwrespawn waybar &
+/usr/bin/dunst &
+
+# XDG autostart entries (/etc/xdg/autostart, ~/.config/autostart): power key,
+# polkit agent, ntfyDesktop, Syncthing Tray, ...
+/usr/bin/lxsession-xdg-autostart
