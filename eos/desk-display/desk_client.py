@@ -2643,12 +2643,13 @@ class Painter:
             self.meteor(keep_out, f)
 
     # The night peek's sky: a new one each night, the same all night.
-    # Diameters in px with their weights: 2/3/5 px read too small on the
-    # panel, 4/6/10 made discs of the big ones in a mock. No star within
+    # Diameters in px with their weights: 2/3/5 and 3/4.5/7.5 px read too
+    # small on the panel, 4/6/10 made discs of the big ones in a mock, so
+    # the small ones grow more than the big. No star within
     # STAR_MARGIN of the text or moon. A twinkling star dims to
     # 1 - STAR_DIP and back: never out, never brighter than when still.
     STAR_COUNT = 70
-    STAR_SIZES = ((3.0, 6), (4.5, 3), (7.5, 1))
+    STAR_SIZES = ((3.5, 6), (5.5, 3), (8.5, 1))
     STAR_MARGIN = 28
     STAR_DIP = 0.4
 
