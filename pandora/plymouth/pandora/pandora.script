@@ -1,6 +1,6 @@
 # Pandora boot splash, Plymouth script theme in the desktop's look (#161):
-# teal on graphite, JetBrains Mono, 50 px grid. Boot: wordmark with one short
-# glitch, hairline progress, the last boot step systemd reported (a hang
+# teal on graphite, JetBrains Mono, 50 px grid. Boot: wordmark with short
+# glitches every few seconds, hairline progress, the last boot step systemd reported (a hang
 # shows where it hangs), battery and WLAN. Shutdown/reboot: a fixed line,
 # battery and uptime. Battery, WLAN and uptime come from splash-info as
 # status messages with a "pandora:" prefix. Layout in the coordinates of the
@@ -66,8 +66,9 @@ fun place (name, count, x, top, align)
     for (i = 0; i < count; i++)
       {
         if (!global.part[name].sprite[i])
-          global.part[name].sprite[i] = Sprite();
-        global.part[name].sprite[i].SetImage(global.part[name].image[i]);
+          global.part[name].sprite[i] = Sprite(global.part[name].image[i]);
+        else
+          global.part[name].sprite[i].SetImage(global.part[name].image[i]);
         global.part[name].sprite[i].SetPosition(x, global.oy + top * global.s, 10);
         global.part[name].sprite[i].SetOpacity(1);
         x += global.part[name].image[i].GetWidth();
@@ -105,8 +106,10 @@ fun tracked (name, str, colour, size, bold, tracking, x, top, z)
 
 #----------------------------------------- Frame -----------------------------
 
-image = Image("background.png");
-backdrop.sprite = Sprite(image.Scale(1280 * s, 720 * s));
+# Never a global named "image": Sprite() without an argument reads its
+# missing parameter "image" from the global scope and would show it.
+backdrop.image = Image("background.png");
+backdrop.sprite = Sprite(backdrop.image.Scale(1280 * s, 720 * s));
 backdrop.sprite.SetPosition(ox, oy, 0);
 
 # Image tops: a JetBrains Mono line is 1.32 em high, so a CSS line box of
@@ -174,7 +177,9 @@ else
 
 # Battery left, WLAN (boot) or uptime (shutdown) in the middle, the Esc hint
 # right; 96 px from the sides, as CSS justify-content: space-between.
-# Placeholders until splash-info reports a value.
+# Placeholders until splash-info reports a value. 22 px and an 18 px hint,
+# 2 px below the mock: at 24 px "82 % · charging" plus SSID · IP fill the
+# whole row.
 bat.known = 0;
 net.known = 0;
 up.known = 0;
@@ -203,22 +208,22 @@ fun show_row ()
   {
     # Battery: the state only while it charges or is full (boot), red and
     # bold below 15 %.
-    seg("bat", 0, "BAT", muted, 24, 0);
+    seg("bat", 0, "BAT", muted, 22, 0);
     count = 2;
     if (!bat.known)
-      seg("bat", 1, "  –", muted, 24, 0);
+      seg("bat", 1, "  –", muted, 22, 0);
     else if (bat.low && bat.state != "charging")
-      seg("bat", 1, "  " + bat.pct + " % · low", red, 24, 1);
+      seg("bat", 1, "  " + bat.pct + " % · low", red, 22, 1);
     else
       {
         if (bat.low)
-          seg("bat", 1, "  " + bat.pct + " %", red, 24, 1);
+          seg("bat", 1, "  " + bat.pct + " %", red, 22, 1);
         else
-          seg("bat", 1, "  " + bat.pct + " %", ink, 24, 0);
+          seg("bat", 1, "  " + bat.pct + " %", ink, 22, 0);
         if (booting && (bat.state == "charging" || bat.state == "full"))
           {
-            seg("bat", 2, " · ", muted, 24, 0);
-            seg("bat", 3, bat.state, teal, 24, 0);
+            seg("bat", 2, " · ", muted, 22, 0);
+            seg("bat", 3, bat.state, teal, 22, 0);
             count = 4;
           }
       }
@@ -226,34 +231,34 @@ fun show_row ()
     middle = 2;
     if (booting)
       {
-        seg("mid", 0, "WLAN", muted, 24, 0);
+        seg("mid", 0, "WLAN", muted, 22, 0);
         if (!net.known)
-          seg("mid", 1, "  waiting…", muted, 24, 0);
+          seg("mid", 1, "  waiting…", muted, 22, 0);
         else
           {
-            seg("mid", 1, "  " + net.ssid, ink, 24, 0);
-            seg("mid", 2, " · ", muted, 24, 0);
-            seg("mid", 3, net.ip, ink, 24, 0);
+            seg("mid", 1, "  " + net.ssid, ink, 22, 0);
+            seg("mid", 2, " · ", muted, 22, 0);
+            seg("mid", 3, net.ip, ink, 22, 0);
             middle = 4;
           }
       }
     else
       {
-        seg("mid", 0, "up", muted, 24, 0);
+        seg("mid", 0, "up", muted, 22, 0);
         if (!up.known)
-          seg("mid", 1, "  –", muted, 24, 0);
+          seg("mid", 1, "  –", muted, 22, 0);
         else
-          seg("mid", 1, "  " + up.text, ink, 24, 0);
+          seg("mid", 1, "  " + up.text, ink, 22, 0);
       }
 
-    seg("esc", 0, "Esc  boot log", muted, 20, 0);
+    seg("esc", 0, "Esc  boot log", muted, 18, 0);
 
-    # Row tops: the 24 px texts' line box starts at 624; the 20 px hint
-    # shares their baseline (ascent 1.02 em).
-    place("bat", count, 96, 624, 0);
-    place("esc", 1, 1184, 624 + 1.02 * (24 - 20), 1);
+    # Row tops: the texts' line box starts at 624, 18 px below the rule; the
+    # hint shares their baseline (ascent 1.02 em).
+    place("bat", count, 96, 622, 0);
+    place("esc", 1, 1184, 624 + 1.02 * (22 - 18), 1);
     gap = (1088 * global.s - measure("bat", count) - measure("mid", middle) - measure("esc", 1)) / 2;
-    place("mid", middle, 96 + (measure("bat", count) + gap) / global.s, 624, 0);
+    place("mid", middle, 96 + (measure("bat", count) + gap) / global.s, 622, 0);
   }
 
 show_row();
@@ -281,10 +286,11 @@ fun info (msg)
       {
         global.net.ip = String(rest).SubString(0, split);
         ssid = String(rest).SubString(split + 1, String(rest).Length());
-        # Long SSIDs would run into the Esc hint. Cut in bytes: a cut
-        # inside a multi-byte character can garble its last character.
-        if (String(ssid).Length() > 24)
-          ssid = String(ssid).SubString(0, 23) + "…";
+        # Long SSIDs would run into the Esc hint: at most 16 characters.
+        # Cut in bytes: a cut inside a multi-byte character can garble its
+        # last character.
+        if (String(ssid).Length() > 16)
+          ssid = String(ssid).SubString(0, 15) + "…";
         global.net.ssid = ssid;
         global.net.known = 1;
       }
@@ -310,9 +316,10 @@ Plymouth.SetUpdateStatusFunction(status_callback);
 
 #----------------------------------------- Glitch ----------------------------
 
-# Once, when the wordmark appears: for 18 frames (0.36 s at 50 Hz) a dark
-# teal and a light copy jump a few px left and right behind it and flicker,
-# then hide. Offsets in mock px.
+# When the wordmark appears and then again every 2–6 s (random) while the
+# splash is up: for 18 frames (0.36 s at 50 Hz) a dark teal and a light copy
+# jump a few px left and right behind it and flicker, then hide. Between
+# bursts nothing moves. Offsets in mock px.
 gd[0] = -6;  gl[0] = 5;   od[0] = 0.9;  ol[0] = 0.5;
 gd[1] = -6;  gl[1] = 5;   od[1] = 0.6;  ol[1] = 0.3;
 gd[2] = 4;   gl[2] = -4;  od[2] = 0.9;  ol[2] = 0.6;
@@ -343,21 +350,27 @@ fun ghost (name, dx, opacity)
         }
   }
 
-frame = 0;
+frame = 0;             # frame within the current burst, counting from 0
+burst_at = 0;          # refresh calls until the next burst starts
 
 fun refresh_callback ()
   {
+    if (global.burst_at > 0)
+      {
+        global.burst_at--;
+        return 0;
+      }
     if (global.frame < glitch_frames)
       {
         ghost("ghost-dark", gd[global.frame], od[global.frame]);
         ghost("ghost-light", gl[global.frame], ol[global.frame]);
+        global.frame++;
+        return 0;
       }
-    else if (global.frame == glitch_frames)
-      {
-        ghost("ghost-dark", 0, 0);
-        ghost("ghost-light", 0, 0);
-      }
-    global.frame++;
+    ghost("ghost-dark", 0, 0);
+    ghost("ghost-light", 0, 0);
+    global.frame = 0;
+    global.burst_at = 100 + Math.Int(Math.Random() * 200);
   }
 
 Plymouth.SetRefreshFunction(refresh_callback);

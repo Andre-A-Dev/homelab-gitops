@@ -150,10 +150,11 @@ look also move the labwc and kanshi files from `~/.dotfiles-backup/` back.
 ## Boot splash
 
 Own Plymouth theme `pandora` in the desktop's look (#162) instead of Rex's
-`clockworkpi` theme. Boot: wordmark with one short glitch, progress line,
-the current boot step (a hang shows where it hangs), battery, and WLAN
-SSID · IPv4 once connected. Shutdown and reboot: a fixed line, battery and
-uptime. `Esc` switches to the boot log, as with every Plymouth theme.
+`clockworkpi` theme. Boot: wordmark with a short glitch every few seconds,
+progress line, the current boot step (a hang shows where it hangs),
+battery, and WLAN SSID · IPv4 once connected (SSID cut at 16 characters).
+Shutdown and reboot: a fixed line, battery and uptime. `Esc` switches to
+the boot log, as with every Plymouth theme.
 
 - The theme draws all text with `Image.Text` in JetBrains Mono through
   `label-pango`, sizes in `px` (a bare number means points). Debian's
