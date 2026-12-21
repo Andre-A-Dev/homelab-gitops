@@ -129,8 +129,18 @@
 
     function poll() {
       fetch('/run/{{ run_id }}/status')
-        .then(r => r.json())
+        .then(r => {
+          // Runs live in the board's memory: a restart of the board
+          // (deploy) ends the run and forgets it
+          if (r.status === 404) {
+            statusEl.textContent = '⚠️ Run lost: the board was restarted. Start it again.';
+            backEl.style.display = 'inline-block';
+            return null;
+          }
+          return r.json();
+        })
         .then(data => {
+          if (!data) return;
           if (data.lines.length > lastCount) {
             logEl.textContent = data.lines.join('');
             logEl.scrollTop   = logEl.scrollHeight;

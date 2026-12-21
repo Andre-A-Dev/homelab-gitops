@@ -139,7 +139,9 @@ Web UI at `jobiris.home` with:
   by the monitor's auto-archive). Absage erhalten, Nicht relevant and
   Archiviert are hidden by default but kept in the DB, so they won't re-notify
 - **Run trigger**: ▶ Run daily / ▶ Run weekly / ▶ Run abroad + dry-run
-  checkbox, live output via JSON polling (works through any proxy)
+  checkbox, live output via JSON polling (works through any proxy). The run
+  is a subprocess of the board: a recreate of `jobiris-board` (deploy) ends
+  it, and the page reports the run as lost
 - **+ Stelle eintragen**: adds a job found outside the BA search (title
   required; company, location, URL, salary, distance, home office, status,
   notes, description). Stored with `profile = manual` and tag `Manuell`,
