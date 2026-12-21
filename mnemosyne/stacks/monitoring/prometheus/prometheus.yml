@@ -66,6 +66,12 @@ scrape_configs:
     labels:
       hostname: "Proteus"
       ephemeral: "true"      # workstation, not expected to run 24/7
+  # Tailscale IP: Pandora accepts the subnet routes, so a scrape of its LAN
+  # IP would get its reply through the tunnel (pandora/README.md).
+  - targets: ["100.x.x.x:9100"]
+    labels:
+      hostname: "Pandora"
+      ephemeral: "true"      # mobile workstation, often off or away
   relabel_configs:
   - source_labels: [ hostname ]
     target_label: instance

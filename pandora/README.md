@@ -33,6 +33,7 @@ workstation; this folder holds what only Pandora needs.
 | `plymouth/initramfs-hook` | `/etc/initramfs-tools/hooks/pandora-splash` (copied) | Copies JetBrains Mono into the initramfs |
 | `plymouth/plymouthd.conf` | `/etc/plymouth/plymouthd.conf` (copied, a conffile) | Selects the theme |
 | `systemd/pandora-splash-info.service`, `systemd/pandora-splash-shutdown.service` | `/etc/systemd/system/` (copied) | Start `splash-info` at boot and at shutdown |
+| `systemd/prometheus-node-exporter.service.d/listen-tailscale.conf` | `/etc/systemd/system/prometheus-node-exporter.service.d/` (copied) | Node Exporter listens on the Tailscale IP only, see "Node Exporter" |
 | `firefox/policies.json` | `/etc/firefox/policies/policies.json` (copied) | Installs both Caddy roots into every Firefox profile, see "Caddy root CA" |
 
 The persistent journal comes from `shared/workstations/journald/` like on
@@ -96,10 +97,32 @@ ip route show table 52 | grep 192.168   # .78 and .87 via tailscale0
 
 The trade-off, see `wiki/Tailscale.md`: replies to `.78` and `.87` now
 leave through the tunnel, so anything Mnemosyne or Boreas opens to Pandora
-must use its Tailscale IP, never its LAN IP (a future Prometheus scrape
-target, Syncthing's device address on Mnemosyne). At home the traffic to
-both hosts also goes through WireGuard, and Pi-hole logs Pandora's queries
-under Mnemosyne.
+must use its Tailscale IP, never its LAN IP (the Prometheus scrape target,
+see "Node Exporter", Syncthing's device address on Mnemosyne). At home the
+traffic to both hosts also goes through WireGuard, and Pi-hole logs Pandora's
+queries under Mnemosyne.
+
+## Node Exporter
+
+Prometheus on Mnemosyne scrapes Pandora's Tailscale IP with
+`ephemeral="true"` (#130): off or away shows grey on Eos and raises no
+alert. The Debian package listens on every interface; Pandora joins foreign
+WLANs and hotspots, so the drop-in binds it to the Tailscale IP only. Copy
+the drop-in before installing, so the package never starts it on every
+interface.
+`--no-install-recommends` leaves out `prometheus-node-exporter-collectors`:
+workstations report no pending-update metrics (`wiki/Update-Strategy.md`).
+
+```bash
+sudo install -D -m 644 ~/Projects/Gitea/homelab-infra/pandora/systemd/prometheus-node-exporter.service.d/listen-tailscale.conf \
+  /etc/systemd/system/prometheus-node-exporter.service.d/listen-tailscale.conf
+sudo systemctl daemon-reload
+sudo apt-get install --no-install-recommends prometheus-node-exporter
+ss -tln | grep 9100   # only 100.x.x.x:9100
+```
+
+At boot the bind fails until `tailscaled` has the address; systemd retries
+every 5 s, so one or two failed starts in the journal are expected.
 
 ## Desktop
 

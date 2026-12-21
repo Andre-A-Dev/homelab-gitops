@@ -26,7 +26,7 @@ Source: `mnemosyne/stacks/monitoring/prometheus/prometheus.yml`. Default interva
 |---|---|---|---|
 | `prometheus` | `localhost:9090` | 15 s | Self-scrape |
 | `alertmanager` | `alertmanager:9093` | 15 s | |
-| `node-exporter` | Mnemosyne (container), Boreas, Hephaestus, Daidalos, Eos, AstraeusNX, Proteus (LAN), Zephyros (Tailscale) | 15 s | Node Exporter, plus the textfile metrics below |
+| `node-exporter` | Mnemosyne (container), Boreas, Hephaestus, Daidalos, Eos, AstraeusNX, Proteus (LAN), Zephyros, Pandora (Tailscale) | 15 s | Node Exporter, plus the textfile metrics below |
 | `smartctl` | Mnemosyne (native service, via the Docker gateway), Daidalos | 60 s | Disk health |
 | `cadvisor` | `cadvisor:8080` | 15 s | Container metrics |
 | `nextcloud` | `nextcloud-exporter:9205` | 15 s | |
