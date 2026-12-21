@@ -531,7 +531,7 @@ Verify in a new session: `/sandbox` shows the sandbox enabled, then let Claude r
 
 Claude reads and, after asking, writes the issues and the project board of this repo through the Gitea CLI `gt` (Arch package `gitea-cli`). It is in `excludedCommands`, so it runs outside the sandbox and the token scope is the hard limit.
 
-1. In Gitea (`https://git.home` → Settings → Applications) create one token per workstation, named `claude-<host>-issues`: repository access *All*, permissions `issue` Read and Write, `repository` Read, `user` Read (needed for the login), `organization` Read (`--project` also searches the owner's projects), everything else No access. A Gitea token covers every repository of its user; none of these scopes can push.
+1. In Gitea (`https://git.home` → Profile and Settings → Settings → Applications) create one token per workstation, named `claude-<host>-issues`: repository access *All*, permissions `issue` Read and Write, `repository` Read, `user` Read (needed for the login), `organization` Read (`--project` also searches the owner's projects), everything else No access. A Gitea token covers every repository of its user; none of these scopes can push.
 2. Store it in the keyring (KWallet via Secret Service) and map the SSH remote to the instance, so `gt` finds the repo from the checkout:
 
 ```fish
@@ -539,6 +539,8 @@ gt auth login --host https://git.home --with-token --credential-store keyring
 gt config set ssh_host git.home:2222 --host https://git.home
 gt auth status --verify
 ```
+
+Pandora uses `--credential-store file` instead: without a KDE login nothing unlocks a wallet, so the first `gt` call of a session, often Claude's, would wait for its password. The file is shielded from Claude like the keyring (sandbox hides `~`, the file tools stay in the repo, `gt auth *` is denied), but lies unencrypted on the SD card: on losing Pandora, delete the token in Gitea.
 
 Don't make `gt` the git credential helper: git uses SSH.
 
