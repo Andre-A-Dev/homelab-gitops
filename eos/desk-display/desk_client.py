@@ -1662,6 +1662,14 @@ class Painter:
     # Disk column: shown from DISK_SHOWN % of a root filesystem on, so it
     # comes before the alert; coloured as DiskSpaceWarning/Critical (alerts.yml).
     DISK_SHOWN, DISK_WARNING, DISK_CRITICAL = 70, 80, 90
+    # Updates column: a host's pending packages, shown once its last
+    # system-update is UPDATES_SHOWN days old (the monthly window missed),
+    # coloured from SystemUpdateOverdue's threshold on (alerts.yml).
+    UPDATES_SHOWN, UPDATES_WARNING = 30, 45
+
+    def updates_due(self, host: dict) -> bool:
+        return ((reading(host, "updates") or 0) > 0 and
+                (reading(host, "update_days") or 0) >= self.UPDATES_SHOWN)
 
     def homelab(self, state: State, f: Frame, top: int) -> None:
         half = (self.width - 128 - 32) // 2
@@ -1677,10 +1685,13 @@ class Painter:
         # The figures right-aligned in columns, headed on the title line,
         # all in muted: a spike is no news, alerts carry what lasts. Disk
         # only while a root filesystem is DISK_SHOWN full, coloured from the
-        # alert thresholds on. Old data shows none: they would pass as now.
+        # alert thresholds on; updates the same way, see updates_due. Old
+        # data shows none: they would pass as now.
         columns = [("CPU", "cpu"), ("RAM", "mem"), ("°C", "temp")]
         if any((reading(h, "disk") or 0) >= self.DISK_SHOWN for h in hosts):
             columns.append(("Disk", "disk"))
+        if any(self.updates_due(h) for h in hosts):
+            columns.append(("Upd", "updates"))
         if f.stale:
             columns = []
         label = self.t.fonts["label"]
@@ -1710,6 +1721,11 @@ class Painter:
                         continue
                     tone = (self.t.critical if value >= self.DISK_CRITICAL else
                             self.t.warning if value >= self.DISK_WARNING else self.t.muted)
+                elif key == "updates":
+                    if not self.updates_due(host):
+                        continue
+                    tone = (self.t.warning if reading(host, "update_days") >= self.UPDATES_WARNING
+                            else self.t.muted)
                 else:
                     tone = self.t.muted
                 self.text("label", "–" if value is None else f"{value:.0f}", tone,
@@ -6570,6 +6586,15 @@ def snapshot(app: App, out_dir: Path) -> int:
         hosts["Mnemosyne"]["disk"], hosts["Zephyros"]["disk"] = 73.4, 84.2
         return data
 
+    def updates_due(data: dict) -> dict:
+        """Boreas past UPDATES_SHOWN, Zephyros past the warning, Hephaestus
+        as old but with nothing pending (no figure)."""
+        hosts = {host["name"]: host for host in data["hosts"]}
+        hosts["Boreas"].update(updates=9, update_days=34.2)
+        hosts["Zephyros"].update(updates=14, update_days=47.5)
+        hosts["Hephaestus"].update(updates=0, update_days=34.2)
+        return data
+
     def printer(data: dict, wall: datetime, state: str = "PRINTING", **fields) -> dict:
         """The mock's print in state; done (FINISHED, STOPPED) without the
         job series, as the exporter has them then, 25 min ago."""
@@ -6616,6 +6641,7 @@ def snapshot(app: App, out_dir: Path) -> int:
         # banner, grey rings, card titles with the age.
         ("active-homelab-stale", ACTIVE, 1, day, critical(fresh(base, day)), 420, None),
         ("active-homelab-disk", ACTIVE, 1, day, disk_full(fresh(base, day)), 0, None),
+        ("active-homelab-updates", ACTIVE, 1, day, updates_due(fresh(base, day)), 0, None),
         ("active-homelab-watchdog-silent", ACTIVE, 1, day,
          watchdog_silent(fresh(base, day)), 0, None),
         ("standby-printing", STANDBY, 0, day, printer(fresh(base, day), day), 0, None),

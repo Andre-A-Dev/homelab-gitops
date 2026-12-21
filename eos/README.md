@@ -33,7 +33,7 @@ background thread of the client, so a slow network never stalls the clock:
 
 | Data             | Source                                                  | Every |
 |------------------|---------------------------------------------------------|-------|
-| hosts, `overall` | Prometheus `up`, CPU, RAM, temperature, root disk; host list in `desk.yml` | 15 s  |
+| hosts, `overall` | Prometheus `up`, CPU, RAM, temperature, root disk, pending updates; host list in `desk.yml` | 15 s  |
 | alerts, `watchdog` | Alertmanager API (silences and mute intervals respected; no info; the watchdog only as present or not) | 15 s  |
 | feed             | alerts as above (info included) plus Prometheus: backups, system updates, deploys | 15 s / 5 min |
 | climate          | Prometheus, Netatmo Exporter                            | 15 s  |
@@ -393,7 +393,8 @@ in Light, for the night clock).
 `mock_state.json` shows the format `sources.py` builds. `hosts` carries
 `name` and `state` (`up`, `off` for a missing host with `ephemeral="true"`,
 `down` otherwise; same rule as the rack panel), an `up` host also `cpu`,
-`mem`, `temp` and `disk` (see the homelab page below). `alerts` and `overall` follow
+`mem`, `temp`, `disk`, `updates` and `update_days` (see the homelab page
+below). `alerts` and `overall` follow
 the rack panel's `state.json`; each alert also carries `since` (see the
 notification centre below). `watchdog` is `true` while Alertmanager lists
 the `Watchdog` alert, `false` when it answers without it; a document
@@ -624,7 +625,7 @@ The homelab page lists each host with its CPU, RAM and temperature in
 columns headed on the card's title line, from the source that answers
 (AstraeusNX in Windows: CPU only). The rack panel's queries, so both panels
 show the same numbers, plus the root filesystem as in `DiskSpaceWarning`;
-verified 2026-12-01:
+verified 2026-12-01, the updates 2026-12-17 (all six servers):
 
 | Field  | PromQL (by `instance`)                                                          |
 |--------|---------------------------------------------------------------------------------|
@@ -632,12 +633,21 @@ verified 2026-12-01:
 | `mem`  | `100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)`       |
 | `temp` | `max by (instance) (node_hwmon_temp_celsius)`: the hottest sensor; thermal zone 0 is `acpitz` on Daidalos and missing on AstraeusNX |
 | `disk` | `100 * (1 - node_filesystem_avail_bytes / node_filesystem_size_bytes)`, `{fstype!="tmpfs",mountpoint="/"}` |
+| `updates` | `sum by (instance) (apt_upgrades_pending) or max by (instance) (apt_package_cache_timestamp_seconds) * 0`: all origins; a host with nothing pending has no `apt_upgrades_pending` series |
+| `update_days` | `(time() - max by (instance) (system_update_last_run_timestamp_seconds)) / 86400`, as in `SystemUpdateOverdue` |
 
 The figures stay in `muted`: a spike is no news, the alerts carry load that
 lasts. A disk column appears only while a root filesystem is 70 % full,
 before `DiskSpaceWarning`, and colours from its thresholds on (80 %
 warning, 90 % critical); a data drive (AstraeusNX's NTFS games disk) does
-not count. Without fresh data there are no figures. Each alert names how
+not count. An updates column (`Upd`) shows a host's pending packages
+once its last system-update is 30 days old and packages are pending: the
+monthly window missed. It colours from `SystemUpdateOverdue`'s 45 days
+on (warning). Pending packages alone are no news, they are the normal
+state for most of the month; Debian's security origin is not singled out,
+since Boreas and Hephaestus (Raspbian) get their fixes in the main suite.
+Eos has no row here; its own overdue update reaches the Alerts card.
+Without fresh data there are no figures. Each alert names how
 long it has fired ("40 min", "6 h", "3 d") on its name's line.
 
 A tap on a host row opens its last 24 h (`host` overlay): CPU, RAM and the
@@ -685,8 +695,9 @@ per host on purpose: lasting loss reaches the Alerts card as
 `NetworkPacketLoss`, and lasting WLAN latency will with the alert from
 #133.
 
-Snapshots `active-homelab-disk`, `active-host` (the mock's Eos history
-standing in for Mnemosyne's, without network data: no switch),
+Snapshots `active-homelab-disk`, `active-homelab-updates`, `active-host`
+(the mock's Eos history standing in for Mnemosyne's, without network
+data: no switch),
 `active-host-loading`, `active-host-views` (with the switch),
 `active-host-network`, `active-host-network-wired` (without the signal),
 `active-host-network-critical` and `active-host-slide` (a third of the

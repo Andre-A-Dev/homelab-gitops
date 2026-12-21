@@ -9,7 +9,9 @@
       "cpu": 11.1,
       "mem": 44.5,
       "temp": 59.0,
-      "disk": 16.0
+      "disk": 16.0,
+      "updates": 6,
+      "update_days": 10.3
     },
     {
       "name": "Boreas",
@@ -17,7 +19,9 @@
       "cpu": 2.0,
       "mem": 32.5,
       "temp": 34.9,
-      "disk": 5.5
+      "disk": 5.5,
+      "updates": 7,
+      "update_days": 10.3
     },
     {
       "name": "Hephaestus",
@@ -25,7 +29,9 @@
       "cpu": 3.4,
       "mem": 20.6,
       "temp": 45.6,
-      "disk": 14.1
+      "disk": 14.1,
+      "updates": 6,
+      "update_days": 10.3
     },
     {
       "name": "Zephyros",
@@ -33,7 +39,9 @@
       "cpu": 2.5,
       "mem": 36.4,
       "temp": 45.6,
-      "disk": 35.1
+      "disk": 35.1,
+      "updates": 6,
+      "update_days": 10.3
     },
     {
       "name": "Daidalos",
@@ -41,7 +49,9 @@
       "cpu": 3.8,
       "mem": 9.4,
       "temp": 34.0,
-      "disk": 7.5
+      "disk": 7.5,
+      "updates": 4,
+      "update_days": 0.4
     },
     {
       "name": "AstraeusNX",

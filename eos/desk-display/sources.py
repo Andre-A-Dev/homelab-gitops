@@ -137,6 +137,10 @@ SYSTEM_QUERIES = {
 # on Daidalos) and missing on AstraeusNX. Disk is the root filesystem, as in
 # DiskSpaceWarning/Critical: a data drive (AstraeusNX's NTFS games disk,
 # 87 %) is nobody's problem here. Verified against Prometheus 2026-12-01.
+# Updates: pending apt packages (all origins; a host with none has no
+# apt_upgrades_pending series, the cache timestamp times 0 stands in) and
+# days since the last system-update run, as in SystemUpdateOverdue. All six
+# servers, verified 2026-12-17.
 HOST_FIGURES = {
     "cpu": ('100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)'
             ' or 100 - (avg by (instance) (rate(windows_cpu_time_total{mode="idle"}[5m]))'
@@ -145,6 +149,9 @@ HOST_FIGURES = {
     "temp": "max by (instance) (node_hwmon_temp_celsius)",
     "disk": ('100 * (1 - node_filesystem_avail_bytes{fstype!="tmpfs",mountpoint="/"}'
              ' / node_filesystem_size_bytes{fstype!="tmpfs",mountpoint="/"})'),
+    "updates": ('sum by (instance) (apt_upgrades_pending)'
+                ' or max by (instance) (apt_package_cache_timestamp_seconds) * 0'),
+    "update_days": '(time() - max by (instance) (system_update_last_run_timestamp_seconds)) / 86400',
 }
 
 # The same three for the host trends overlay (a tap on a host row), on the
@@ -224,8 +231,9 @@ def fetch_hosts(prometheus: str, hosts: list[dict]) -> list[dict]:
     """Up if any source has up == 1. Otherwise off (grey) when a source is
     marked ephemeral="true" in Prometheus, down (red) when not, so the
     expectation cannot disagree with prometheus.yml. An up host also
-    carries its HOST_FIGURES (cpu, mem, temp, disk in % and °C) from the
-    source that answers; a figure without a series is left out."""
+    carries its HOST_FIGURES (cpu, mem, temp, disk in % and °C, updates
+    and update_days) from the source that answers; a figure without a
+    series is left out."""
     up, ephemeral = {}, set()
     for series in query(prometheus, "up"):
         metric = series["metric"]
