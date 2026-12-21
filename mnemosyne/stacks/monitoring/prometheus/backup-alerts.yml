@@ -368,8 +368,11 @@ groups:
       # system_update.prom is excluded: it is written only by the manual,
       # monthly system-update run, so 8 days fired for most of every month
       # (2026-09-30 to 10-02). SystemUpdateOverdue (alerts.yml, 45 days) owns it.
+      # desk_display.prom is excluded too: it stands still while the Eos panel
+      # is switched off on purpose, for any length of time.
+      # DeskDisplayClientDown (alerts.yml, 180 s) owns it.
       - alert: TextfileMetricsStale
-        expr: time() - node_textfile_mtime_seconds{file!~".*/system_update\\.prom"} > 8 * 86400
+        expr: time() - node_textfile_mtime_seconds{file!~".*/(system_update|desk_display)\\.prom"} > 8 * 86400
         for: 1h
         labels:
           severity: warning

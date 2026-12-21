@@ -3859,6 +3859,11 @@ class Metrics:
                {(("commit", self.commit),): 1})
         family("desk_display_start_time_seconds", "gauge", "Client start, Unix time.",
                {(): self.started})
+        # eos-panel off leaves the marker before it stops the client, so the
+        # last write carries 1 and DeskDisplayClientDown stays quiet.
+        family("desk_display_switched_off", "gauge",
+               "1 while the panel is switched off on purpose (eos-panel off).",
+               {(): int(PANEL_OFF.exists())})
         family("desk_display_mode_seconds_total", "counter", "Time spent per mode.",
                {(("mode", m),): v for m, v in self.mode_seconds.items()})
         family("desk_display_cpu_seconds_total", "counter",

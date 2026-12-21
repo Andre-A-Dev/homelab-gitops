@@ -1124,6 +1124,7 @@ rate, frame time and CPU per mode and nothing is lost between two writes:
 | `desk_display_frame_seconds_total` | `mode`, `kind`, `phase`: `render`, `present` |
 | `desk_display_late_frames_total` (an animation frame more than 1.5 intervals or 30 ms after the previous one) | `mode` |
 | `desk_display_info` (value 1), `desk_display_start_time_seconds` | `commit` |
+| `desk_display_switched_off` (1 while the marker of `eos-panel off` exists) | — |
 
 Written every `metrics.interval` (60 s: the directory is on the SD card,
 and counters lose nothing; scrape interval 15 s) and when the client
@@ -1151,6 +1152,18 @@ sudo chmod g+w /var/lib/prometheus/node-exporter
 Check after a `prometheus-node-exporter` upgrade that the directory kept
 the group (`ls -ld`): the file's age shows as
 `node_textfile_mtime_seconds{file=".../desk_display.prom"}`.
+
+That age is the client's heartbeat: `DeskDisplayClientDown`
+(`mnemosyne/stacks/monitoring/prometheus/alerts.yml`) fires when the file
+is older than 180 s for 5 minutes: the client is not running, hangs, or
+cannot write the file. `eos-panel off` leaves the marker before it stops
+the client, so the client's last write carries
+`desk_display_switched_off 1` and the panel off on purpose stays quiet;
+`TextfileMetricsStale` leaves the file out for the same reason. Not
+covered: switching off a client that is already dead writes nothing, so
+the alert stays until the client runs again (`eos-panel on`) or is
+silenced; a client restarting in a loop writes on every start and stop
+and may not reach the 180 s.
 
 ### Boot splash
 

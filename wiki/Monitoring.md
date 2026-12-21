@@ -176,7 +176,7 @@ Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashb
 
 ## Alert rules
 
-81 rules in 16 groups, all evaluated by Prometheus. The rule names, expressions and thresholds live only in the rule files.
+82 rules in 17 groups, all evaluated by Prometheus. The rule names, expressions and thresholds live only in the rule files.
 
 | File | Group | Covers | Rules |
 |---|---|---|---|
@@ -191,6 +191,7 @@ Dashboard JSON files are versioned in `mnemosyne/stacks/monitoring/grafana/dashb
 | `alerts.yml` | `netatmo` | Netatmo Exporter without data | 1 |
 | `alerts.yml` | `disk-health` | SMART and NVMe health, disk temperatures, smartctl Exporter and coverage | 18 |
 | `alerts.yml` | `rack-display` | Rack display client down or stale | 2 |
+| `alerts.yml` | `desk-display` | Eos desk client not writing its metrics, unless the panel is switched off on purpose | 1 |
 | `alerts.yml` | `network-health` | Every server: ping loss toward the gateway or the internet, failing DNS lookups (Pi-hole, system resolver), `network-health` not running | 3 |
 | `backup-alerts.yml` | `backup` | Local backup, verification, restic offsite and maintenance, their units, backup disk space | 22 |
 | `backup-alerts.yml` | `textfile` | Stale `.prom` files, textfile collector errors | 2 |

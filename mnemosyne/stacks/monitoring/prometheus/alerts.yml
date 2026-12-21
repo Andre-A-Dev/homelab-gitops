@@ -716,6 +716,26 @@ groups:
       summary: "Rack display has had no collector data for 15 minutes"
       description: "Check the rack-display-collector container."
 
+# -- Desk Display (Eos) ------------------------------------------------------
+- name: desk-display
+  rules:
+  # The desk client rewrites desk_display.prom every 60 s (metrics.interval
+  # in eos/desk-display/desk.yml) and once more when it stops, so the file's
+  # age is its heartbeat. eos-panel off leaves the marker before it stops the
+  # client, and that last write carries desk_display_switched_off 1: a panel
+  # off on purpose stays quiet. Eos itself down leaves no sample, NodeDown
+  # covers that.
+  - alert: DeskDisplayClientDown
+    expr: |
+      time() - node_textfile_mtime_seconds{hostname="eos", file=~".*/desk_display\\.prom"} > 180
+      unless on (instance) desk_display_switched_off == 1
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Eos desk client has not written its metrics for {{ $value | humanizeDuration }}"
+      description: "Not running, hung, or the textfile directory is not writable (eos/README.md, \"Metrics\"). Check `journalctl --user -u desk-display` on Eos. Off on purpose: `eos-panel off`."
+
 # -- Network health ----------------------------------------------------------
 # network-health (shared/README.md) runs every 5 minutes on every server and
 # writes network_health.prom. One run is one value, so a `for` of 15 minutes
