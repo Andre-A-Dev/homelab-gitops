@@ -1,7 +1,7 @@
 /* Pandora bar: teal on graphite, see pandora/README.md. GTK CSS. */
 * {
   font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
+  font-size: 15px;
   border: none;
   border-radius: 0;
   min-height: 0;

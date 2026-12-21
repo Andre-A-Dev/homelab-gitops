@@ -14,7 +14,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/fish/conf.d/fastfetch-greeting.fish` | `~/.config/fish/conf.d/fastfetch-greeting.fish` (linked by `install.sh`) | Local sessions only: fastfetch with the shared config (Asteria logo) in the first terminal of a login session, no greeting in later ones. Needs the `fastfetch` package |
 | `dotfiles/labwc/autostart` | `~/.config/labwc/autostart` | Starts kanshi, swaybg, waybar, dunst and the XDG autostart entries, see "Desktop" |
 | `dotfiles/labwc/environment` | `~/.config/labwc/environment` | Environment of the session, carried over from the Pi session, see "Desktop" |
-| `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Default keybinds plus the uConsole volume and brightness keys, `Super+Enter` or `Ctrl+Alt+T` foot, `Super+Space` or `Ctrl+Alt+Space` fuzzel (Super is `Fn+Alt` on the uConsole); fonts, no corner radius |
+| `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Default keybinds plus the uConsole volume and brightness keys, `Super+Enter` or `Ctrl+Alt+T` foot, `Super+Space` or `Ctrl+Alt+Space` fuzzel, `Super+B` or `Ctrl+Alt+B` shows or hides the bar (Super is `Fn+Alt` on the uConsole); fonts, no corner radius |
 | `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette |
 | `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Right-click desktop menu: terminals, Homelab sites, system monitor, lock, session |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
