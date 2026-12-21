@@ -44,9 +44,9 @@
 
   {% include "_header.html" %}
 
-  <div id="run-status">⏳ Running…</div>
+  <div id="run-status">Running…</div>
   <div id="log"></div>
-  <a class="back-link" href="/" id="back-link" style="display:none">← Back to board</a>
+  <a class="back-link" href="/" id="back-link" style="display:none">Back to board</a>
 
   <script>
     // Polling
@@ -61,7 +61,7 @@
           // Runs live in the board's memory: a restart of the board
           // (deploy) ends the run and forgets it
           if (r.status === 404) {
-            statusEl.textContent = '⚠️ Run lost: the board was restarted. Start it again.';
+            statusEl.textContent = 'Run lost: the board was restarted. Start it again.';
             backEl.style.display = 'inline-block';
             return null;
           }
@@ -76,8 +76,8 @@
           }
           if (data.done) {
             statusEl.textContent = data.rc === 0
-              ? '✅ Finished'
-              : `⚠️ Exited with code ${data.rc}`;
+              ? 'Finished'
+              : `Exited with code ${data.rc}`;
             backEl.style.display = 'inline-block';
           } else {
             setTimeout(poll, 2000);

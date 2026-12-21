@@ -141,7 +141,8 @@ Web UI at `jobiris.home` with:
 - **Metrics bar**: Gesamt / Heute / Interessant / Beworben / Mit Gehalt /
   Home-Office — all clickable (filter table or sort by column)
 -  **Sortable columns**: date, title, company, location, distance, salary,
-  tag, status
+  tag, status. Title and company share one column, each with its own sort
+  link; the table header sticks below the app header
 - **Header**: a sticky bar, the same on every page (`templates/_header.html`):
   Jobs and Charts as one segmented control, the current page highlighted;
   Jobs keeps the current filters. On the jobs page it also holds
@@ -151,7 +152,9 @@ Web UI at `jobiris.home` with:
 - **Status dropdown**: Neu / Interessant / Beworben / Feedback ausstehend /
   Absage erhalten / Nicht relevant / Archiviert per row ("Archiviert" is set
   by the monitor's auto-archive). Absage erhalten, Nicht relevant and
-  Archiviert are hidden by default but kept in the DB, so they won't re-notify
+  Archiviert are hidden by default but kept in the DB, so they won't re-notify.
+  A dot shows the status colour, the same as the map markers
+  (`MAP_STATUS_COLOURS` in `board.py`); the text stays neutral
 - **Run trigger**: Suche starten opens a menu: Täglich / Wöchentlich /
   Ausland + dry-run checkbox, live output via JSON polling (works through
   any proxy). The run is a subprocess of the board: a recreate of

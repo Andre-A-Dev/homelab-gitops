@@ -78,8 +78,8 @@ STATUS_OPTIONS = [
 # Statuses that hide jobs from the default view
 HIDDEN_STATUSES = {"Absage erhalten", "Nicht relevant", "Archiviert"}
 
-# Map: marker colour per status, the .status-* text colours of board.html
-# (the hidden statuses share one grey). A point with several jobs takes the
+# Colour per status: map markers and the status dots of the board (the
+# hidden statuses share one grey). A point with several jobs takes the
 # colour of the first status in this order.
 MAP_STATUS_COLOURS = {
     "Feedback ausstehend": "#b07800",
@@ -652,11 +652,11 @@ def board():
         if row["status"] == "Interessant":
             d = days_since(row["status_changed_at"])
             if d is not None and d >= REMINDER_INTERESSANT_DAYS:
-                return f"⏰ seit {d} Tagen interessant – bewerben?"
+                return f"Seit {d} Tagen interessant – bewerben?"
         if row["status"] == "Beworben":
             d = days_since(row["applied_at"] or row["status_changed_at"])
             if d is not None and d >= REMINDER_FOLLOWUP_DAYS:
-                return f"⏰ beworben vor {d} Tagen – nachfassen?"
+                return f"Beworben vor {d} Tagen – nachfassen?"
         return None
 
     rows_with_reminders = [(row, row_reminder(row)) for row in rows]

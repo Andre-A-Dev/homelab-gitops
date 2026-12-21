@@ -1,4 +1,10 @@
 {# List view: the job table and the bulk action bar #}
+{% macro sort_link(key, label) -%}
+  <a href="{{ qs(sort=key, dir=toggle_dir(key)) }}"
+     class="{{ 'sort-active' if sort_key == key else '' }}">
+    {{- label }}{{ ' ↑' if sort_key == key and direction == 'asc' else (' ↓' if sort_key == key else '') -}}
+  </a>
+{%- endmacro %}
 <!-- Job table -->
 <table class="list-only">
   <thead>
@@ -6,32 +12,17 @@
       <th class="col-select">
         <input type="checkbox" id="select-all" title="Alle auswählen">
       </th>
-      {% for key, label in [
-          ('date',      'Gefunden'),
-          ('published', 'Veröffentlicht'),
-          ('title',     'Titel'),
-          ('company',   'Arbeitgeber'),
-          ('location',  'Ort'),
-          ('distance',  'Entfernung'),
-          ('salary',    'Gehalt'),
-      ] %}
-      <th>
-        <a href="{{ qs(sort=key, dir=toggle_dir(key)) }}"
-           class="{{ 'sort-active' if sort_key == key else '' }}">
-          {{ label }}{{ ' ↑' if sort_key == key and direction == 'asc' else (' ↓' if sort_key == key else '') }}
-        </a>
-      </th>
-      {% endfor %}
+      <th>{{ sort_link('date', 'Gefunden') }}</th>
+      <th>{{ sort_link('published', 'Veröffentlicht') }}</th>
+      {# Title and employer share one column; each keeps its own sort #}
+      <th>{{ sort_link('title', 'Titel') }} <span class="th-sep">/</span> {{ sort_link('company', 'Arbeitgeber') }}</th>
+      <th>{{ sort_link('location', 'Ort') }}</th>
+      <th>{{ sort_link('distance', 'Entfernung') }}</th>
+      <th>{{ sort_link('salary', 'Gehalt') }}</th>
       <th>Home-Office</th>
-      {% for key, label in [('tag', 'Tag'), ('status', 'Status')] %}
-      <th>
-        <a href="{{ qs(sort=key, dir=toggle_dir(key)) }}"
-           class="{{ 'sort-active' if sort_key == key else '' }}">
-          {{ label }}{{ ' ↑' if sort_key == key and direction == 'asc' else (' ↓' if sort_key == key else '') }}
-        </a>
-      </th>
-      {% endfor %}
-      <th title="AI rating – click ✦ to generate">AI Rating</th>
+      <th>{{ sort_link('tag', 'Tag') }}</th>
+      <th>{{ sort_link('status', 'Status') }}</th>
+      <th>AI Rating</th>
     </tr>
 
   </thead>
@@ -43,29 +34,31 @@
       </td>
       <td data-label="Gefunden">{{ row['first_seen'][:10] }}</td>
       <td data-label="Veröffentlicht">{{ row['published_at'] or '' }}</td>
-      <td data-label="Titel" class="title">
+      <td data-label="Stelle" class="title">
         {# Opens the detail drawer; the job ad is linked from there #}
         <button type="button" class="title-btn" data-job="{{ row['refnr'] }}">{{ row['titel'] }}</button>
         {% if row['ignore_match'] %}
-          <span class="ignore-badge" title="Soft ignore: {{ row['ignore_match'] }}">⚠ {{ row['ignore_match'] }}</span>
+          <span class="ignore-badge" title="Soft ignore: {{ row['ignore_match'] }}">{{ row['ignore_match'] }}</span>
+        {% endif %}
+        {% if row['arbeitgeber'] %}
+          <span class="title-sub">{{ row['arbeitgeber'] }}</span>
         {% endif %}
         {% if reminder %}
           <span class="reminder-inline">{{ reminder }}</span>
         {% endif %}
       </td>
-      <td data-label="Arbeitgeber">{{ row['arbeitgeber'] }}</td>
       <td data-label="Ort">
         {# Country only outside Germany; BA rows without it are German #}
         {% set land = row['land'] if row['land'] and row['land'] != 'Deutschland' else '' %}
         {% if row['lat'] and row['lon'] %}
           <a href="https://www.openstreetmap.org/?mlat={{ row['lat'] }}&mlon={{ row['lon'] }}&zoom=13"
              target="_blank" rel="noopener" class="osm-link" title="Auf OpenStreetMap anzeigen">
-            {{ row['ort'] }}{% if land %} ({{ land }}){% endif %} 🗺
+            {{ row['ort'] }}{% if land %} ({{ land }}){% endif %}
           </a>
         {% elif row['ort'] %}
           <a href="https://www.openstreetmap.org/search?query={{ (row['ort'] ~ (', ' ~ land if land else '')) | urlencode }}"
              target="_blank" rel="noopener" class="osm-link" title="Auf OpenStreetMap suchen">
-            {{ row['ort'] }}{% if land %} ({{ land }}){% endif %} 🗺
+            {{ row['ort'] }}{% if land %} ({{ land }}){% endif %}
           </a>
         {% else %}—{% endif %}
       </td>
@@ -74,14 +67,13 @@
       <td data-label="Home-Office">{{ row['home_office'] or '' }}</td>
       <td data-label="Tag">{{ row['tag'] or '' }}</td>
       <td data-label="Status">
-        <form method="post" action="{{ url_for('update_status', refnr=row['refnr']) }}">
+        <form method="post" class="status-field" action="{{ url_for('update_status', refnr=row['refnr']) }}">
           <input type="hidden" name="sort" value="{{ sort_key }}">
           <input type="hidden" name="dir"  value="{{ direction }}">
           <input type="hidden" name="all"  value="{{ '1' if show_all else '0' }}">
           <input type="hidden" name="next" value="{{ request.full_path }}">
-          <select name="status"
-                  class="status status-{{ row['status'] | replace(' ', '-') }}"
-                  onchange="this.form.submit()">
+          <span class="status-dot" data-status="{{ row['status'] }}"></span>
+          <select name="status" class="status" onchange="this.form.submit()">
             {% for option in status_options %}
             <option value="{{ option }}" {{ 'selected' if option == row['status'] else '' }}>
               {{ option }}
@@ -91,15 +83,12 @@
         </form>
       </td>
       <td data-label="AI Rating" class="ai-cell" data-refnr="{{ row['refnr'] }}">
+        {# Re-rating lives in the drawer, which a click on the badge opens #}
         {% if row['ai_score'] %}
           <span class="ai-badge {% if row['ai_score'] >= 7 %}ai-score-high{% elif row['ai_score'] >= 4 %}ai-score-mid{% else %}ai-score-low{% endif %}">
-            ✦ {{ row['ai_score'] }}/10
-          </span>
-          <br>
-          <button class="btn-rate rerate"
-                  onclick="triggerRating('{{ row['refnr'] }}', this)">↺ Re-rate</button>
+            {{- row['ai_score'] }}/10</span>
         {% else %}
-          <button class="btn-rate" onclick="triggerRating('{{ row['refnr'] }}', this)">✦ Rate</button>
+          <button type="button" class="btn-rate" onclick="triggerRating('{{ row['refnr'] }}')">Bewerten</button>
         {% endif %}
       </td>
     </tr>
@@ -117,5 +106,5 @@
   </select>
   <button class="btn btn-primary" onclick="applyBulkStatus()">Anwenden</button>
   <button class="btn btn-secondary" onclick="clearSelection()">Abbrechen</button>
-  <span id="bulk-saved" class="bulk-saved" style="display:none">✓ Gespeichert</span>
+  <span id="bulk-saved" class="bulk-saved" style="display:none">Gespeichert</span>
 </div>

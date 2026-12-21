@@ -43,7 +43,7 @@
 
   {% include "_header.html" %}
 
-  <div id="loading" class="loading">⏳ Lade Daten…</div>
+  <div id="loading" class="loading">Lade Daten…</div>
 
   <div class="charts-grid" id="charts-grid" style="display:none">
 
@@ -223,7 +223,7 @@
       .then(r => r.json())
       .then(buildCharts)
       .catch(err => {
-        document.getElementById('loading').textContent = '⚠️ Fehler beim Laden: ' + err;
+        document.getElementById('loading').textContent = 'Fehler beim Laden: ' + err;
       });
   </script>
 </body>

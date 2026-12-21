@@ -20,11 +20,14 @@
   <form method="post" class="drawer-status" id="drawer-status-form">
     <input type="hidden" name="next" value="">
     <label>Status
-      <select name="status" class="status">
-        {% for option in status_options %}
-        <option value="{{ option }}">{{ option }}</option>
-        {% endfor %}
-      </select>
+      <span class="status-field">
+        <span class="status-dot" data-field="status_dot"></span>
+        <select name="status" class="status">
+          {% for option in status_options %}
+          <option value="{{ option }}">{{ option }}</option>
+          {% endfor %}
+        </select>
+      </span>
     </label>
   </form>
 

@@ -18,13 +18,7 @@
     /* ------------------------------------------------------------------ */
     :root {
       --new-bg:       #f0eaff;
-
-      --metric-total-bg:   #f0eaff; --metric-total-fg:   #5b4b8a;
-      --metric-today-bg:   #e6f4ea; --metric-today-fg:   #2a7a4f;
-      --metric-int-bg:     #e8f3fc; --metric-int-fg:     #1d6fae;
-      --metric-prog-bg:    #fff8e1; --metric-prog-fg:    #b07800;
-      --metric-sal-bg:     #fce8f3; --metric-sal-fg:     #8b1a5a;
-      --metric-ho-bg:      #e8faf0; --metric-ho-fg:      #1a7a50;
+      --ok:           #2a7a4f;
       --reminder-bg:       #fff3cd; --reminder-fg:       #856404;
     }
 
@@ -33,13 +27,7 @@
     /* ------------------------------------------------------------------ */
     [data-theme="dark"] {
       --new-bg:       #23183a;
-
-      --metric-total-bg:   #2a2040; --metric-total-fg:   #c4aff0;
-      --metric-today-bg:   #1a2e20; --metric-today-fg:   #6ecf94;
-      --metric-int-bg:     #162030; --metric-int-fg:     #7ab8e8;
-      --metric-prog-bg:    #2a2010; --metric-prog-fg:    #f0c060;
-      --metric-sal-bg:     #2a1020; --metric-sal-fg:     #e898c8;
-      --metric-ho-bg:      #102a18; --metric-ho-fg:      #60d898;
+      --ok:           #6ecf94;
       --reminder-bg:       #2a2008; --reminder-fg:       #f0c040;
     }
 
@@ -51,30 +39,26 @@
     /* Last run */
     .last-run { font-size: 0.82rem; color: var(--muted); margin-bottom: 0.8rem; }
     .last-run strong { color: var(--fg); }
-    .run-new { color: var(--metric-today-fg); font-weight: 600; }
+    .run-new { color: var(--ok); font-weight: 600; }
     .run-err { color: #c0392b; font-weight: 600; }
 
     /* Metrics bar */
     .metrics { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
 
     .metric {
-      display: flex; flex-direction: column; align-items: center;
-      padding: 0.5rem 0.9rem; border-radius: 8px;
-      text-decoration: none; min-width: 70px; cursor: pointer;
-      transition: opacity 0.15s, transform 0.1s;
+      display: flex; flex-direction: column; align-items: flex-start;
+      min-width: 7rem; padding: 0.55rem 0.9rem;
+      background: var(--bg-card); color: var(--fg);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      text-decoration: none; transition: border-color 0.15s;
     }
-    .metric:hover  { opacity: 0.85; transform: translateY(-1px); }
-    .metric.active { outline: 2px solid var(--accent); }
-    .metric-value  { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
-    .metric-label  { font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
-                     letter-spacing: 0.04em; margin-top: 0.15rem; }
-
-    .m-total { background: var(--metric-total-bg); color: var(--metric-total-fg); }
-    .m-today { background: var(--metric-today-bg); color: var(--metric-today-fg); }
-    .m-int   { background: var(--metric-int-bg);   color: var(--metric-int-fg);   }
-    .m-prog  { background: var(--metric-prog-bg);  color: var(--metric-prog-fg);  }
-    .m-sal   { background: var(--metric-sal-bg);   color: var(--metric-sal-fg);   }
-    .m-ho    { background: var(--metric-ho-bg);    color: var(--metric-ho-fg);    }
+    .metric:hover  { border-color: var(--accent); }
+    .metric.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .metric-value  { font-size: 1.5rem; font-weight: 700; line-height: 1.1;
+                     font-variant-numeric: tabular-nums; }
+    .metric-label  { display: flex; align-items: center; gap: 0.35rem;
+                     font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+                     letter-spacing: 0.04em; margin-top: 0.2rem; color: var(--muted); }
 
     /* Reminder banner */
     .reminder-banner {
@@ -113,28 +97,42 @@
     .add-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
 
     /* Table */
+    /* separate, not collapse: the rounded border needs it, and a collapsed
+       border would scroll away under the sticky header */
     table {
-      width: 100%; border-collapse: collapse;
-      background: var(--bg-card); box-shadow: var(--shadow); font-size: 0.88rem;
+      width: 100%; border-collapse: separate; border-spacing: 0;
+      background: var(--bg-card); font-size: 0.88rem;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      font-variant-numeric: tabular-nums;
     }
-    th, td { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border);
+    th, td { padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--border);
              text-align: left; vertical-align: top; }
-    th { background: var(--bg-card); }
+    tbody tr:last-child td { border-bottom: none; }
+    /* --app-header-h: set by the script from the header's height */
+    th {
+      position: sticky; top: var(--app-header-h, 3.25rem); z-index: 2;
+      background: var(--bg-card); white-space: nowrap;
+      font-size: 0.78rem; font-weight: 600; color: var(--muted);
+    }
+    th:first-child { border-top-left-radius: var(--radius); }
+    th:last-child  { border-top-right-radius: var(--radius); }
     th.col-select { width: 2rem; }
-    th a { color: var(--fg); text-decoration: none; }
-    th a:hover { color: var(--accent); }
-    th a.sort-active { color: var(--accent); font-weight: 700; }
+    th a { color: var(--muted); text-decoration: none; }
+    th a:hover { color: var(--fg); }
+    th a.sort-active { color: var(--accent); }
+    .th-sep { color: var(--border); }
 
     tr.new-row       { background: var(--new-bg); }
     tr:hover td      { background: var(--accent-dim); }
     tr.flag-ignore   { opacity: 0.65; }
-    tr.has-reminder td { border-left: 3px solid var(--reminder-fg); }
+    tr.has-reminder td:first-child { box-shadow: inset 3px 0 0 var(--reminder-fg); }
 
     .title-btn {
       padding: 0; border: none; background: none; cursor: pointer; text-align: left;
       color: var(--accent); font: inherit; font-weight: 600;
     }
     .title-btn:hover { text-decoration: underline; }
+    .title-sub { display: block; margin-top: 0.15rem; color: var(--muted); font-size: 0.82rem; }
     tbody tr[data-job] { cursor: pointer; }
 
     .osm-link   { color: var(--fg); text-decoration: none; }
@@ -378,7 +376,7 @@
       z-index: 100;
     }
     .bulk-count { font-weight: 600; color: var(--accent); font-size: 0.9rem; }
-    .bulk-saved { color: var(--metric-today-fg); font-weight: 600; }
+    .bulk-saved { color: var(--ok); font-weight: 600; }
 
     /* ------------------------------------------------------------------ */
     /* Detail drawer (_drawer.html): slides in from the right, above the    */
@@ -437,7 +435,7 @@
     }
     .drawer-notes textarea:focus { outline: none; border-color: var(--accent); }
     .drawer-notes-actions { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.4rem; }
-    .drawer-saved { font-size: 0.8rem; color: var(--metric-today-fg); font-weight: 600; }
+    .drawer-saved { font-size: 0.8rem; color: var(--ok); font-weight: 600; }
     .drawer-hint  { margin-left: auto; font-size: 0.75rem; color: var(--muted); }
     .drawer-desc summary { cursor: pointer; }
     .drawer-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; }
@@ -462,19 +460,23 @@
       border: 1px solid var(--border);
       background: var(--bg-card); color: var(--fg); font-size: 0.85rem;
     }
-    .status-Neu                { color: #5b4b8a; font-weight: 600; }
-    .status-Interessant        { color: #1d6fae; font-weight: 600; }
-    .status-Beworben           { color: #2a7a4f; font-weight: 600; }
-    .status-Feedback-ausstehend{ color: #b07800; font-weight: 600; }
-    .status-Absage-erhalten    { color: var(--muted); }
-    .status-Nicht-relevant     { color: var(--muted); }
-    .status-Archiviert         { color: var(--muted); font-style: italic; }
+    .status-field { display: flex; align-items: center; gap: 0.4rem; }
+    .status-dot {
+      flex-shrink: 0; width: 0.55rem; height: 0.55rem; border-radius: 50%;
+      background: #8a8a96;
+    }
+    {% for status, colour in colours.items() %}
+    .status-dot[data-status="{{ status }}"] { background: {{ colour }}; }
+    {% endfor %}
+    /* Neu's colour is the light accent; in dark mode the accent keeps it visible */
+    .status-dot[data-status="Neu"] { background: var(--accent); }
 
     /* AI rating collapsible */
     .ai-badge {
-      display: inline-flex; align-items: center; gap: 0.3rem;
-      font-size: 0.8rem; font-weight: 700; border-radius: 5px;
-      padding: 0.15rem 0.45rem; white-space: nowrap; cursor: pointer;
+      display: inline-flex; align-items: center;
+      font-size: 0.75rem; font-weight: 700; border-radius: 999px;
+      padding: 0.1rem 0.5rem; white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
     .ai-score-high { background: #e6f4ea; color: #2a7a4f; }
     .ai-score-mid  { background: #fff8e1; color: #b07800; }
@@ -502,7 +504,6 @@
     }
     .btn-rate:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
     .btn-rate:disabled { opacity: 0.5; cursor: default; }
-    .btn-rate.rerate { margin-top: 0.3rem; }
     .rating-pending { font-size: 0.78rem; color: var(--muted); font-style: italic; }
     @media (max-width: 700px) {
       table, thead, tbody, th, td, tr { display: block; }
@@ -511,8 +512,9 @@
            border-radius: 6px; padding: 0.4rem; background: var(--bg-card); }
       td { border: none; padding: 0.2rem 0.4rem; }
       td::before { content: attr(data-label) ": "; font-weight: 600; color: var(--muted); }
+      table { border: none; background: transparent; }
       .metrics { gap: 0.4rem; }
-      .metric  { min-width: 60px; padding: 0.4rem 0.6rem; }
+      .metric  { min-width: 5.5rem; padding: 0.4rem 0.6rem; }
     }
   </style>
 </head>
@@ -542,14 +544,14 @@
   <div class="last-run">
     {% set ts = last_run.timestamp[:16] | replace('T', ' ') %}
     {% if last_run.dry_run %}
-      🕐 Letzter Lauf: <strong>{{ ts }}</strong> · <em>dry run</em> · {{ last_run.total_checked }} geprüft
+      Letzter Lauf: <strong>{{ ts }}</strong> · <em>dry run</em> · {{ last_run.total_checked }} geprüft
     {% elif last_run.total_new > 0 %}
-      🕐 Letzter Lauf: <strong>{{ ts }}</strong>
+      Letzter Lauf: <strong>{{ ts }}</strong>
       · <span class="run-new">{{ last_run.total_new }} neu</span>
       · {{ last_run.total_checked }} geprüft
       {% if last_run.total_errors > 0 %}· <span class="run-err">{{ last_run.total_errors }} Fehler</span>{% endif %}
     {% else %}
-      🕐 Letzter Lauf: <strong>{{ ts }}</strong> · keine neuen Treffer · {{ last_run.total_checked }} geprüft
+      Letzter Lauf: <strong>{{ ts }}</strong> · keine neuen Treffer · {{ last_run.total_checked }} geprüft
       {% if last_run.total_errors > 0 %}· <span class="run-err">{{ last_run.total_errors }} Fehler</span>{% endif %}
     {% endif %}
     {% if last_run.total_archived %}· {{ last_run.total_archived }} archiviert{% endif %}
@@ -559,32 +561,32 @@
 
   <!-- Metrics bar -->
   <div class="metrics">
-    <a class="metric m-total {% if not status_filter and not show_all %}active{% endif %}"
+    <a class="metric {% if not status_filter and not show_all %}active{% endif %}"
        href="?sort={{ sort_key }}&dir={{ direction }}" title="Alle aktiven Einträge">
       <span class="metric-value">{{ metrics.total }}</span>
       <span class="metric-label">Gesamt</span>
     </a>
-    <a class="metric m-today" href="?sort=date&dir=desc" title="Heute neu gefunden">
+    <a class="metric" href="?sort=date&dir=desc" title="Heute neu gefunden">
       <span class="metric-value">{{ metrics.today }}</span>
       <span class="metric-label">Heute</span>
     </a>
-    <a class="metric m-int {% if status_filter == 'Interessant' %}active{% endif %}"
+    <a class="metric {% if status_filter == 'Interessant' %}active{% endif %}"
        href="?sort={{ sort_key }}&dir={{ direction }}&status_filter=Interessant"
        title="Als Interessant markiert">
       <span class="metric-value">{{ metrics.interessant }}</span>
-      <span class="metric-label">Interessant</span>
+      <span class="metric-label"><span class="status-dot" data-status="Interessant"></span>Interessant</span>
     </a>
-    <a class="metric m-prog {% if status_filter in ('Beworben', 'Feedback ausstehend') %}active{% endif %}"
+    <a class="metric {% if status_filter in ('Beworben', 'Feedback ausstehend') %}active{% endif %}"
        href="?sort={{ sort_key }}&dir={{ direction }}&status_filter=Beworben"
        title="Beworben + Feedback ausstehend">
       <span class="metric-value">{{ metrics.in_progress }}</span>
-      <span class="metric-label">In Progress</span>
+      <span class="metric-label"><span class="status-dot" data-status="Beworben"></span>In Progress</span>
     </a>
-    <a class="metric m-sal" href="?sort=salary&dir=desc" title="Mit Gehaltsangabe – sortieren">
+    <a class="metric" href="?sort=salary&dir=desc" title="Mit Gehaltsangabe – sortieren">
       <span class="metric-value">{{ metrics.with_salary }}</span>
       <span class="metric-label">Mit Gehalt</span>
     </a>
-    <a class="metric m-ho" href="?sort={{ sort_key }}&dir={{ direction }}" title="Mit Home-Office-Angabe">
+    <a class="metric" href="?sort={{ sort_key }}&dir={{ direction }}" title="Mit Home-Office-Angabe">
       <span class="metric-value">{{ metrics.with_homeoffice }}</span>
       <span class="metric-label">Home-Office</span>
     </a>
@@ -595,13 +597,13 @@
   <div class="reminder-banner">
     {% if metrics.reminder_interessant > 0 %}
     <span class="reminder-pill">
-      ⏰ {{ metrics.reminder_interessant }} Stelle{{ '' if metrics.reminder_interessant == 1 else 'n' }}
+      {{ metrics.reminder_interessant }} Stelle{{ '' if metrics.reminder_interessant == 1 else 'n' }}
       seit &gt;{{ reminder_interessant_days }}d interessant – bewerben?
     </span>
     {% endif %}
     {% if metrics.reminder_followup > 0 %}
     <span class="reminder-pill">
-      ⏰ {{ metrics.reminder_followup }} Bewerbung{{ '' if metrics.reminder_followup == 1 else 'en' }}
+      {{ metrics.reminder_followup }} Bewerbung{{ '' if metrics.reminder_followup == 1 else 'en' }}
       &gt;{{ reminder_followup_days }}d ohne Rückmeldung – nachfassen?
     </span>
     {% endif %}
@@ -678,7 +680,7 @@
       if (cell) {
         const span = document.createElement('span');
         span.className = 'rating-pending';
-        span.textContent = text === null ? '⏳ rating…' : text;
+        span.textContent = text === null ? 'läuft…' : text;
         if (title) span.title = title;
         cell.replaceChildren(span);
       }
@@ -690,11 +692,10 @@
       if (job) Object.assign(job, { ai_score: score, ai_summary: summary, ai_pending: false, ai_error: null });
       const cell = aiCell(refnr);
       if (cell) {
-        cell.innerHTML = `
-          <span class="ai-badge ${scoreClass(score)}">✦ ${score}/10</span>
-          <br>
-          <button class="btn-rate rerate">↺ Re-rate</button>`;
-        cell.querySelector('button').addEventListener('click', () => triggerRating(refnr));
+        const badge = document.createElement('span');
+        badge.className = `ai-badge ${scoreClass(score)}`;
+        badge.textContent = `${score}/10`;
+        cell.replaceChildren(badge);
       }
       refreshDrawerRating(refnr);
     }
@@ -708,7 +709,7 @@
             renderRating(refnr, data.score, data.summary);
           } else if (data.status === 'error') {
             clearInterval(intervalId);
-            setRatingState(refnr, '⚠ error', data.summary || '');
+            setRatingState(refnr, 'Fehler', data.summary || '');
           }
           // 'pending' → keep polling
         })
@@ -722,7 +723,7 @@
           if (!r.ok) throw new Error(r.status);
           const id = setInterval(() => pollRating(refnr, id), 2000);
         })
-        .catch(err => setRatingState(refnr, `⚠ ${err}`));
+        .catch(err => setRatingState(refnr, `Fehler ${err}`));
     }
     // ------------------------------------------------------------------ //
     // Filter chips, popover editors, date range calendar, views            //
@@ -1078,10 +1079,9 @@
           checked.forEach(cb => {
             const row = cb.closest('tr');
             const sel = row?.querySelector('select.status');
-            if (sel) {
-              sel.value = status;
-              sel.className = `status status-${status.replace(/ /g, '-')}`;
-            }
+            if (sel) sel.value = status;
+            const dot = row?.querySelector('.status-dot');
+            if (dot) dot.dataset.status = status;
           });
           bulkSaved.style.display = 'inline';
           setTimeout(() => {
@@ -1156,7 +1156,7 @@
       statusForm.action = `/status/${encodeURIComponent(refnr)}`;
       statusForm.elements.next.value = location.pathname + location.search + '#job=' + encodeURIComponent(refnr);
       statusForm.elements.status.value = job.status;
-      statusForm.elements.status.className = `status status-${(job.status || '').replace(/ /g, '-')}`;
+      field('status_dot').dataset.status = job.status;
 
       notes.value = job.notes || '';
       notesSaved.hidden = true;
@@ -1249,6 +1249,12 @@
       if (JOBS[refnr]) openDrawer(refnr);
       else setHash(null);  // filtered out, e.g. by the status just set
     })();
+
+    // The table header sticks below the app header (--app-header-h)
+    const appHeader = document.querySelector('.app-header');
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--app-header-h', `${appHeader.offsetHeight}px`);
+    }).observe(appHeader);
 
     // ------------------------------------------------------------------ //
     // Add job dialog                                                      //
