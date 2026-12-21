@@ -1,0 +1,10 @@
+[Unit]
+Description=Run JobIris abroad profiles on Monday at 07:30
+
+[Timer]
+# Half an hour after the weekly run, so the two runs don't write the DB at once
+OnCalendar=Mon *-*-* 07:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

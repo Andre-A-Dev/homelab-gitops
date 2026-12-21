@@ -7,7 +7,7 @@ jobs JobIris has found, with an inline status dropdown (Neu / Interessant /
 Beworben / Abgelehnt). "Abgelehnt" is hidden from the default view but stays
 in the database, so the dedup logic in job-monitor.py is unaffected.
 
-Manual runs (daily/weekly schedule) can be triggered from the UI. Output is
+Manual runs (daily/weekly/abroad schedule) can be triggered from the UI. Output is
 accumulated in memory and polled every 2 seconds by the browser - no SSE or
 WebSocket required, works through any proxy.
 
@@ -910,7 +910,7 @@ def bulk_status():
 @app.route("/run", methods=["POST"])
 def start_run():
     schedule = request.form.get("schedule", "daily")
-    if schedule not in ("daily", "weekly"):
+    if schedule not in ("daily", "weekly", "abroad"):
         return "Invalid schedule", 400
     dry_run = request.form.get("dry_run") == "1"
 

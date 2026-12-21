@@ -37,6 +37,7 @@ sudo cp ../../systemd/jobiris/jobiris-monitor-* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now jobiris-monitor-daily.timer
 sudo systemctl enable --now jobiris-monitor-weekly.timer
+sudo systemctl enable --now jobiris-monitor-abroad.timer
 ```
 
 The code is mounted as a volume at `/app`; `job-monitor.py` and
@@ -135,8 +136,8 @@ Web UI at `jobiris.home` with:
   Absage erhalten / Nicht relevant / Archiviert per row ("Archiviert" is set
   by the monitor's auto-archive). Absage erhalten, Nicht relevant and
   Archiviert are hidden by default but kept in the DB, so they won't re-notify
-- **Run trigger**: ▶ Run daily / ▶ Run weekly + dry-run checkbox,
-  live output via JSON polling (works through any proxy)
+- **Run trigger**: ▶ Run daily / ▶ Run weekly / ▶ Run abroad + dry-run
+  checkbox, live output via JSON polling (works through any proxy)
 - **+ Stelle eintragen**: adds a job found outside the BA search (title
   required; company, location, URL, salary, distance, home office, status,
   notes, description). Stored with `profile = manual` and tag `Manuell`,
@@ -194,7 +195,9 @@ Full API reference: `BA_Jobsuche_API_v6.md`
 ### EURES
 
 Jobs in other countries come from the job search of the EURES portal
-(`source: eures` in `search-profiles.yaml`). Its endpoints are the portal's
+(`source: eures` in `search-profiles.yaml`), in their own schedule `abroad`
+(timer Mondays 07:30, button ▶ Run abroad), so a manual run doesn't trigger
+the BA weekly profiles and their notifications. Its endpoints are the portal's
 own: public and without a key, but undocumented and unsupported, so they may
 change without notice. Reverse-engineered reference:
 [rorar/EURES-API-Documentation](https://github.com/rorar/EURES-API-Documentation).
@@ -216,9 +219,10 @@ Tested 2026-12-13:
   (BA jobs: `adresse.land`); the board shows it outside Germany and the
   rating gets it as `Country`. Austrian jobs carry no city, only a NUTS code
   such as `AT130`.
-- Employer names are often missing or "siehe Beschreibung", so
-  `ignore_employers` rarely catches staffing agencies there; only the AI
-  rating can spot them in the text.
+- Employer names are often missing or "siehe Beschreibung". For those jobs
+  the monitor looks for the `ignore_employers` terms as whole words in the
+  description and only flags a hit (`ANÜ? (Beschreibung): …`), because a
+  client named in the ad matches too.
 - Job links: `europa.eu/eures/portal/jv-se/jv-details/<id>?lang=de`; refnrs
   are stored as `eures-<id>`.
 

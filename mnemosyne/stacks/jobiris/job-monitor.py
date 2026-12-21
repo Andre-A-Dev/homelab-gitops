@@ -10,6 +10,7 @@ postings (per profile, see "notify" in search-profiles.yaml).
 Usage:
     job-monitor.py --schedule daily
     job-monitor.py --schedule weekly
+    job-monitor.py --schedule abroad
     job-monitor.py --schedule daily --dry-run
 """
 
@@ -17,6 +18,7 @@ import argparse
 import html
 import logging
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -665,6 +667,22 @@ def add_eures_detail(job: dict) -> None:
     job["salary"], job["salary_from"] = _format_eures_salary(salaries)
 
 
+# Employer values that name no employer: EURES leaves the field empty, the
+# Austrian PES fills in "siehe Beschreibung" (see description)
+PLACEHOLDER_EMPLOYERS = ("(unknown)", "siehe beschreibung")
+
+
+def description_employer_matches(job: dict, ignore_emp_terms: list) -> list:
+    """ignore_employers terms found as whole words in the description of a
+    job without a usable employer name. Word boundaries keep e.g. 'cgi' out
+    of longer words; a client named in the ad can still match, so callers
+    only flag."""
+    if job["arbeitgeber"].strip().lower() not in PLACEHOLDER_EMPLOYERS:
+        return []
+    text = (job.get("description") or "").lower()
+    return [t for t in ignore_emp_terms if re.search(rf"\b{re.escape(t)}\b", text)]
+
+
 def collect_jobs(profile: dict, term: str, location: dict, defaults: dict,
                  home_lat, home_lon) -> tuple[int, list] | None:
     """One search of a profile's source. Returns (postings checked, normalized
@@ -873,6 +891,17 @@ def run(config: dict, conn: sqlite3.Connection, schedule: str, dry_run: bool) ->
                                 job["_ignore_match"] = None
                                 job["_status"] = "Neu"
 
+                            # No usable employer name (EURES): look for the
+                            # ignore list in the description, flag only
+                            desc_matches = description_employer_matches(job, ignore_emp_terms)
+                            if desc_matches:
+                                note = f"ANÜ? (Beschreibung): {', '.join(desc_matches)}"
+                                job["_ignore_match"] = ", ".join(filter(None, (job["_ignore_match"], note)))
+                                log.info(
+                                    "  flagged employer in description: %s | matched: %s",
+                                    job["titel"], ", ".join(desc_matches),
+                                )
+
                         new_jobs_by_profile.setdefault(profile["name"], []).append(job)
                         if not dry_run:
                             mark_seen(conn, job, profile["name"])
@@ -931,7 +960,7 @@ def run(config: dict, conn: sqlite3.Connection, schedule: str, dry_run: bool) ->
 def main() -> int:
     parser = argparse.ArgumentParser(description="Bundesagentur Jobsuche monitor")
     parser.add_argument(
-        "--schedule", choices=["daily", "weekly"], required=True,
+        "--schedule", choices=["daily", "weekly", "abroad"], required=True,
         help="Which profile group to run",
     )
     parser.add_argument(
