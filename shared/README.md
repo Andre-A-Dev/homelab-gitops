@@ -24,7 +24,7 @@ uses it (or run from the checkout where noted).
 | `check-container-updates.sh` | Check running containers for image updates | Mnemosyne |
 | `gitea-webhook-handler.sh` | Pull repo changes and run host-specific actions | Boreas, Hephaestus, Zephyros, Daidalos, Eos |
 | `gitea-pull.sh` | Pull latest repo changes unattended (cron) | Boreas, Hephaestus, Zephyros, Daidalos, Eos |
-| `host-setup.sh` | Check what a server needs from the repo; `--apply` installs packages and links | Hephaestus, Boreas, Zephyros, Daidalos, Eos |
+| `host-setup.sh` | Check what a server needs from the repo; `--apply` installs packages and links; run from the checkout | Hephaestus, Boreas, Zephyros, Daidalos, Eos |
 | `setup-claude-ro.sh` | Provision the read-only user `claude-ro` from `ssh/claude-ro.keys`; run from the checkout with `sudo` | every server (RUNBOOK "Set up Claude Code read-only SSH") |
 | `network-quality.sh` | Measure a link's throughput, latency and stability toward the iperf3 server on Mnemosyne (`network-quality.conf`) | by hand, on the host under test |
 | `network-health.py` | This host's own network without a peer: gateway and internet latency/loss/jitter, DNS, WLAN radio, optional throughput | every server (timer, copied) |
@@ -157,9 +157,12 @@ only, never read), group membership, boot config lines, kernel command line
 words and cron jobs. Use it on an empty
 host after `git clone`, and as a drift check on a running one.
 
+Not linked into `PATH`: run it from the checkout, as the login user.
+
 ```bash
-host-setup.sh            # check only, no root; exit 1 on any MISSING/WRONG
-host-setup.sh --apply    # add what is missing, then check
+cd ~/homelab-infra
+./shared/scripts/host-setup.sh            # check only, no root; exit 1 on any MISSING/WRONG
+./shared/scripts/host-setup.sh --apply    # add what is missing, then check
 ```
 
 `--apply` only adds what is missing: apt packages, links, copies (with the
