@@ -267,7 +267,8 @@ have a `Ctrl+Alt` twin. `Fn+Space` belongs to the keyboard itself
 
 `<default />` in `rc.xml` loads the Labwc defaults (labwc-config(5)); an own
 keybind on the same keys replaces the default (`Super+Enter` starts foot, not
-`lab-sensible-terminal`). The window switcher keeps the default look.
+`lab-sensible-terminal`). The window switcher (`Alt+Tab`) looks like fuzzel:
+text only, app name and title, same font, size and selection bar.
 
 After a change to `rc.xml`: `labwc --reconfigure` in the session, or over
 SSH `pkill -HUP -x labwc`.

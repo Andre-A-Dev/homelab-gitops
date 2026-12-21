@@ -24,5 +24,10 @@ menu.separator.color: #23302F
 osd.bg.color: #0A0E0F
 osd.label.text.color: #D7E0DE
 osd.border.color: #2DD4BF
+# Window switcher like fuzzel: about its width, padding and selection bar
+osd.window-switcher.style-classic.width: 620
+osd.window-switcher.style-classic.padding: 16
+osd.window-switcher.style-classic.item.padding.x: 8
+osd.window-switcher.style-classic.item.padding.y: 4
 osd.window-switcher.style-classic.item.active.bg.color: #134E4A
-osd.window-switcher.style-classic.item.active.border.color: #2DD4BF
+osd.window-switcher.style-classic.item.active.border.width: 0

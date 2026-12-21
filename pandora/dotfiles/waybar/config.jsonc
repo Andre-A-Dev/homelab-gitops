@@ -2,8 +2,8 @@
   "layer": "top",
   "position": "top",
   "height": 34,
-  "spacing": 14,
-  "modules-left": ["custom/brand", "wlr/taskbar"],
+  "spacing": 0,
+  "modules-left": ["custom/brand"],
   "modules-center": [],
   "modules-right": ["tray", "custom/tailscale", "network", "temperature", "battery", "clock"],
 
@@ -12,17 +12,8 @@
     "on-click": "fuzzel",
     "tooltip": false
   },
-  "wlr/taskbar": {
-    "format": "{app_id}",
-    "on-click": "activate",
-    "on-click-middle": "close",
-    "rewrite": {
-      "^md\\.obsidian\\.Obsidian$": "obsidian"
-    },
-    "tooltip": false
-  },
   "tray": {
-    "icon-size": 16,
+    "icon-size": 22,
     "spacing": 8
   },
   "custom/tailscale": {
@@ -36,7 +27,7 @@
     "format-linked": "NO IP",
     "format-disconnected": "OFFLINE",
     "interval": 30,
-    "on-click": "\"$HOME/.config/waybar/popup\" net",
+    "on-click": "\"$HOME/.config/waybar/popup\" sys",
     "on-click-right": "\"$HOME/.config/waybar/popup\" wlan",
     "tooltip": false
   },
@@ -45,7 +36,7 @@
     "critical-threshold": 75,
     "format": "CPU {temperatureC}°C",
     "interval": 10,
-    "on-click": "\"$HOME/.config/waybar/popup\" cpu",
+    "on-click": "\"$HOME/.config/waybar/popup\" sys",
     "tooltip": false
   },
   "battery": {
@@ -55,11 +46,11 @@
     "format-charging": "CHG {capacity}%",
     "states": { "warning": 25, "critical": 10 },
     "interval": 30,
-    "on-click": "\"$HOME/.config/waybar/popup\" cpu",
+    "on-click": "\"$HOME/.config/waybar/popup\" sys",
     "tooltip": false
   },
   "clock": {
-    "format": "{:%a %d %b %H:%M}",
+    "format": "{:%H:%M}",
     "on-click": "\"$HOME/.config/waybar/popup\" calendar",
     "tooltip": false
   }
