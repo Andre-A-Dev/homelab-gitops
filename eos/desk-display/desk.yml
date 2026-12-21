@@ -102,6 +102,9 @@ hosts:
   # sources has up == 1; otherwise off (grey) if a source carries
   # ephemeral="true" in Prometheus, down (red) if not. Same rule as the rack
   # panel; job and instance verified against Prometheus 2026-11-16.
+  # The rack panel keeps its own list, servers only
+  # (mnemosyne/stacks/rack-display/hosts.yml): a new server goes into both
+  # files, a workstation only here, Eos itself only there.
   - name: Mnemosyne
     sources:
       - { job: node-exporter, instance: mnemosyne }
