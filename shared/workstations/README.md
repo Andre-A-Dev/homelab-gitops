@@ -62,11 +62,13 @@ the host folder: a shared `kwinrc` would be rewritten by both workstations.
 
 CachyOS caps the journal at 50M, a few hours of a desktop session; the boots
 before a freeze or crash are gone by the time you look. The drop-in raises
-the cap to 500M. `install.sh` does not link it: journald reads its config as
-root, and a link into the home directory would put a file the user can edit
-under `/etc`. Copy it once per workstation, from the repo root (from anywhere
-else the relative path does not exist and `install -D` creates only the empty
-directory):
+the cap to 500M. On Pandora the image keeps the journal in RAM only
+(`40-rpi-volatile-storage.conf`); the drop-in's `Storage=persistent` keeps
+it on the SD card instead. `install.sh` does not link it: journald reads its
+config as root, and a link into the home directory would put a file the user
+can edit under `/etc`. Copy it once per workstation, from the repo root (from
+anywhere else the relative path does not exist and `install -D` creates only
+the empty directory):
 
 ```
 sudo install -Dm644 shared/workstations/journald/50-journal-size.conf /etc/systemd/journald.conf.d/50-journal-size.conf
@@ -75,7 +77,9 @@ sudo systemctl restart systemd-journald
 
 Check: `systemd-analyze cat-config systemd/journald.conf` lists
 `50-journal-size.conf` after the CachyOS `00-journal-size.conf`, and
-`journalctl --disk-usage` grows past 50M over the next days.
+`journalctl --disk-usage` grows past 50M over the next days. On Pandora it
+comes after `40-rpi-volatile-storage.conf`, and `journalctl --list-boots`
+lists more than the current boot after the next reboot.
 
 ## Steam Controller
 
