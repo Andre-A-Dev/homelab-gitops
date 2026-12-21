@@ -80,9 +80,19 @@
     }
     [data-theme="dark"] .leaflet-container { background: var(--bg); }
 
+    /* Group circle: a divIcon, so the job count fits inside */
+    .job-group div {
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 50%; border: 2px solid #fff; opacity: 0.9;
+      color: #fff; font: 600 12px system-ui, sans-serif;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+    }
+
     /* Popup: Leaflet draws it light in both themes */
-    .popup-place { font-weight: 700; margin-bottom: 0.3rem; }
-    .popup-list  { margin: 0; padding: 0; list-style: none; max-height: 16rem; overflow-y: auto; }
+    .popup-box   { max-height: 18rem; overflow-y: auto; }
+    .popup-place { font-weight: 700; margin: 0.5rem 0 0.2rem; }
+    .popup-place:first-child { margin-top: 0; }
+    .popup-list  { margin: 0; padding: 0; list-style: none; }
     .popup-list li { margin: 0.35rem 0; }
     .popup-list a { font-weight: 600; text-decoration: none; }
     .popup-sub { color: #6b6b76; font-size: 0.8rem; }
@@ -112,7 +122,7 @@
 
   <div class="meta">
     {{ job_count }} {{ 'Eintrag' if job_count == 1 else 'Einträge' }}
-    an {{ points|length }} {{ 'Ort' if points|length == 1 else 'Orten' }}{% if unplaced %},
+    an {{ points|length }} {{ 'Adresse' if points|length == 1 else 'Adressen' }}{% if unplaced %},
     {{ unplaced|length }} ohne Koordinaten{% endif %}
     {% if active_filters %}· <strong>{{ active_filters }} Filter aktiv</strong>{% endif %}
     &mdash; Filter und Ansicht wie im <a href="/{{ qs() }}">Board</a>
@@ -123,7 +133,7 @@
       <span><span class="dot" style="background:{{ colour }}"></span>{{ status }}</span>
     {% endfor %}
     <span><span class="dot" style="background:#8a8a96"></span>{{ hidden_statuses|sort|join(', ') }}</span>
-    <span>Größe = Anzahl Jobs am Ort</span>
+    <span>Zahl = Jobs in der Gegend, beim Hineinzoomen teilen sich die Kreise auf</span>
   </div>
 
   <div id="map"></div>
@@ -143,7 +153,7 @@
   </div>
   {% endif %}
 
-  <script id="map-data" type="application/json">{{ {"points": points, "colours": colours}|tojson }}</script>
+  <script id="map-data" type="application/json">{{ {"points": points, "colours": colours, "order": colours|list}|tojson }}</script>
   <script>
     // ------------------------------------------------------------------ //
     // Dark mode                                                            //
@@ -166,16 +176,21 @@
     })();
 
     // ------------------------------------------------------------------ //
-    // Map: one circle per location, radius grows with the job count       //
+    // Map: points closer than MERGE_PX on screen merge into one circle,   //
+    // regrouped on every zoom; the number in it counts the jobs           //
     // ------------------------------------------------------------------ //
-    const { points, colours } = JSON.parse(document.getElementById('map-data').textContent);
+    // order: statuses from most to least advanced (tojson sorts the keys of colours)
+    const { points, colours, order } = JSON.parse(document.getElementById('map-data').textContent);
     const GREY = '#8a8a96';
+    const MERGE_PX = 40;
+    const rank = status => { const i = order.indexOf(status); return i < 0 ? order.length : i; };
 
     const map = L.map('map');
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
+    const layer = L.layerGroup().addTo(map);
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -184,46 +199,85 @@
       return node;
     }
 
-    // Titles and employers come from the job APIs: built as text nodes, never as HTML
-    function popupFor(point) {
-      const box = el('div');
-      const n = point.jobs.length;
-      box.appendChild(el('div', 'popup-place', `${point.place} · ${n} ${n === 1 ? 'Job' : 'Jobs'}`));
-      const list = el('ul', 'popup-list');
-      for (const job of point.jobs) {
-        const item = el('li');
-        if (job.url && /^https?:\/\//.test(job.url)) {
-          const link = el('a', null, job.title);
-          link.href = job.url; link.target = '_blank'; link.rel = 'noopener';
-          link.style.color = colours[job.status] || GREY;
-          item.appendChild(link);
-        } else {
-          item.appendChild(el('strong', null, job.title));
-        }
-        item.appendChild(el('div', 'popup-sub', `${job.company} · ${job.status}`));
-        list.appendChild(item);
+    // Jobs of a group by place name, the place with the most jobs first
+    function byPlace(group) {
+      const places = new Map();
+      for (const point of group.points) {
+        if (!places.has(point.place)) places.set(point.place, []);
+        places.get(point.place).push(...point.jobs);
       }
-      box.appendChild(list);
+      return [...places.entries()].sort((a, b) => b[1].length - a[1].length);
+    }
+
+    // Titles and employers come from the job APIs: built as text nodes, never as HTML
+    function popupFor(group) {
+      const box = el('div', 'popup-box');
+      for (const [place, jobs] of byPlace(group)) {
+        box.appendChild(el('div', 'popup-place', `${place} · ${jobs.length} ${jobs.length === 1 ? 'Job' : 'Jobs'}`));
+        const list = el('ul', 'popup-list');
+        for (const job of jobs) {
+          const item = el('li');
+          if (job.url && /^https?:\/\//.test(job.url)) {
+            const link = el('a', null, job.title);
+            link.href = job.url; link.target = '_blank'; link.rel = 'noopener';
+            link.style.color = colours[job.status] || GREY;
+            item.appendChild(link);
+          } else {
+            item.appendChild(el('strong', null, job.title));
+          }
+          item.appendChild(el('div', 'popup-sub', `${job.company} · ${job.status}`));
+          list.appendChild(item);
+        }
+        box.appendChild(list);
+      }
       return box;
     }
 
-    const markers = points.map(point => {
-      const n = point.jobs.length;
-      return L.circleMarker([point.lat, point.lon], {
-        radius: 6 + 3 * Math.sqrt(n - 1),
-        color: '#ffffff', weight: 1.5,
-        fillColor: colours[point.status] || GREY, fillOpacity: 0.85,
-      })
-        .bindTooltip(`${point.place} · ${n}`)
-        .bindPopup(popupFor(point), { maxWidth: 360 })
-        .addTo(map);
-    });
+    function tooltipFor(group) {
+      const names = byPlace(group).map(([place]) => place);
+      const more = names.length > 2 ? ` +${names.length - 2}` : '';
+      return `${names.slice(0, 2).join(', ')}${more} · ${group.count}`;
+    }
 
-    if (markers.length) {
-      map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [30, 30], maxZoom: 12 });
+    // Greedy: the biggest points seed the groups, so a group centres on the
+    // dense spot; a point joins the first group whose seed is near enough
+    function regroup() {
+      layer.clearLayers();
+      const groups = [];
+      for (const point of [...points].sort((a, b) => b.jobs.length - a.jobs.length)) {
+        const px = map.project([point.lat, point.lon]);
+        let group = groups.find(g => g.seed.distanceTo(px) < MERGE_PX);
+        if (!group) {
+          group = { seed: px, points: [], count: 0, lat: 0, lon: 0, status: point.status };
+          groups.push(group);
+        }
+        const n = point.jobs.length;
+        group.points.push(point);
+        group.lat += point.lat * n; group.lon += point.lon * n; group.count += n;
+        if (rank(point.status) < rank(group.status)) group.status = point.status;
+      }
+      for (const group of groups) {
+        const size = Math.round(18 + 5 * Math.log2(group.count));
+        const icon = L.divIcon({
+          className: 'job-group',
+          html: `<div style="width:${size}px;height:${size}px;background:${colours[group.status] || GREY}">`
+                + `${group.count > 1 ? group.count : ''}</div>`,
+          iconSize: [size, size],
+        });
+        L.marker([group.lat / group.count, group.lon / group.count], { icon })
+          .bindTooltip(tooltipFor(group), { direction: 'top', offset: [0, -size / 2] })
+          .bindPopup(popupFor(group), { maxWidth: 360 })
+          .addTo(layer);
+      }
+    }
+
+    if (points.length) {
+      map.fitBounds(L.latLngBounds(points.map(p => [p.lat, p.lon])), { padding: [30, 30], maxZoom: 12 });
     } else {
       map.setView([51.2, 10.4], 6);  // Germany
     }
+    regroup();
+    map.on('zoomend', regroup);
   </script>
 </body>
 </html>

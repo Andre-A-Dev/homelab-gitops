@@ -148,10 +148,13 @@ Web UI at `jobiris.home` with:
   The optional description feeds the AI rating instead of the BA detail call.
   Entries can't be edited or deleted from the board.
 - **🗺 Karte** (`/map`): the jobs of the current table view (same filters
-  and saved views) on an OpenStreetMap map. One circle per location, its
-  size by job count, its colour by the most advanced status there; the
-  popup lists the jobs. Jobs without coordinates (manual entries, EURES
-  jobs that could not be geocoded) are listed below the map. In dark mode a CSS filter darkens the tiles.
+  and saved views) on an OpenStreetMap map. Jobs closer than 40 px on
+  screen merge into one circle, regrouped on every zoom: zoomed out a
+  circle covers a region, zoomed in a street. The number in the circle
+  counts its jobs, the colour is the most advanced status among them, the
+  popup lists the jobs by place. Jobs without coordinates (manual entries,
+  EURES jobs that could not be geocoded) are listed below the map. In dark
+  mode a CSS filter darkens the tiles.
   Leaflet is vendored in `static/leaflet/`; the browser loads the tiles
   from `tile.openstreetmap.org` (attribution on the map, no prefetch, as
   the OSM tile usage policy requires).
