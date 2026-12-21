@@ -434,7 +434,7 @@ case "$HOST" in
     # Workstation, ClockworkPi uConsole (CM5) on Rex's Debian 13 image:
     # pandora/README.md. Dotfiles come from shared/workstations/install.sh,
     # not from here. No webhook, cron or apticron: updates by hand with
-    # system-update, without /etc/system-update.conf (no metrics, no ntfy).
+    # system-update, metrics for the update alerts, no ntfy.
     APT_PACKAGES=(
       git fish shellcheck socat bubblewrap   # repo work, Claude Code sandbox
       python3-yaml python3-jinja2            # scripts/ci/check_configs.py
@@ -499,6 +499,7 @@ case "$HOST" in
       "$HOME/.config/gitea-cli/hosts.yml|gt auth login --credential-store file, RUNBOOK \"Gitea CLI for issues\""
       "$REPO_ROOT/.claude/settings.local.json|vault path for Claude Code, RUNBOOK \"Harden a workstation for Claude Code\""
       "/var/log/system-update.log|shared/README.md, Installation (or the first system-update run creates it)"
+      "/etc/system-update.conf|TEXTFILE_DIR=/var/lib/prometheus/node-exporter, pandora/README.md \"System updates\""
     )
     CHECKS=(
       # The image's keys carry root@clockworkpi; ssh-keygen -A names them root@<hostname>
@@ -507,7 +508,7 @@ case "$HOST" in
       "LightDM starts the labwc session|autologin-session and user-session labwc in /etc/lightdm/lightdm.conf, pandora/README.md \"Desktop\"|grep -qx autologin-session=labwc /etc/lightdm/lightdm.conf && grep -qx user-session=labwc /etc/lightdm/lightdm.conf"
       "Tailscale routes accepted|sudo tailscale set --accept-routes, pandora/README.md \"Tailscale routes\"|ip route show table 52 | grep -q '^192.168.1.10 dev tailscale0'"
       "gt is gitea-cli, not genometools|remove genometools, install the gitea-cli .deb|dpkg -S /usr/bin/gt | grep -q '^gitea-cli:'"
-      "GTK look set in gsettings|the five gsettings lines in pandora/README.md \"Desktop\"|gsettings list-recursively org.gnome.desktop.interface | grep -cxE \"org.gnome.desktop.interface (color-scheme 'prefer-dark'|gtk-theme 'Adwaita-dark'|accent-color 'teal'|icon-theme 'Papirus-Dark'|font-name 'Inter 10')\" | grep -qx 5"
+      "GTK look set in gsettings|the six gsettings lines in pandora/README.md \"Desktop\"|gsettings list-recursively org.gnome.desktop.interface | grep -cxE \"org.gnome.desktop.interface (color-scheme 'prefer-dark'|gtk-theme 'Adwaita-dark'|accent-color 'teal'|icon-theme 'Papirus-Dark'|font-name 'Inter 10'|cursor-size 36)\" | grep -qx 6"
       # Without SD_QUIRKS=1 the CM5 does not boot from SD; flashing stays a
       # manual step (vault Pandora_Roadmap.md, "EEPROM über eine Recovery-Karte flashen")
       "EEPROM has SD_QUIRKS=1|flash it from a recovery card, vault Pandora_Roadmap.md|rpi-eeprom-config | grep -qx SD_QUIRKS=1"

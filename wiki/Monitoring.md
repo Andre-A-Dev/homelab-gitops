@@ -68,7 +68,7 @@ All scripts write atomically: output goes to a `.tmp` file first, then `mv` repl
 | `fan.prom` | Mnemosyne | `fan-metrics.sh` | systemd timer, every 30 s |
 | `rack_display.prom` | Mnemosyne | Rack display client (`rack-display-client.service`) | While the client runs |
 | `tailscale.prom` | Mnemosyne | `tailscale-metrics.sh` | Root cron, every 30 s |
-| `system_update.prom` | Every server | `system-update` | Each run (monthly window) |
+| `system_update.prom` | Every server, Pandora | `system-update` | Each run (monthly window; Pandora on demand) |
 | `apt.prom` | Every server | `apt_info.py` from `prometheus-node-exporter-collectors` (`shared/README.md`) | `prometheus-node-exporter-apt.timer`, every 15 min |
 | `viessmann.prom` | Hephaestus | `viessmann-exporter.sh` | Root cron, every minute |
 | `desk_display.prom` | Eos | Desk client | Every 60 s |

@@ -128,10 +128,17 @@ every 5 s, so one or two failed starts in the journal are expected.
 
 `system-update` (`shared/scripts/system-update.sh`, linked by
 `host-setup.sh --apply`) runs the apt cycle by hand, when Pandora is due;
-`scripts/update-hosts.sh` covers the servers only. There is no
-`/etc/system-update.conf`: no `system_update.prom`, so the update alerts in
-`alerts.yml` never see Pandora, and no ntfy push. The warning about the
-missing textfile directory at the end of every run is expected.
+`scripts/update-hosts.sh` covers the servers only. Each run writes
+`system_update.prom` into the Node Exporter's textfile directory, so the
+update alerts in `alerts.yml` see a failed run, failed units and a pending
+reboot while Pandora is online. `SystemUpdateOverdue` skips it
+(`ephemeral="true"`): there is no monthly window here. No `NTFY_TOPIC`, no
+ntfy push per run. Set once (the Debian package reads that directory, not
+the script's default):
+
+```bash
+echo 'TEXTFILE_DIR=/var/lib/prometheus/node-exporter' | sudo tee /etc/system-update.conf
+```
 
 The reboot check misses kernel updates here: Rex's kernel comes from the
 package `akrex-kernel` (fixed `kernel8.img`, `kernel_2712.img`), not from a
@@ -192,8 +199,8 @@ sudo apt install waybar fuzzel foot fonts-jetbrains-mono fonts-inter papirus-ico
 popup uses `python3`; both
 `python3` and `swaylock` (the menu's Lock) come with the image.
 
-GTK 3 on Wayland takes theme, icons and font from gsettings, not from
-`~/.config/gtk-3.0/settings.ini`. Set once (dconf, not a file):
+GTK 3 on Wayland takes theme, icons, font and pointer size from gsettings,
+not from `~/.config/gtk-3.0/settings.ini`. Set once (dconf, not a file):
 
 ```bash
 gsettings set org.gnome.desktop.interface color-scheme prefer-dark
@@ -201,6 +208,7 @@ gsettings set org.gnome.desktop.interface gtk-theme Adwaita-dark
 gsettings set org.gnome.desktop.interface accent-color teal
 gsettings set org.gnome.desktop.interface icon-theme Papirus-Dark
 gsettings set org.gnome.desktop.interface font-name 'Inter 10'
+gsettings set org.gnome.desktop.interface cursor-size 36
 ```
 
 Switch the session: link the files, then point LightDM's autologin at

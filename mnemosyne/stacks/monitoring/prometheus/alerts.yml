@@ -170,9 +170,10 @@ groups:
 - name: system-update
   rules:
 
-  # Monthly window plus two weeks of slack.
+  # Monthly window plus two weeks of slack. Servers only: a workstation
+  # (Pandora) is updated on demand and reports only the other alerts here.
   - alert: SystemUpdateOverdue
-    expr: time() - system_update_last_run_timestamp_seconds > 45 * 86400
+    expr: time() - system_update_last_run_timestamp_seconds{ephemeral!="true"} > 45 * 86400
     for: 1h
     labels:
       severity: warning

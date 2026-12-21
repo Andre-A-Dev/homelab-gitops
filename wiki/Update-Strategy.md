@@ -120,7 +120,8 @@ sudo reboot               # only if it reports "Reboot required" - same window, 
 - **No timer exists, on purpose.** `apt-daily.timer` and `apt-daily-upgrade.timer` are active but install nothing: `unattended-upgrades` is not installed and `APT::Periodic::*` is unset.
 - **Daidalos: apt only.** k3s and Flux are installed outside apt (installer script, binary in `/usr/local/bin`) and `system-update` does not touch them. Its Node Exporter is the Debian package, which reads `/var/lib/prometheus/node-exporter`: `/etc/system-update.conf` there sets `TEXTFILE_DIR` accordingly.
 - **What is waiting:** every server reports its pending apt packages (`apt_upgrades_pending`, refreshed every 15 min from the apt lists apticron updates daily), shown as "Pending" in the Homelab Overview table "Updates". Setup: `shared/README.md`, "Pending apt updates".
-- **Not covered:** AstraeusNX, Proteus and Pandora (workstations, updated on demand) report no `system_update_*` or pending-update metrics.
+- **Pandora** (workstation, updated on demand with `system-update`) writes `system_update_*` like a server, but no pending-update metrics; `SystemUpdateOverdue` skips it (`ephemeral="true"`).
+- **Not covered:** AstraeusNX and Proteus (workstations, updated on demand) report no `system_update_*` or pending-update metrics.
 
 ### Alerts instead of a timer
 
@@ -129,7 +130,7 @@ Group `system-update` in `alerts.yml`, routed with a 24 h repeat instead of the 
 | Alert | Fires when | Note |
 |---|---|---|
 | `UpdateWindowToday` | first Sunday of the month, 06:00-06:59 UTC | Reminder. Own route and receiver: one push, no resolved message. PromQL time functions are UTC, so the local time shifts by an hour with DST. |
-| `SystemUpdateOverdue` | last run older than 45 days | First-Sunday window (max. 35 days apart) plus slack. |
+| `SystemUpdateOverdue` | last run older than 45 days | First-Sunday window (max. 35 days apart) plus slack. Servers only (`ephemeral!="true"`). |
 | `SystemUpdateFailed` | `system_update_exit_code != 0` | |
 | `SystemUpdateFailedUnits` | failed units at the end of the last run | Clears only with the next run. |
 | `RebootPending` | reboot required and not done for 3 days | Ignores hosts that booted after the run, because `system_update_reboot_required` stays `1` until the script runs again. |
