@@ -15,8 +15,8 @@ set -u
 bat_dir=${SPEAK_BAT_DIR:-/sys/class/power_supply/axp20x-battery}
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/labwc/speak-status.conf"
 
-SPEAK_VOICE=en+f3
-SPEAK_SPEED=220
+SPEAK_VOICE=en+f2
+SPEAK_SPEED=185
 if [ -r "$conf" ]; then
   # shellcheck source=speak-status.conf
   . "$conf"

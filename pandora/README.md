@@ -16,7 +16,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/labwc/environment` | `~/.config/labwc/environment` | Environment of the session, carried over from the Pi session, see "Desktop" |
 | `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Default keybinds plus the uConsole volume and brightness keys, `Super+Enter` or `Ctrl+Alt+T` foot, `Super+Space` or `Ctrl+Alt+Space` fuzzel, `Super+B` or `Ctrl+Alt+B` shows or hides the bar, `Super+S` or `Ctrl+Alt+S` speaks time and battery (Super is `Fn+Alt` on the uConsole); fonts, no corner radius |
 | `dotfiles/labwc/speak-status` | `~/.config/labwc/speak-status` (linked by `install.sh`) | Speaks the time and the battery level in English with espeak-ng; a second press stops it, `--print` prints the sentence instead. Problems show up as a notification. Needs the `espeak-ng` package |
-| `dotfiles/labwc/speak-status.conf` | `~/.config/labwc/speak-status.conf` (linked by `install.sh`) | Voice (`SPEAK_VOICE`, female `en+f3`) and speed (`SPEAK_SPEED`, 220 words per minute) of `speak-status`; takes effect with the next key press |
+| `dotfiles/labwc/speak-status.conf` | `~/.config/labwc/speak-status.conf` (linked by `install.sh`) | Voice (`SPEAK_VOICE`) and speed (`SPEAK_SPEED`) of `speak-status`; takes effect with the next key press |
 | `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette |
 | `dotfiles/labwc/menu.xml` | `~/.config/labwc/menu.xml` | Right-click desktop menu: terminals, Homelab sites, system monitor, lock, session |
 | `dotfiles/kanshi/config` | `~/.config/kanshi/config` | Rex's output profiles plus `scale 1.25` on the 720x1280 panel |
