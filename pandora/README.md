@@ -350,6 +350,7 @@ cd "$(mktemp -d)"
 curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim-linux-arm64.tar.gz
 sha256sum nvim-linux-arm64.tar.gz   # compare with the sha256 on the release page
 sudo rm -rf /opt/nvim-linux-arm64
+sudo mkdir -p /opt   # may be missing: no package on Pandora owns it
 sudo tar -C /opt -xzf nvim-linux-arm64.tar.gz
 sudo ln -sf /opt/nvim-linux-arm64/bin/nvim /usr/local/bin/nvim
 ```
