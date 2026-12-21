@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<!--
+  Desktop menu of Pandora (right click on the desktop, labwc's root-menu).
+  Colours come from themerc-override. Homelab sites need the Caddy root CA.
+-->
+<openbox_menu>
+  <menu id="root-menu">
+    <item label="Terminal">
+      <action name="Execute" command="foot"/>
+    </item>
+    <item label="Launcher">
+      <action name="Execute" command="fuzzel"/>
+    </item>
+    <item label="Konsole">
+      <action name="Execute" command="konsole"/>
+    </item>
+    <separator/>
+    <menu id="homelab-menu" label="Homelab">
+      <item label="Grafana">
+        <action name="Execute" command="xdg-open https://grafana.home"/>
+      </item>
+      <item label="Gitea">
+        <action name="Execute" command="xdg-open https://git.home"/>
+      </item>
+      <item label="Galatea">
+        <action name="Execute" command="xdg-open https://galatea.home"/>
+      </item>
+      <item label="RomM">
+        <action name="Execute" command="xdg-open https://romm.home"/>
+      </item>
+      <item label="Prometheus">
+        <action name="Execute" command="xdg-open https://prometheus.home"/>
+      </item>
+      <item label="Alertmanager">
+        <action name="Execute" command="xdg-open https://alertmanager.home"/>
+      </item>
+    </menu>
+    <menu id="pandora-menu" label="Pandora">
+      <item label="System monitor">
+        <action name="Execute" command="~/.config/waybar/popup cpu"/>
+      </item>
+      <item label="Reconfigure labwc">
+        <action name="Reconfigure"/>
+      </item>
+      <item label="Restart bar">
+        <action name="Execute" command="pkill -x waybar"/>
+      </item>
+    </menu>
+    <separator/>
+    <item label="Lock">
+      <action name="Execute" command="swaylock -f -c 0B1011 --inside-color 0A0E0F --ring-color 2DD4BF --key-hl-color D7E0DE --line-color 0A0E0F --text-color D7E0DE"/>
+    </item>
+    <!-- Own submenu, so a slip does not power off -->
+    <menu id="session-menu" label="Session">
+      <item label="Log out">
+        <action name="Exit"/>
+      </item>
+      <item label="Reboot">
+        <action name="Execute" command="systemctl reboot"/>
+      </item>
+      <item label="Power off">
+        <action name="Execute" command="systemctl poweroff"/>
+      </item>
+    </menu>
+  </menu>
+</openbox_menu>

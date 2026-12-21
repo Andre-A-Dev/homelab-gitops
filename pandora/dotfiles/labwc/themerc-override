@@ -14,6 +14,7 @@ menu.items.text.color: #D7E0DE
 menu.items.active.bg.color: #134E4A
 menu.items.active.text.color: #FFFFFF
 menu.border.color: #2DD4BF
+menu.separator.color: #23302F
 osd.bg.color: #0A0E0F
 osd.label.text.color: #D7E0DE
 osd.border.color: #2DD4BF

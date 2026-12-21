@@ -5,7 +5,7 @@
   "spacing": 14,
   "modules-left": ["custom/brand", "wlr/taskbar"],
   "modules-center": [],
-  "modules-right": ["custom/tailscale", "network", "temperature", "battery", "clock"],
+  "modules-right": ["tray", "custom/tailscale", "network", "temperature", "battery", "clock"],
 
   "custom/brand": {
     "format": "PANDORA",
@@ -14,27 +14,35 @@
   },
   "wlr/taskbar": {
     "format": "{app_id}",
-    "tooltip-format": "{title}",
     "on-click": "activate",
-    "on-click-middle": "close"
+    "on-click-middle": "close",
+    "tooltip": false
+  },
+  "tray": {
+    "icon-size": 16,
+    "spacing": 8
   },
   "custom/tailscale": {
     "exec": "if tailscale status --peers=false >/dev/null 2>&1; then printf 'TS\\nTailscale up\\nup\\n'; else printf 'TS\\nTailscale down\\ndown\\n'; fi",
-    "interval": 30
+    "interval": 30,
+    "tooltip": false
   },
   "network": {
     "format-wifi": "WLAN {signalStrength}%",
     "format-ethernet": "ETH",
     "format-linked": "NO IP",
     "format-disconnected": "OFFLINE",
-    "tooltip-format-wifi": "{essid} · {ipaddr} · {frequency} MHz",
-    "interval": 30
+    "interval": 30,
+    "on-click": "\"$HOME/.config/waybar/popup\" net",
+    "tooltip": false
   },
   "temperature": {
     "thermal-zone": 0,
     "critical-threshold": 75,
     "format": "CPU {temperatureC}°C",
-    "interval": 10
+    "interval": 10,
+    "on-click": "\"$HOME/.config/waybar/popup\" cpu",
+    "tooltip": false
   },
   "battery": {
     "bat": "axp20x-battery",
@@ -42,10 +50,13 @@
     "format": "BAT {capacity}%",
     "format-charging": "CHG {capacity}%",
     "states": { "warning": 25, "critical": 10 },
-    "interval": 30
+    "interval": 30,
+    "on-click": "\"$HOME/.config/waybar/popup\" cpu",
+    "tooltip": false
   },
   "clock": {
     "format": "{:%a %d %b %H:%M}",
+    "on-click": "\"$HOME/.config/waybar/popup\" calendar",
     "tooltip": false
   }
 }

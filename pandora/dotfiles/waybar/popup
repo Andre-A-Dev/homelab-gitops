@@ -1,0 +1,40 @@
+#!/bin/sh
+# popup — opens a small foot window under Pandora's bar, or closes it.
+# Called by the bar's on-click (waybar/config.jsonc) and the desktop menu.
+# labwc's window rule for app_id pandora-popup-* places it top right without
+# a titlebar (labwc/rc.xml). A second click on the same module closes it;
+# only one popup is open at a time.
+#
+#   popup cpu        btop: CPU graph, load, battery
+#   popup net        btop: network graph
+#   popup calendar   three months and the time
+set -eu
+
+kind=${1:?usage: popup cpu|net|calendar}
+app="pandora-popup-$kind"
+
+# Second click on the same module: close and stop
+if pkill -f -- "--app-id=$app"; then
+  exit 0
+fi
+# Close another open popup; exit status 1 just means none was open
+pkill -f -- "--app-id=pandora-popup-" || :
+
+# Smaller font than the terminal, so btop gets its minimum size
+set -- foot --app-id="$app" --window-size-pixels=640x360 -o 'main.font=JetBrains Mono:size=9'
+
+case $kind in
+  cpu|net)
+    # btop gets a copy: it may write its config back, and the repo file is a link
+    conf="${XDG_RUNTIME_DIR:?}/pandora-btop-$kind.conf"
+    sed "s/^shown_boxes = .*/shown_boxes = \"$kind\"/" "$HOME/.config/waybar/btop.conf" > "$conf"
+    exec "$@" btop -c "$conf"
+    ;;
+  calendar)
+    exec "$@" sh -c 'while :; do clear; date "+%A %d %B %Y  %H:%M"; echo; cal -3 -m; sleep 20; done'
+    ;;
+  *)
+    echo "popup: unknown kind '$kind'" >&2
+    exit 1
+    ;;
+esac

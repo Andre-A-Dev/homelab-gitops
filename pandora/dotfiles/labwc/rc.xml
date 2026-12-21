@@ -57,6 +57,16 @@
       <action name="Execute" command="fuzzel"/>
     </keybind>
   </keyboard>
+  <windowRules>
+    <!--
+      Bar popups (waybar/popup): border only, top right under the bar. The
+      layout is 1024x576 at scale 1.25; x = 1024 - 640 (popup width) - 8.
+    -->
+    <windowRule identifier="pandora-popup-*" skipTaskbar="yes" skipWindowSwitcher="yes">
+      <action name="SetDecorations" decorations="border"/>
+      <action name="MoveTo" x="376" y="36"/>
+    </windowRule>
+  </windowRules>
   <theme>
     <cornerRadius>0</cornerRadius>
     <dropShadows>no</dropShadows>
