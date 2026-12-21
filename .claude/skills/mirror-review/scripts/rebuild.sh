@@ -30,15 +30,16 @@ while read -r msg commits; do
   git -C "$src" checkout -q "$last"
   python3 "$sync" "$mirror" --source "$src" --ignore-file "$ignore" > "$src.log" \
     || { cat "$src.log" >&2; echo "ABORT: sync failed at $last" >&2; exit 1; }
-  # stage the mirror changes among the files the listed commits touch;
+  # stage the mirror changes among the files the listed commits touch
+  # (-z: plain status quotes names with spaces, diff-tree does not);
   # blocklisted paths have no mirror counterpart and drop out here
   # shellcheck disable=SC2086  # $commits is a space-separated list
   comm -12 \
     <(for c in $commits; do
         git -C "$src" -c core.quotePath=false diff-tree --no-commit-id --name-only -r "$c"
       done | sort -u) \
-    <(git -C "$mirror" -c core.quotePath=false status --porcelain --untracked-files=all \
-        | cut -c4- | sort -u) \
+    <(git -C "$mirror" -c core.quotePath=false status --porcelain -z --untracked-files=all \
+        | tr '\0' '\n' | cut -c4- | sort -u) \
     | while read -r f; do git -C "$mirror" add -A -- "$f"; done
   if git -C "$mirror" diff --cached --quiet; then
     echo "ABORT: nothing staged for $msg ($commits)" >&2; exit 1
