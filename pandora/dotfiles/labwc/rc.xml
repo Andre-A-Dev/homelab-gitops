@@ -49,6 +49,13 @@
     <keybind key="W-space">
       <action name="Execute" command="fuzzel"/>
     </keybind>
+    <!-- Fallbacks without Super: on the uConsole Super is Fn+Alt -->
+    <keybind key="C-A-t">
+      <action name="Execute" command="foot"/>
+    </keybind>
+    <keybind key="C-A-space">
+      <action name="Execute" command="fuzzel"/>
+    </keybind>
   </keyboard>
   <theme>
     <cornerRadius>0</cornerRadius>
