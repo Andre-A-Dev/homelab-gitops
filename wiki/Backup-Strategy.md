@@ -32,7 +32,7 @@ Copy 2 does not survive fire, theft or a power surge at the Pi. Only copy 3 does
 | Calibre library | `/mnt/codex/calibre-library/` | `calibre-library.tar.gz` | tar |
 | Calibre-Web config | `/mnt/codex/calibre-web-config/` | `calibre-web-config.tar.gz` | tar |
 | KOSync | `/mnt/codex/kosync/data/` | `kosync-data.tar.gz` | tar |
-| Syncthing | `/mnt/codex/syncthing/obsidian/` + config | `syncthing-obsidian.tar.gz`, `syncthing-config.tar.gz` | tar |
+| Syncthing | every folder under `/mnt/codex/syncthing/` except `aegis/` (Obsidian vault, Claude Code auto-memory) + config | `syncthing-folders.tar.gz`, `syncthing-config.tar.gz` | tar; a new Syncthing folder is covered without a script change |
 | Aegis | `/mnt/codex/syncthing/aegis/` | `aegis-backup.tar.gz` | tar |
 | Grafana | `/mnt/codex/grafana/` | `grafana-data.tar.gz` | tar |
 | JobIris | `/mnt/vault/jobiris/` | `jobiris.tar.gz` | tar |

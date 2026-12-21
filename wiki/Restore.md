@@ -87,7 +87,7 @@ Logs are written to `/var/log/restore-services.log`.
 | 3 | Calibre Library | `calibre-library.tar.gz` |
 | 4 | Calibre-Web config | `calibre-web-config.tar.gz` |
 | 5 | KOSync | `kosync-data.tar.gz` |
-| 6 | Syncthing | `syncthing-obsidian.tar.gz`, `syncthing-config.tar.gz` |
+| 6 | Syncthing | `syncthing-folders.tar.gz`, `syncthing-config.tar.gz` |
 | 7 | Aegis 2FA backup | `aegis-backup.tar.gz` |
 | 8 | Gitea | `gitea-data.tar.gz` |
 | 9 | Gitea Act Runner | `gitea-runner.tar.gz` |
@@ -135,6 +135,8 @@ Only `immich-server` is stopped while the upload directory is extracted. The dat
 ### Syncthing
 
 Syncthing runs on the host (`syncthing@<user>`), not in Docker; the script stops and starts the systemd unit. Other devices may hold newer files and sync them back once Syncthing runs again.
+
+Older snapshots hold only the Obsidian vault, as `syncthing-obsidian.tar.gz`; the script reports `syncthing-folders.tar.gz` as missing there. Extract it by hand with Syncthing stopped: `tar -xzf <snapshot>/syncthing-obsidian.tar.gz -C /`.
 
 ### Exporter tokens
 

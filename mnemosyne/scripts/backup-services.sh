@@ -57,7 +57,7 @@ declare -A SOURCE_PATHS=(
   [calibre]="/mnt/codex/calibre-library"
   [calibre-web]="/mnt/codex/calibre-web-config"
   [kosync]="/mnt/codex/kosync/data"
-  [syncthing]="/mnt/codex/syncthing/obsidian"
+  [syncthing]="/mnt/codex/syncthing"   # every folder; aegis is archived separately
   [aegis]="/mnt/codex/syncthing/aegis"
   [gitea]="/mnt/codex/gitea/data"
   [ghost]="/mnt/codex/ghost/content"
@@ -899,14 +899,18 @@ if ! should_run "syncthing"; then skipped_service "Syncthing"
 else
   # Both archives asserted individually: the previous version tested $? after
   # the config tar only, so a failed vault tar was reported as success.
-  if assert_source "Syncthing vault" "${SOURCE_PATHS[syncthing]}"; then
-    # The vault archive. Previously this tar was accidentally overwritten by
+  if assert_source "Syncthing folders" "${SOURCE_PATHS[syncthing]}"; then
+    # Every Syncthing folder in one archive, so a new folder is covered without
+    # a change here (the Claude memory folders went unarchived until #160: the
+    # mount drift check only sees containers). Aegis is excluded because it has
+    # its own archive below. Previously this tar was accidentally overwritten by
     # the config tar below — both wrote to syncthing-config.tar.gz, so
     # syncthing-obsidian.tar.gz silently stopped being produced and
     # assert_archive kept passing against the previous day's file.
-    run_tar tar -czf "$BACKUP_DIR/$DATE/syncthing-obsidian.tar.gz" \
+    run_tar tar -czf "$BACKUP_DIR/$DATE/syncthing-folders.tar.gz" \
+      --exclude="${SOURCE_PATHS[aegis]}" \
       "${SOURCE_PATHS[syncthing]}/"
-    VAULT_RC=$?
+    FOLDERS_RC=$?
 
     # index-v*.db is Syncthing's LevelDB sync state: 14 MB of derived data
     # against 36 KB of actual config. It is written continuously, so tar hits
@@ -926,11 +930,11 @@ else
       /home/<user>/.local/state/syncthing/
     CONF_RC=$?
 
-    if [ "$VAULT_RC" -ne 0 ] || [ "$CONF_RC" -ne 0 ]; then
-      fail "Syncthing failed (vault:$VAULT_RC config:$CONF_RC)"
-    elif assert_archive "Syncthing vault" "$BACKUP_DIR/$DATE/syncthing-obsidian.tar.gz" \
+    if [ "$FOLDERS_RC" -ne 0 ] || [ "$CONF_RC" -ne 0 ]; then
+      fail "Syncthing failed (folders:$FOLDERS_RC config:$CONF_RC)"
+    elif assert_archive "Syncthing folders" "$BACKUP_DIR/$DATE/syncthing-folders.tar.gz" \
       && assert_archive "Syncthing config" "$BACKUP_DIR/$DATE/syncthing-config.tar.gz"; then
-      record_archive_size "$BACKUP_DIR/$DATE/syncthing-obsidian.tar.gz"
+      record_archive_size "$BACKUP_DIR/$DATE/syncthing-folders.tar.gz"
       ok "Syncthing saved"
     fi
   fi

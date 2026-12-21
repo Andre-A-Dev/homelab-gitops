@@ -49,3 +49,7 @@ The auto-memory (`~/.claude/projects/<encoded-repo-path>/memory/`) is synced
 between the workstations and Mnemosyne by Syncthing, not by this repo: it
 holds private notes that must not reach the public mirror. Both workstations
 need the repo at the same absolute path, or the encoded folder names differ.
+Each Syncthing folder is the `memory/` directory itself, never the project
+directory above it: that would sync the session transcripts to every device
+and into Mnemosyne's nightly backup, which archives the folders under
+`/mnt/codex/syncthing/claude/memory/`.

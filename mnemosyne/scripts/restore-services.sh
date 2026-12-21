@@ -223,7 +223,7 @@ declare -A SERVICE_FILES=(
   [calibre-library]="calibre-library.tar.gz"
   [calibre-web]="calibre-web-config.tar.gz"
   [kosync]="kosync-data.tar.gz"
-  [syncthing]="syncthing-obsidian.tar.gz syncthing-config.tar.gz"
+  [syncthing]="syncthing-folders.tar.gz syncthing-config.tar.gz"
   [aegis]="aegis-backup.tar.gz"
   [gitea]="gitea-data.tar.gz"
   [gitea-runner]="gitea-runner.tar.gz"
@@ -644,9 +644,9 @@ restore_syncthing() {
   spinner_start "Stopping Syncthing"
   run systemctl stop "$SYNCTHING_UNIT"
 
-  spinner_start "Restoring Obsidian vault"
-  run_tar tar -xzf "$BACKUP_PATH/syncthing-obsidian.tar.gz" -C /
-  local rc_vault=$?
+  spinner_start "Restoring Syncthing folders"
+  run_tar tar -xzf "$BACKUP_PATH/syncthing-folders.tar.gz" -C /
+  local rc_folders=$?
 
   spinner_start "Restoring Syncthing config"
   run_tar tar -xzf "$BACKUP_PATH/syncthing-config.tar.gz" -C /
@@ -655,10 +655,10 @@ restore_syncthing() {
   spinner_start "Starting Syncthing"
   run systemctl start "$SYNCTHING_UNIT"
 
-  if [ "$rc_vault" -eq 0 ] && [ "$rc_cfg" -eq 0 ]; then
+  if [ "$rc_folders" -eq 0 ] && [ "$rc_cfg" -eq 0 ]; then
     ok "Syncthing restored from $BACKUP_DATE"
   else
-    fail "Syncthing — partial restore failure (vault: $rc_vault, config: $rc_cfg)"
+    fail "Syncthing — partial restore failure (folders: $rc_folders, config: $rc_cfg)"
   fi
 }
 

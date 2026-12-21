@@ -362,7 +362,7 @@ should_check "caddy"        && check_archive "Caddy TLS"           "$LATEST/cadd
 should_check "calibre"      && check_archive "Calibre Library"     "$LATEST/calibre-library.tar.gz"
 should_check "calibre-web"  && check_archive "Calibre-Web config"  "$LATEST/calibre-web-config.tar.gz"
 should_check "kosync"       && check_archive "KOSync"              "$LATEST/kosync-data.tar.gz"
-should_check "syncthing"    && check_archive "Syncthing vault"     "$LATEST/syncthing-obsidian.tar.gz"
+should_check "syncthing"    && check_archive "Syncthing folders"   "$LATEST/syncthing-folders.tar.gz"
 should_check "syncthing"    && check_archive "Syncthing config"    "$LATEST/syncthing-config.tar.gz"
 should_check "aegis"        && check_archive "Aegis 2FA backup"    "$LATEST/aegis-backup.tar.gz"
 should_check "gitea"        && check_archive "Gitea"               "$LATEST/gitea-data.tar.gz"

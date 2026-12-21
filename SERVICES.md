@@ -190,6 +190,7 @@ Every proxied `.home` site resolves to Zephyros (`192.168.1.11`) → Zephyros Ca
 | Jellyfin library | `/mnt/media/library/` (WD My Passport) | Mnemosyne |
 | Calibre library | `/mnt/codex/calibre-library/Library/` | Mnemosyne |
 | Syncthing vault | `/mnt/codex/syncthing/obsidian/` | Mnemosyne |
+| Claude Code auto-memory | `/mnt/codex/syncthing/claude/memory/<name>/` | Mnemosyne |
 | Wakapi data | `/mnt/codex/wakapi/` | Mnemosyne |
 | Alertmanager data | `/mnt/codex/alertmanager/` | Mnemosyne |
 | Netatmo token | `/mnt/codex/netatmo-exporter/` | Mnemosyne |
