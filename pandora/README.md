@@ -71,6 +71,25 @@ provides: kanshi, `lxsession-xdg-autostart`, Rex's environment lines,
 from `/usr/bin/setup_env`. An upgrade that changes those system files is not
 picked up: compare them after Rex's image updates the Pi desktop.
 
+## WLAN power save
+
+brcmfmac turns WLAN power save on, and the sleeping radio misses ARP
+broadcasts: other LAN hosts get `No route to host` for Pandora until
+Pandora itself sends them something (Tailscale still works, it connects
+outward). `shared/networkmanager/50-wifi-powersave-off.conf`, shared with
+Eos and Hephaestus, turns it off. Reachability on the LAN wins over battery
+runtime. Copied by hand until `host-setup.sh` has a `pandora)` branch
+(#149):
+
+```bash
+sudo cp ~/Projects/Gitea/homelab-infra/shared/networkmanager/50-wifi-powersave-off.conf /etc/NetworkManager/conf.d/
+sudo reboot
+```
+
+Check after the boot: the last line of
+`journalctl -b -k --grep power_mgmt` says `power save disabled`. The image
+has no `iw`.
+
 Look: teal `#2DD4BF` on graphite `#0A0E0F`, square, 1 px lines, no blur,
 shadows or animation. The formats share no variables, so each file carries
 the colours itself. The output scale is 1.25, set in kanshi: kanshi
