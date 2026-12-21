@@ -13,6 +13,18 @@ window#waybar {
   border-bottom: 1px solid #23302F;
 }
 
+/* Hidden by SIGUSR1 (Super+B, labwc/rc.xml): waybar only drops the
+   exclusive zone and sets the window opacity, which GTK 3 ignores on
+   Wayland, so the bar draws itself transparent */
+window#waybar.hidden {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+
+window#waybar.hidden > * {
+  opacity: 0;
+}
+
 #custom-brand {
   color: #2DD4BF;
   font-weight: bold;
