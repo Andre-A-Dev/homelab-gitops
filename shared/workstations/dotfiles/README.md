@@ -26,6 +26,7 @@ All files are linked into place by [`../install.sh`](../README.md#installsh).
 | [`kde/Asteria-Neon.colors`](kde/Asteria-Neon.colors) | KDE colour scheme from the same palette as the Konsole scheme: slate windows and views, teal selection and accent with dark text, the terminal's ANSI colours for links and states; meant for the Breeze style and window decoration. Linked to `~/.local/share/color-schemes/Asteria-Neon.colors`; the active scheme is set in `~/.config/kdeglobals`, which stays local |
 | [`code-oss/asteria-neon/`](code-oss/asteria-neon/) | Colour theme extension from the same palette, for Code - OSS and VSCodium (both read `~/.vscode-oss/extensions/`): slate workbench, teal accent, the Konsole ANSI colours in the integrated terminal; syntax: keywords violet, strings green, functions blue, types light teal, numbers and constants yellow, comments grey italic, invalid code red. Linked to `~/.vscode-oss/extensions/local.asteria-neon`; the theme is selected in the local `settings.json` |
 | [`fastfetch/`](fastfetch/) | fastfetch config, linked to `~/.config/fastfetch/`: the Asteria mark as text logo (`asteria.txt`) in place of the distro logo, in ANSI colours so the terminal scheme sets the shades; default module list. On CachyOS the fish greeting runs fastfetch |
+| [`nvim/`](nvim/) | Neovim config (0.12+), linked to `~/.config/nvim/`: built-in plugin manager `vim.pack` with snacks.nvim (file picker, lazygit window), gitsigns.nvim and claudecode.nvim, built-in LSP client; see "Neovim" |
 | [`retroarch/steam-controller-hid-steam.cfg`](retroarch/steam-controller-hid-steam.cfg) | RetroArch controller profile for the Steam Controller through `hid-steam`, linked into `~/.config/retroarch/autoconfig/udev/`; see `../README.md` "Steam Controller" |
 
 ## SSH config
@@ -60,3 +61,34 @@ Each Syncthing folder is the `memory/` directory itself, never the project
 directory above it: that would sync the session transcripts to every device
 and into Mnemosyne's nightly backup, which archives the folders under
 `/mnt/codex/syncthing/claude/memory/`.
+
+## Neovim
+
+`nvim/init.lua` needs Neovim 0.12 or later (`vim.pack`, `vim.lsp.config`).
+Arch ships it; Debian 13 has 0.10, so Pandora runs the official arm64
+tarball (`pandora/README.md` "Neovim"). `EDITOR` stays `nano`.
+
+Packages: `neovim lazygit ripgrep`, plus the language servers wanted
+(`python-lsp-server bash-language-server yaml-language-server` on Arch,
+`python3-pylsp` on Debian, which has no package for the other two). Each
+server starts only where its program is installed. No Nerd Font needed:
+the picker and lazygit icons are off.
+
+Plugins (snacks.nvim, gitsigns.nvim, claudecode.nvim) follow their newest
+release tag and are pinned in `nvim/nvim-pack-lock.json`:
+
+- First start on a workstation: Neovim asks to install them, at the
+  lockfile's revisions.
+- `:packupdate` shows the pending updates; `:write` applies them and
+  rewrites the lockfile through the link, so it shows up in `git diff`.
+- Another workstation after a pull with a changed lockfile:
+  `:packupdate ++lockfile`.
+
+Leader is Space. `<leader>ff`/`fg`/`fb` files, grep, buffers;
+`<leader>gg` lazygit; `]c`/`[c` and `<leader>h…` hunks (stage, reset,
+preview, blame); `<leader>a…` Claude Code (`ac` toggle, `as` send the
+selection, `aa`/`ad` accept or deny a proposed diff). LSP keeps Neovim's
+defaults (`K`, `grn`, `gra`, `grr`, `gO`).
+
+claudecode.nvim runs the `claude` CLI in a split and connects to it like
+the VS Code extension, so the CLI's settings and sandbox apply unchanged.

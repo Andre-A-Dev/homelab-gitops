@@ -303,6 +303,28 @@ terminal: fish passes the SIGHUP on to its background jobs. The vault is
 `~/Documents/ObsidianVault/Main`, synced by Syncthing (`3_Homelab` only,
 #150).
 
+## Neovim
+
+The shared config (`shared/workstations/dotfiles/README.md` "Neovim")
+needs Neovim 0.12 or later. Debian 13 ships 0.10, which current plugins no
+longer support (gitsigns needs 0.11), so Neovim comes from the official
+arm64 tarball in `/opt`, linked into `/usr/local/bin` like Obsidian.
+Debian's `neovim` package stays uninstalled, so there is one `nvim`.
+Install, and update the same way when a new release is out (apt and
+`system-update` don't cover it):
+
+```bash
+cd "$(mktemp -d)"
+curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim-linux-arm64.tar.gz
+sha256sum nvim-linux-arm64.tar.gz   # compare with the sha256 on the release page
+sudo rm -rf /opt/nvim-linux-arm64
+sudo tar -C /opt -xzf nvim-linux-arm64.tar.gz
+sudo ln -sf /opt/nvim-linux-arm64/bin/nvim /usr/local/bin/nvim
+```
+
+Neovim finds its runtime through the link (`/opt/nvim-linux-arm64/share`).
+lazygit, ripgrep and `python3-pylsp` come from apt (`host-setup.sh`).
+
 ## Boot splash
 
 Own Plymouth theme `pandora` in the desktop's look (#162) instead of Rex's
