@@ -713,7 +713,7 @@ def send_ntfy_notifications(new_jobs_by_profile: dict) -> int:
     for jobs in new_jobs_by_profile.values():
         for job in jobs:
             # Don't notify for pre-rejected jobs
-            if job.get("_status") == "Abgelehnt":
+            if job.get("_status") == "Nicht relevant":
                 continue
             extras = [
                 e for e in (job.get("distance_home"), job.get("home_office"), job.get("salary"))
