@@ -11,6 +11,9 @@ Icon=blur
 Name=Main
 Parent=FALLBACK/
 
+[Interaction Options]
+AutoCopySelectedText=true
+
 [Terminal Features]
 AnimatingCursorEnabled=true
 BlinkingCursorEnabled=true
