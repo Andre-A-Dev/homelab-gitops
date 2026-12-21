@@ -2,8 +2,9 @@
 # popup — opens a small foot window under Pandora's bar, or closes it.
 # Called by the bar's on-click (waybar/config.jsonc) and the desktop menu.
 # labwc's window rule for app_id pandora-popup-* places it top right without
-# a titlebar (labwc/rc.xml). A second click on the same module closes it;
-# only one popup is open at a time.
+# a titlebar (labwc/rc.xml). A second click on the same module closes it,
+# so do q (btop, calendar), Esc (calendar) and Alt+F4; only one popup is
+# open at a time.
 #
 #   popup cpu        btop: CPU graph, load, battery
 #   popup net        btop: network graph
@@ -21,9 +22,10 @@ fi
 pkill -f -- "--app-id=pandora-popup-" || :
 
 # Last, this and the next month, weeks from Monday, today reversed;
-# redraws every 20 s so the time and the day stay current
+# redraws every 20 s so the time and the day stay current; q or Esc quits,
+# and foot closes with it. Arrow keys arrive as one sequence, not a lone Esc.
 calendar_py='
-import calendar, datetime, time
+import calendar, datetime, os, select, sys, tty
 
 cal = calendar.TextCalendar(calendar.MONDAY)
 
@@ -38,6 +40,8 @@ def month(year, mon, today):
         lines.append(" ".join(cells) + pad)
     return lines + [" " * 20] * (8 - len(lines))
 
+tty.setcbreak(sys.stdin.fileno())
+
 while True:
     now = datetime.datetime.now()
     first = now.date().replace(day=1)
@@ -46,7 +50,9 @@ while True:
     blocks = [month(d.year, d.month, now) for d in (prev, first, nxt)]
     print("\033[H\033[2J\033[?25l" + now.strftime("%A %d %B %Y  %H:%M") + "\n")
     print("\n".join("   ".join(row) for row in zip(*blocks)), flush=True)
-    time.sleep(20)
+    ready, _, _ = select.select([sys.stdin], [], [], 20)
+    if ready and os.read(sys.stdin.fileno(), 32) in (b"q", b"\033"):
+        break
 '
 
 # Smaller font than the terminal, so btop gets its minimum size
