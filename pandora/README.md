@@ -402,8 +402,12 @@ redirects to `http://127.0.0.1/?code=…`, which fails to load: paste that
 address into the script. The code is single-use and expires within
 minutes, so it may pass through the clipboard.
 
-`accounts.conf`, with the real values in the `<…>` places. In the user part
-of a URL `@` is written `%40`; the app password without spaces:
+`accounts.conf`, with the real values in the `<…>` places, brackets
+included. In the user part of a URL `@` is written `%40`; the app password
+without spaces. `from` is a mail header: the name stays bare, only the
+address goes in angle brackets (a name in brackets fails with "trailing
+dot in atom"), and a name with a dot goes in double quotes per RFC 5322
+(`"A. Name" <user@example.com>`):
 
 ```ini
 [Google]
