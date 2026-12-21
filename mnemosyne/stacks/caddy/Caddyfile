@@ -10,130 +10,127 @@
 # publishes the ports on 0.0.0.0 only.
 
 (lan_only) {
-  @external not remote_ip private_ranges 100.64.0.0/10
-  abort @external
+	@external not remote_ip private_ranges 100.64.0.0/10
+	abort @external
 }
 
 # -- Vault ----------------------------------------------------------------
 
 vault.home {
-  tls internal
-  import lan_only
+	tls internal
+	import lan_only
 
-  reverse_proxy vaultwarden:80 {
-    header_up X-Real-IP {remote_host}
-  }
+	reverse_proxy vaultwarden:80 {
+		header_up X-Real-IP {remote_host}
+	}
 }
 
 # -- Nextcloud ------------------------------------------------------------
 
 cloud.yourdomain.dedyn.io {
-  header Strict-Transport-Security "max-age=15552000; includeSubDomains"
+	header Strict-Transport-Security "max-age=15552000; includeSubDomains"
 
-  # Handle well-known DAV redirects directly in Caddy (before Apache sees them)
-  handle /.well-known/carddav {
-    redir https://cloud.yourdomain.dedyn.io/remote.php/dav 301
-  }
-  handle /.well-known/caldav {
-    redir https://cloud.yourdomain.dedyn.io/remote.php/dav 301
-  }
+	# Handle well-known DAV redirects directly in Caddy (before Apache sees them)
+	handle /.well-known/carddav {
+		redir https://cloud.yourdomain.dedyn.io/remote.php/dav 301
+	}
+	handle /.well-known/caldav {
+		redir https://cloud.yourdomain.dedyn.io/remote.php/dav 301
+	}
 
-  # Forward push endpoint to notify_push service
-  handle /push/* {
-    reverse_proxy notify_push:7867
-  }
+	# Forward push endpoint to notify_push service
+	handle /push/* {
+		reverse_proxy notify_push:7867
+	}
 
-  # All other requests go to Nextcloud
-  handle {
-    reverse_proxy nextcloud:80 {
-      header_up X-Real-IP {remote_host}
-      header_up X-Forwarded-Proto {scheme}
-      header_up Host {host}
-    }
-  }
+	# All other requests go to Nextcloud
+	handle {
+		reverse_proxy nextcloud:80 {
+			header_up X-Real-IP {remote_host}
+			header_up Host {host}
+		}
+	}
 }
 
 # -- Git ------------------------------------------------------------------
 
 git.home {
-  tls internal
-  import lan_only
-  # /metrics has no token; Prometheus scrapes gitea:3000 directly, not
-  # through this proxy, so nothing needs it here.
-  @metrics path /metrics /metrics/*
-  respond @metrics "Forbidden" 403
-  reverse_proxy gitea:3000
+	tls internal
+	import lan_only
+	# /metrics has no token; Prometheus scrapes gitea:3000 directly, not
+	# through this proxy, so nothing needs it here.
+	@metrics path /metrics /metrics/*
+	respond @metrics "Forbidden" 403
+	reverse_proxy gitea:3000
 }
 
 # -- Syncthing ------------------------------------------------------------
 
 syncthing.home {
-  tls internal
-  import lan_only
-  reverse_proxy https://192.168.1.10:8384 {
-    transport http {
-      tls_insecure_skip_verify
-    }
-  }
+	tls internal
+	import lan_only
+	reverse_proxy https://192.168.1.10:8384 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
 }
 
 # -- Calibre --------------------------------------------------------------
 
 calibre.home {
-  tls internal
-  import lan_only
-  reverse_proxy calibre-web:8083
+	tls internal
+	import lan_only
+	reverse_proxy calibre-web:8083
 }
 
 # -- kosync--- ------------------------------------------------------------
 
 kosync.home {
-  tls internal
-  import lan_only
-  reverse_proxy kosync:3000
+	tls internal
+	import lan_only
+	reverse_proxy kosync:3000
 }
 
 # -- Grafana --------------------------------------------------------------
 
-
 grafana.home {
-  tls internal
-  import lan_only
-  reverse_proxy grafana:3000
+	tls internal
+	import lan_only
+	reverse_proxy grafana:3000
 }
 
 # -- Prometheus ------------------------------------------------------------
 
 prometheus.home {
-  tls internal
-  import lan_only
-  # Lifecycle API (POST/PUT /-/quit, /-/reload) is used in-container only
-  # (pump-alerts-deploy.sh), never through the proxy. Prometheus has no
-  # login of its own, so block it for every client; reads stay open.
-  @lifecycle {
-    path /-/*
-    not method GET HEAD
-  }
-  respond @lifecycle "Forbidden" 403
-  reverse_proxy prometheus:9090
+	tls internal
+	import lan_only
+	# Lifecycle API (POST/PUT /-/quit, /-/reload) is used in-container only
+	# (pump-alerts-deploy.sh), never through the proxy. Prometheus has no
+	# login of its own, so block it for every client; reads stay open.
+	@lifecycle {
+		path /-/*
+		not method GET HEAD
+	}
+	respond @lifecycle "Forbidden" 403
+	reverse_proxy prometheus:9090
 }
 
 # -- Alertmanager ----------------------------------------------------------
 
 alertmanager.home {
-  tls internal
-  import lan_only
-  # Read-only: Alertmanager has no login, so anyone in the LAN/Tailnet could
-  # otherwise silence alerts (pump alerts, the Watchdog). Prometheus and
-  # Grafana reach alertmanager:9093 directly, not through this proxy. Silences
-  # via SSH tunnel or amtool, see RUNBOOK "Silence an alert".
-  @write not method GET HEAD
-  respond @write "Read-only, use an SSH tunnel to silence" 403
-  reverse_proxy alertmanager:9093
+	tls internal
+	import lan_only
+	# Read-only: Alertmanager has no login, so anyone in the LAN/Tailnet could
+	# otherwise silence alerts (pump alerts, the Watchdog). Prometheus and
+	# Grafana reach alertmanager:9093 directly, not through this proxy. Silences
+	# via SSH tunnel or amtool, see RUNBOOK "Silence an alert".
+	@write not method GET HEAD
+	respond @write "Read-only, use an SSH tunnel to silence" 403
+	reverse_proxy alertmanager:9093
 }
 
 # -- Viessmann -------------------------------------------------------------
-
 
 # Disabled: viessmann-api on Hephaestus is switched off on purpose
 # (RUNBOOK: "Enable / disable Viessmann Control API"). Uncomment when enabled.
@@ -152,18 +149,18 @@ alertmanager.home {
 # either site (Zephyros proxies pihole-boreas.home here).
 
 pihole.home, pihole-boreas.home {
-    tls internal
-    import lan_only
-    redir / /admin/ 301
-    reverse_proxy http://192.168.1.11:80
+	tls internal
+	import lan_only
+	redir / /admin/ 301
+	reverse_proxy http://192.168.1.11:80
 }
 
 # Plain HTTP over Tailscale; the tunnel is encrypted
 pihole-zephyros.home {
-    tls internal
-    import lan_only
-    redir / /admin/ 301
-    reverse_proxy http://100.y.y.y:8081
+	tls internal
+	import lan_only
+	redir / /admin/ 301
+	reverse_proxy http://100.y.y.y:8081
 }
 
 # -- FritzBox (Zephyros) ---------------------------------------------------
@@ -171,16 +168,16 @@ pihole-zephyros.home {
 # Hand the request to Zephyros' Caddy, which proxies it to the box.
 
 fritz-zephyros.home {
-    tls internal
-    import lan_only
-    reverse_proxy https://100.y.y.y {
-        header_up Host fritz-zephyros.home
-        transport http {
-            tls_insecure_skip_verify
-            tls_server_name fritz-zephyros.home
-            versions 1.1
-        }
-    }
+	tls internal
+	import lan_only
+	reverse_proxy https://100.y.y.y {
+		header_up Host fritz-zephyros.home
+		transport http {
+			tls_insecure_skip_verify
+			tls_server_name fritz-zephyros.home
+			versions 1.1
+		}
+	}
 }
 
 # -- Ghost -----------------------------------------------------------------
@@ -215,94 +212,94 @@ fritz-zephyros.home {
 # -- Immich ---------------------------------------------------------------
 
 immich.home {
-  tls internal
-  import lan_only
-  reverse_proxy immich-server:2283
+	tls internal
+	import lan_only
+	reverse_proxy immich-server:2283
 }
 
 # -- Jobiris --------------------------------------------------------------
 
 jobiris.home {
-  tls internal
-  import lan_only
-  reverse_proxy jobiris-board:8042 {
-    flush_interval -1
-    transport http {
-      versions 1.1
-    }
-  }
+	tls internal
+	import lan_only
+	reverse_proxy jobiris-board:8042 {
+		flush_interval -1
+		transport http {
+			versions 1.1
+		}
+	}
 }
 
 # -- Wakapi ---------------------------------------------------------------
 
 wakapi.home {
-    tls internal
-    import lan_only
-    reverse_proxy wakapi:3000
+	tls internal
+	import lan_only
+	reverse_proxy wakapi:3000
 }
 
 # -- Aether Weather ---------------------------------------------------------------
 
 weather.home {
-  tls internal
-  import lan_only
-  reverse_proxy aether:8050
+	tls internal
+	import lan_only
+	reverse_proxy aether:8050
 }
 
 # -- Alloy ------------------------------------------------------------------------
 
 alloy.home {
-    tls internal
-    import lan_only
-    reverse_proxy alloy:12345
+	tls internal
+	import lan_only
+	reverse_proxy alloy:12345
 }
 
 # -- Carousel ---------------------------------------------------------------------
 
 carousel.home {
-    tls internal
-    import lan_only
-    reverse_proxy carousel:5000
+	tls internal
+	import lan_only
+	reverse_proxy carousel:5000
 }
 
 # -- Rack display ---------------------------------------------------------------------
 
 rack.home {
-    tls internal
-    import lan_only
-    reverse_proxy 172.24.0.1:9120 {
-      lb_try_duration 8s
-    }
+	tls internal
+	import lan_only
+	reverse_proxy 172.24.0.1:9120 {
+		lb_try_duration 8s
+	}
 }
 
 # -- Galatea ----------------------------------------------------------------------
 
 galatea.home {
-    tls internal
-    import lan_only
+	tls internal
+	import lan_only
 
-    basic_auth {
-        {$GALATEA_BASIC_USER} {$GALATEA_BASIC_HASH}
-    }
+	basic_auth {
+		{$GALATEA_BASIC_USER} {$GALATEA_BASIC_HASH}
+	}
 
-    reverse_proxy galatea:8000 {
-        header_up -Authorization
-        header_up X-Galatea-Token {env.GALATEA_API_TOKEN}
-    }
+	reverse_proxy galatea:8000 {
+		header_up -Authorization
+		header_up X-Galatea-Token {env.GALATEA_API_TOKEN}
+	}
 }
 
 # -- RomM -------------------------------------------------------------------------
 
 romm.home {
-    tls internal
-    import lan_only
-    reverse_proxy romm:8080
+	tls internal
+	import lan_only
+	reverse_proxy romm:8080
 }
 
 # -- Jellyfin ---------------------------------------------------------------------
 
 jellyfin.home {
-    tls internal
-    import lan_only
-    reverse_proxy jellyfin:8096
+	tls internal
+	import lan_only
+	reverse_proxy jellyfin:8096
 }
