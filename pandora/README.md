@@ -83,6 +83,24 @@ Restart Firefox completely; `about:policies` lists `Certificates` as
 active. A file in `/etc/firefox/policies/` replaces one in Firefox's
 `distribution/` directory, it does not merge with it.
 
+## Tailscale routes
+
+Pandora accepts the subnet routes Mnemosyne advertises (Boreas and
+Mnemosyne, two `/32`), so `.home` resolves and loads away from home too.
+Set once, Tailscale keeps it across reboots:
+
+```bash
+sudo tailscale set --accept-routes
+ip route show table 52 | grep 192.168   # .78 and .87 via tailscale0
+```
+
+The trade-off, see `wiki/Tailscale.md`: replies to `.78` and `.87` now
+leave through the tunnel, so anything Mnemosyne or Boreas opens to Pandora
+must use its Tailscale IP, never its LAN IP (a future Prometheus scrape
+target, Syncthing's device address on Mnemosyne). At home the traffic to
+both hosts also goes through WireGuard, and Pi-hole logs Pandora's queries
+under Mnemosyne.
+
 ## Desktop
 
 Pandora runs the plain `labwc` session, not the Pi session `rpd-labwc`

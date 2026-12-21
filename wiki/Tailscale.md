@@ -157,6 +157,8 @@ Tailnet                         Tailnet
 
 Android accepts subnet routes by default; Linux clients only with `--accept-routes`.
 
+A device on the home network that accepts the routes sends its replies to `192.168.1.11` and `.87` through `tailscale0` instead of the LAN, and Mnemosyne drops them: connections that Mnemosyne or Boreas open to that device's LAN IP (Prometheus scrapes, SSH) time out. So the servers and the workstations scraped by LAN IP (AstraeusNX, Proteus) keep the routes off and reach `.home` only at home. Pandora accepts them, so `.home` works away from home too; in return everything Mnemosyne or Boreas opens to Pandora uses its Tailscale IP, like the Zephyros scrapes, never its LAN IP. Connections the device opens itself are unaffected either way.
+
 Packet flow from Android to Boreas' LAN IP (`192.168.1.11`, split DNS):
 
 1. Android's routing table: `192.168.1.11/32` is reachable via Mnemosyne in the Tailnet
