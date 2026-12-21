@@ -1,15 +1,5 @@
 {
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "high"
-    }
-  },
-  "tui": "fullscreen",
-  "theme": "auto",
-  "agentPushNotifEnabled": true,
-  "model": "opus",
   "permissions": {
-    "blockReadsOutsideWorkingDirectories": true,
     "allow": [
       "Bash(gt issue list *)",
       "Bash(gt issue view *)",
@@ -21,6 +11,24 @@
       "Bash(gt project list *)",
       "Bash(gt project view *)",
       "Bash(gt search issue *)"
+    ],
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.local/share/kwalletd/**)",
+      "Read(~/.mozilla/**)",
+      "Read(~/.thunderbird/**)",
+      "Read(~/.config/Bitwarden/**)",
+      "Edit(~/.config/**)",
+      "Edit(~/.local/**)",
+      "Edit(~/.ssh/**)",
+      "Bash(gt auth *)",
+      "Bash(gt issue delete *)",
+      "Bash(gt label delete *)",
+      "Bash(gt milestone delete *)",
+      "Bash(gt project delete *)",
+      "Bash(gt issue comment delete *)"
     ],
     "ask": [
       "Bash(gt issue create *)",
@@ -49,24 +57,17 @@
       "Bash(gt issue unlock *)",
       "Bash(gt issue move *)"
     ],
-    "deny": [
-      "Read(~/.ssh/**)",
-      "Read(~/.gnupg/**)",
-      "Read(~/.claude/.credentials.json)",
-      "Read(~/.local/share/kwalletd/**)",
-      "Read(~/.mozilla/**)",
-      "Read(~/.thunderbird/**)",
-      "Read(~/.config/Bitwarden/**)",
-      "Edit(~/.config/**)",
-      "Edit(~/.local/**)",
-      "Edit(~/.ssh/**)",
-      "Bash(gt auth *)",
-      "Bash(gt issue delete *)",
-      "Bash(gt label delete *)",
-      "Bash(gt milestone delete *)",
-      "Bash(gt project delete *)",
-      "Bash(gt issue comment delete *)"
-    ]
+    "blockReadsOutsideWorkingDirectories": true
+  },
+  "model": "opus",
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": true,
+    "superpowers@claude-plugins-official": true,
+    "code-review@claude-plugins-official": true,
+    "skill-creator@claude-plugins-official": true,
+    "context7@claude-plugins-official": true,
+    "code-simplifier@claude-plugins-official": true,
+    "drewcrawford-skills@anthropic-plugin-directory": true
   },
   "sandbox": {
     "enabled": true,
@@ -93,5 +94,13 @@
       "flux tree *",
       "gt *"
     ]
-  }
+  },
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "high"
+    }
+  },
+  "tui": "fullscreen",
+  "theme": "auto",
+  "agentPushNotifEnabled": true
 }

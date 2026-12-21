@@ -312,6 +312,11 @@ DESK_DISPLAY_NOW=2026-11-16T21:47 \
 .venv/bin/python3 eos/desk-display/desk_client.py
 ```
 
+The fish function `eos-mock` (shared workstation dotfiles) runs this from
+anywhere: `eos-mock` at the mock's moment, `eos-mock night` on a night with
+no meteor shower, `eos-mock shower` at the Quadrantids' maximum, `--real`
+for the window size below, `eos-mock snapshot [dir]` for the images.
+
 Window size (`DESK_DISPLAY_PREVIEW`, independent of mock or live data):
 
 | Mode  | Window                                                        |
