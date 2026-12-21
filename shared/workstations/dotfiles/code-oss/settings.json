@@ -1,18 +1,14 @@
 {
-    "security.workspace.trust.untrustedFiles": "open",
     "workbench.startupEditor": "readme",
-    "terminal.integrated.fontFamily": "Hack",
-    "terminal.integrated.fontLigatures.enabled": true,
+    "terminal.integrated.fontFamily": "'Hack'",
     "terminal.integrated.fontSize": 13,
-    "files.autoSave": "afterDelay",
+    "files.autoSave": "onFocusChange",
     "editor.renderWhitespace": "all",
     "explorer.confirmDelete": false,
     "explorer.confirmDragAndDrop": false,
     "terminal.integrated.copyOnSelection": true,
     "terminal.integrated.cursorBlinking": true,
     "editor.cursorBlinking": "smooth",
-    "git.enableSmartCommit": true,
-    "git.confirmSync": false,
     "update.showPostInstallInfo": true,
     "terminal.integrated.cursorStyle": "line",
     "terminal.integrated.enableMultiLinePasteWarning": "never",
@@ -30,5 +26,6 @@
     "claudeCode.newLook": true,
     "claudeCode.enableNewConversationShortcut": true,
     "claudeCode.openSessionsInActiveGroup": true,
-    "workbench.colorTheme": "Asteria Neon"
+    "workbench.colorTheme": "Asteria Neon",
+    "editor.fontFamily": "'Hack', 'Droid Sans Mono', monospace"
 }
