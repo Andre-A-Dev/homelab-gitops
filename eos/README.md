@@ -39,7 +39,7 @@ background thread of the client, so a slow network never stalls the clock:
 | climate          | Prometheus, Netatmo Exporter                            | 15 s  |
 | climate_history  | Prometheus range query, Netatmo Exporter, last 24 h     | 5 min |
 | system_history   | Prometheus range queries, Eos's Node Exporter, last 24 h | 5 min |
-| host_history     | Prometheus range queries, one host's Node Exporter, last 24 h | on a tap, kept 5 min |
+| host_history     | Prometheus range queries, one host's Node Exporter and network-health, last 24 h | on a tap, kept 5 min |
 | heating          | Prometheus, Viessmann exporter on Hephaestus            | 15 s  |
 | rooms            | Prometheus, Tado Exporter (scraped every minute)        | 15 s  |
 | printer          | Prometheus, Prusa Exporter and the chamber's Shelly H&T | 15 s  |
@@ -613,9 +613,38 @@ the instance of the host's `node-exporter` source in `desk.yml`:
 
 Unlike the system trends, iowait counts as busy here, as on the rack panel,
 so the line ends where the row's figure stands. A workstation's plot has
-gaps where it was off or in Windows. Snapshots `active-homelab-disk`,
-`active-host` (the mock's Eos history standing in for Mnemosyne's) and
-`active-host-loading`.
+gaps where it was off or in Windows.
+
+A host with `network-health` data (the servers) also has a network view:
+gateway RTT, packet loss toward the gateway and the internet (legend in
+the loss header, the validated `indoor`/`outdoor` pair) and, on a WLAN
+host, the signal, on the same time axis. RTT and loss start at 0. A
+segmented switch "System | Network" left of the close icon changes the
+view; a swipe either way does too, as a shortcut, with the page slide.
+Switch and close icon stay put while the views slide; a swipe never
+changes the host. Without `network-health` data (the workstations) there
+is no switch and a swipe does nothing. The same tap fetches both views
+(seven range queries instead of three), so switching never shows
+"Loading …". `host_history` then also carries:
+
+| Field               | PromQL, all with `{job="node-exporter",instance="<host>"}` |
+|---------------------|------------------------------------------------------------|
+| `rtt_ms`            | `1000 * max(network_health_ping_rtt_avg_seconds{target="gateway"})` |
+| `loss_gateway_pct`  | `100 * max(network_health_ping_loss_ratio{target="gateway"})` |
+| `loss_internet_pct` | `100 * max(network_health_ping_loss_ratio{target="internet"})` |
+| `signal_dbm`        | `max(network_health_wlan_signal_dbm)`, WLAN hosts only     |
+
+One series per host each, verified 2026-12-16; `max()` keeps it one line.
+The view has no thresholds: a state on the homelab page waits for the RTT
+threshold (#102, #133).
+
+Snapshots `active-homelab-disk`, `active-host` (the mock's Eos history
+standing in for Mnemosyne's, without network data: no switch),
+`active-host-loading`, `active-host-views` (with the switch),
+`active-host-network` (the mock's `network_history`, Eos's real data of
+2026-12-15/16 moved to the same end), `active-host-network-wired` (without
+the signal), `active-host-network-critical` and `active-host-slide` (a
+third of the way from the system to the network view).
 
 The notification centre is a shade over the page, like on a phone: a
 finger landing in the top 100 px and moving down pulls it, on `STANDBY`

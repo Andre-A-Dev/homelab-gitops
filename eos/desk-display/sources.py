@@ -161,6 +161,23 @@ HOST_HISTORY_QUERIES = {
     "temp_c": 'max(node_hwmon_temp_celsius{{job="node-exporter",instance="{host}"}})',
 }
 
+# The host overlay's network view, fetched with HOST_HISTORY_QUERIES on the
+# same grid: network-health's gateway RTT (ms), loss toward the gateway and
+# the internet (%) and the WLAN signal (dBm, WLAN hosts only). One series
+# per host each; max() keeps it one line should a second appear. A host
+# without network-health (the workstations) gets all None: no network view.
+# Verified against Prometheus 2026-12-16: all six servers, 288 of 288 points
+# in 24 h; signal on Eos and Hephaestus.
+HOST_NETWORK_QUERIES = {
+    "rtt_ms": ('1000 * max(network_health_ping_rtt_avg_seconds{{job="node-exporter",'
+               'instance="{host}",target="gateway"}})'),
+    "loss_gateway_pct": ('100 * max(network_health_ping_loss_ratio{{job="node-exporter",'
+                         'instance="{host}",target="gateway"}})'),
+    "loss_internet_pct": ('100 * max(network_health_ping_loss_ratio{{job="node-exporter",'
+                          'instance="{host}",target="internet"}})'),
+    "signal_dbm": 'max(network_health_wlan_signal_dbm{{job="node-exporter",instance="{host}"}})',
+}
+
 
 def _get(url: str, timeout: float = 5.0) -> Any:
     with urllib.request.urlopen(url, timeout=timeout) as response:
@@ -321,10 +338,11 @@ def fetch_climate_history(prometheus: str, now: float) -> dict:
 def fetch_system_history(prometheus: str, host: str, now: float,
                          queries: dict[str, str] = SYSTEM_QUERIES) -> dict:
     """The last HISTORY_SPAN of one host's CPU, RAM and temperature
-    (SYSTEM_QUERIES, or HOST_HISTORY_QUERIES), one range query each, on the
-    climate history's grid:
-    {"start", "step", "cpu_pct": [...], "ram_pct": [...], "temp_c": [...]}.
-    A query without a series (host off the whole time) gives all None."""
+    (SYSTEM_QUERIES, or HOST_HISTORY_QUERIES with HOST_NETWORK_QUERIES),
+    one range query each, on the climate history's grid:
+    {"start", "step", "cpu_pct": [...], "ram_pct": [...], "temp_c": [...]},
+    one list per query. A query without a series (host off the whole time)
+    gives all None."""
     end = now - now % HISTORY_STEP
     start = end - HISTORY_SPAN
     count = HISTORY_SPAN // HISTORY_STEP + 1
@@ -1255,10 +1273,11 @@ class Collector:
         return True
 
     def refresh_host_history(self) -> None:
-        """HOST_HISTORY_QUERIES for the host asked for, from the instance of
-        its node-exporter source. A host without one, or a failed fetch,
-        gives {"host": name} alone ("No history"); a failure is not kept,
-        the next tap asks again."""
+        """HOST_HISTORY_QUERIES and HOST_NETWORK_QUERIES for the host asked
+        for, from the instance of its node-exporter source: both views of
+        the overlay in one fetch, so switching never waits. A host without
+        one, or a failed fetch, gives {"host": name} alone ("No history");
+        a failure is not kept, the next tap asks again."""
         with self.lock:
             name, self.host_wanted = self.host_wanted, None
         entry = next((e for e in self.hosts if e.get("name") == name), {})
@@ -1268,8 +1287,9 @@ class Collector:
         fetched = False
         if instance:
             try:
-                history.update(fetch_system_history(self.prometheus, instance, time.time(),
-                                                    HOST_HISTORY_QUERIES))
+                history.update(fetch_system_history(
+                    self.prometheus, instance, time.time(),
+                    HOST_HISTORY_QUERIES | HOST_NETWORK_QUERIES))
                 fetched = True
             except Exception as exc:  # noqa: BLE001 - shown as no history
                 LOG.warning("host history %s failed: %s", name, exc)

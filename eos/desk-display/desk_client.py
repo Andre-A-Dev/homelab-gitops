@@ -105,9 +105,13 @@ PRINT_STATES = {"PRINTING": "Printing", "PAUSED": "Paused", "ATTENTION": "Attent
 # the Gitea page) and closed by the close icon top
 # right, as on the options page (Painter.close_icon); the notification
 # centre, a shade like on a phone, by any tap or a push up instead (from
-# below its list once the list scrolls).
+# below its list once the list scrolls). "network" is the host overlay's
+# second view (HOST_VIEWS).
 DETAILS = ("week", "rooms", "trends", "notifications", "system", "host",
-           "column", "issue")
+           "network", "column", "issue")
+# The host overlay's views, in the order of its switch: a tap there or a
+# swipe changes between them, with the page slide (App.show_view).
+HOST_VIEWS = ("host", "network")
 # Overlays whose list scrolls under a finger (App.drag_feed).
 SCROLLS = ("notifications", "column")
 # The week's sync button says "Syncing…" at least this long: a fetch takes
@@ -243,6 +247,14 @@ class State:
     def host_history(self) -> dict:
         """The host trends overlay's history, {"host": name, ...}."""
         return self.data.get("host_history") or {}
+
+    def host_network(self, name: str | None) -> bool:
+        """Whether the host history of `name` has network-health data: only
+        then does its overlay offer the network view."""
+        history = self.host_history
+        return history.get("host") == name and any(
+            v is not None for key in ("rtt_ms", "loss_gateway_pct", "loss_internet_pct")
+            for v in history.get(key) or ())
 
     @property
     def heating(self) -> dict:
@@ -2176,9 +2188,14 @@ class Painter:
                 for dx in range(rect.left, rect.right, 14):
                     pygame.draw.line(self.s, colour, (dx, gy), (min(dx + 6, rect.right), gy))
         self.trend_lines(axes, charts, "climate", history, (f.co2_warning, f.co2_critical))
+        self.trend_legend(axes.rects[1], (("Outdoor", t.outdoor), ("Indoor", t.indoor)))
+
+    def trend_legend(self, rect: pygame.Rect, items: tuple) -> None:
+        """(label, colour) right-aligned in the header of the plot at rect,
+        each with a stroke of its line, the first rightmost."""
         x = self.width - 64
-        for label, colour in (("Outdoor", t.outdoor), ("Indoor", t.indoor)):
-            r = self.text("label", label, t.muted, (x, axes.rects[1].top - self.TREND_HEAD),
+        for label, colour in items:
+            r = self.text("label", label, self.t.muted, (x, rect.top - self.TREND_HEAD),
                           "topright")
             pygame.draw.line(self.s, colour, (r.left - 34, r.centery + 2),
                              (r.left - 10, r.centery + 2), self.TREND_LINE)
@@ -2205,6 +2222,52 @@ class Painter:
             return
         self.system_trends(history, f, top, "host", f"{name} · CPU · % · last 24 h",
                          "Temperature · hottest sensor", f"No history for {name}")
+
+    def network(self, state: State, f: Frame, top: int) -> None:
+        """The host overlay's network view (HOST_VIEWS): network-health's
+        gateway RTT, loss toward the gateway and the internet and, on a
+        WLAN host, the signal, on the system view's time axis. Fetched with
+        it (sources.HOST_NETWORK_QUERIES). RTT and loss start at 0, so a
+        slow link is not blown up to the full height. The two loss lines
+        take the validated pair of trend line colours."""
+        t = self.t
+        name = self.detail_host or "?"
+        history = state.host_history
+        if history.get("host") != name:
+            self.text("event", f"Loading {name} …", t.muted,
+                      (self.width // 2, (top + self.content_bottom) // 2), "center")
+            return
+        t0, t1 = self.trend_window(f)
+        rtt, gateway, internet, signal = (
+            self.trend_points(history, t0, t1, key)
+            for key in ("rtt_ms", "loss_gateway_pct", "loss_internet_pct", "signal_dbm"))
+        if not any(v is not None for _, v in rtt + gateway + internet):
+            self.text("event", f"No network history for {name}", t.muted,
+                      (self.width // 2, (top + self.content_bottom) // 2), "center")
+            return
+        wlan = any(v is not None for _, v in signal)
+        share = 1 / 3 if wlan else 1 / 2
+        charts = [
+            TrendChart(f"{name} · Gateway RTT · ms · last 24 h", [(rtt, t.accent)], 5, 3,
+                       "{:g}", "{:.1f} ms", share=share, floor=0, peak="max {:.1f} ms"),
+            TrendChart("Packet loss · %", [(gateway, t.indoor), (internet, t.outdoor)],
+                       10, 3, "{:g}%", "{:.0f} %", share=share, floor=0),
+        ]
+        if wlan:
+            charts.append(TrendChart("WLAN signal · dBm", [(signal, t.accent)], 5, 3,
+                                     "{:g}", "{:.0f} dBm"))
+        axes = self.trend_axes(f, top, t0, t1, charts)
+        self.trend_lines(axes, charts, "network", history)
+        self.trend_legend(axes.rects[1], (("Internet", t.outdoor), ("Gateway", t.indoor)))
+
+    def host_views(self, top: int, view: str) -> None:
+        """The host overlay's switch between its views, left of the close
+        icon in the strip above the content; stays put while the views
+        slide (App.draw_screen). 48 px high to fit the strip, its tap
+        targets grown to HIT."""
+        close_x = self.width - 64 - 20
+        self.segmented(close_x - self.HIT // 2 - 24, self.header_y(top), "host", HOST_VIEWS,
+                       view, height=48, labels=("System", "Network"), action="view")
 
     def system_trends(self, history: dict, f: Frame, top: int, name: str,
                     cpu_title: str, temp_title: str, empty: str) -> None:
@@ -3235,18 +3298,22 @@ class Painter:
             self.hit(rect, (action, key, direction))
         self.text("stepper", value, self.t.text, ((minus.right + plus.x) // 2, y), "center")
 
-    def segmented(self, right: int, y: int, key: str, options: tuple, chosen: str) -> None:
+    def segmented(self, right: int, y: int, key: str, options: tuple, chosen: str,
+                  height: int = 72, labels: tuple | None = None,
+                  action: str = "set") -> None:
+        """Options side by side, the chosen one filled; a tap gives
+        (action, key, option). labels: shown instead of option.title()."""
         width = 150
         x = right - width * len(options)
-        pygame.draw.rect(self.s, self.t.flip_top, (x, y - 36, width * len(options), 72),
-                         border_radius=12)
+        pygame.draw.rect(self.s, self.t.flip_top,
+                         (x, y - height // 2, width * len(options), height), border_radius=12)
         for i, option in enumerate(options):
-            rect = pygame.Rect(x + i * width, y - 36, width, 72)
+            rect = pygame.Rect(x + i * width, y - height // 2, width, height)
             if option == chosen:
                 pygame.draw.rect(self.s, self.t.accent, rect.inflate(-8, -8), border_radius=10)
-            self.text("label", option.title(), self.t.bg if option == chosen else self.t.text,
-                      rect.center, "center")
-            self.hit(rect, ("set", key, option))
+            self.text("label", labels[i] if labels else option.title(),
+                      self.t.bg if option == chosen else self.t.text, rect.center, "center")
+            self.hit(rect, (action, key, option))
 
     def options(self, settings: dict, saved: bool, version: str, load: str) -> None:
         """Settings page: theme of ACTIVE, brightness, night times, the
@@ -5015,6 +5082,8 @@ class App:
             self.painter.detail_host = action[1]
             self.source.request_host_history(action[1])
             self.open_overlay("host", now)
+        elif kind == "view":
+            self.show_view(action[2], now)
         elif kind == "column":
             self.painter.detail_column = action[1]
             self.feed_scroll, self.feed_glide = 0.0, None      # from the top
@@ -5173,6 +5242,12 @@ class App:
         if self.mode == ACTIVE and self.focus_done:
             self.focus_done = None        # closes "Focus done", like a tap
             return
+        if (self.mode == ACTIVE and self.overlay in HOST_VIEWS
+                and self.source.state.host_network(self.painter.detail_host)):
+            # Two views: either way goes to the other one, as pages wrap.
+            # Never to another host.
+            self.show_view(HOST_VIEWS[1 - HOST_VIEWS.index(self.overlay)], now, direction)
+            return
         if self.mode == ACTIVE and self.overlay:
             return                        # no paging under the options or a dialog
         if self.mode == NIGHT_PEEK:
@@ -5189,6 +5264,18 @@ class App:
             self.page = (self.page + direction) % len(pages)
         else:
             self.tap(now)                 # a swipe wakes like a tap
+
+    def show_view(self, view: str, now: float, direction: int | None = None) -> None:
+        """The host overlay changes to its other view (HOST_VIEWS) with the
+        page slide, from the side the swipe or the switch's order gives;
+        switch and close icon stay put (draw_screen)."""
+        if view == self.overlay or self.overlay not in HOST_VIEWS:
+            return
+        if direction is None:
+            direction = 1 if HOST_VIEWS.index(view) > HOST_VIEWS.index(self.overlay) else -1
+        if self.slide_s > 0:
+            self.slide = (now, direction, self.overlay, 0.0)
+        self.overlay = view
 
     def handle_events(self, now: float) -> bool:
         """Apply pending input; True if there was any, so the frame redraws."""
@@ -5512,6 +5599,9 @@ class App:
                              else ("open", "column")
                              if self.overlay == "issue" and self.issue_from_column
                              else ("close",))
+                if (self.overlay in HOST_VIEWS
+                        and state.host_network(self.painter.detail_host)):
+                    p.host_views(top, self.overlay)
             edge = self.shade_at(now)
             if edge is not None:
                 self.compose_shade(state, frame, top, edge)
@@ -6229,6 +6319,8 @@ def snapshot(app: App, out_dir: Path) -> int:
     # same (Eos, 2026-11-25/26, its own 15:30).
     afternoon = datetime(2026, 11, 16, 15, 37)
     app.painter.detail_host = "Mnemosyne"         # as if its row was tapped
+    network_host = {"host": "Mnemosyne", **base["system_history"],
+                    **base["network_history"]}
     for name, overlay, action, wall, data in (
             ("active-week", "week", None, day, fresh(base, day)),
             ("active-week-syncing", "week", None, day,
@@ -6244,6 +6336,18 @@ def snapshot(app: App, out_dir: Path) -> int:
              dict(fresh(base, afternoon),
                   host_history={"host": "Mnemosyne", **base["system_history"]})),
             ("active-host-loading", "host", None, afternoon, fresh(base, afternoon)),
+            # With network-health data the switch appears; the mock's Eos
+            # network history (2026-12-15/16, moved to the same end) again
+            # standing in, then without the signal as on a wired host.
+            ("active-host-views", "host", None, afternoon,
+             dict(fresh(base, afternoon), host_history=network_host)),
+            ("active-host-network", "network", None, afternoon,
+             dict(fresh(base, afternoon), host_history=network_host)),
+            ("active-host-network-wired", "network", None, afternoon,
+             dict(fresh(base, afternoon),
+                  host_history={k: v for k, v in network_host.items() if k != "signal_dbm"})),
+            ("active-host-network-critical", "network", None, afternoon,
+             critical(dict(fresh(base, afternoon), host_history=network_host))),
             ("active-notifications", "notifications", None, day,
              critical(fresh(base, day))),
             ("options", "options", None, day, fresh(base, day)),
@@ -6257,6 +6361,16 @@ def snapshot(app: App, out_dir: Path) -> int:
         path = out_dir / f"{name}{suffix}"
         pygame.image.save(app.surface, str(path))
         print(path)
+    # From the system to the network view, a third of the slide's time in:
+    # both views move, switch and close icon stay put.
+    app.mode, app.page, app.level, app.overlay = ACTIVE, 0, None, "network"
+    app.source.state.data = dict(fresh(base, afternoon), host_history=network_host)
+    app.slide = (now - app.slide_s / 3, 1, "host", 0.0)
+    app.render(now, afternoon)
+    path = out_dir / f"active-host-slide{suffix}"
+    pygame.image.save(app.surface, str(path))
+    print(path)
+    app.slide = None
     # The Gitea page's details: the Backlog's list, longer than the page, at
     # its top and its end, and two issues, one with tasks, one with text only.
     app.painter.detail_column = "Backlog"         # as if its row was tapped
