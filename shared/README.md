@@ -10,7 +10,7 @@ uses it (or run from the checkout where noted).
 | `apticron/` | `apticron.conf`, linked on all Pis and Daidalos (`wiki/Update-Notifications.md`) |
 | `ssh/` | sshd drop-in that turns off password login, `claude-ro` keys (RUNBOOK) |
 | `webhook/` | `hooks.json` template for the pull webhook on the Pis and Daidalos |
-| `systemd/` | Units used on more than one server (`network-health.{service,timer}`, `wlan-relink.service`), copied to `/etc/systemd/system/` |
+| `systemd/` | Units used on more than one server (`network-health.{service,timer}`, `wlan-relink.service`) and the `prometheus-node-exporter-apt` drop-in ([pending apt updates](#pending-apt-updates-aptprom)), copied to `/etc/systemd/system/` |
 | `networkmanager/` | `50-wifi-powersave-off.conf`: WLAN power save off on the WLAN Pis (Eos, Hephaestus), copied to `/etc/NetworkManager/conf.d/` |
 | `compose-profiles.yml` | Allowed Compose profiles per host, enforced by CI |
 
@@ -278,6 +278,52 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now wlan-relink
 sudo systemctl restart wlan-relink   # after a change
 ```
+
+---
+
+## Pending apt updates (`apt.prom`)
+
+Every server reports how many apt packages wait for the next update window:
+`apt_upgrades_pending` per origin and architecture, plus
+`apt_package_cache_timestamp_seconds` and `apt_autoremove_pending`. The
+writer is `apt_info.py` from the Debian package
+`prometheus-node-exporter-collectors`, run by its own
+`prometheus-node-exporter-apt.timer` every 15 minutes. It reads the apt cache
+and does not refresh it; apticron's daily `apt-get update` keeps the lists
+current. With nothing pending the file has no `apt_upgrades_pending` series
+at all, so queries fall back to `apt_package_cache_timestamp_seconds * 0`
+(Homelab Overview, table "Updates", column "Pending").
+
+Daidalos and Eos run the native `prometheus-node-exporter` package, which
+reads the package's directory: nothing to add there. On Mnemosyne, Boreas,
+Hephaestus and Zephyros Node Exporter runs as a container, so the drop-in
+`systemd/prometheus-node-exporter-apt.service.d/textfile-collector.conf`
+writes `apt.prom` into `/var/lib/node_exporter/textfile_collector/` instead.
+
+The package enables more timers. All but `smartmon` stay idle: they need
+tools only its recommends bring (`ipmitool`, `nvme-cli`, ...). `smartmon`
+would start wherever `smartctl` and a `/dev/sd*` disk exist (Mnemosyne,
+Boreas, Zephyros) and poll SMART, which Mnemosyne avoids on purpose
+(`mnemosyne/README.md`). Mask it **before** installing, so the package
+never starts it.
+
+**Install** (Boreas, Hephaestus and Zephyros list it in `host-setup.sh`;
+Mnemosyne has no branch there and takes the same commands by hand):
+
+```bash
+cd ~/homelab-infra
+sudo systemctl mask prometheus-node-exporter-smartmon.timer
+sudo apt-get install --no-install-recommends prometheus-node-exporter-collectors
+sudo install -D -m 644 shared/systemd/prometheus-node-exporter-apt.service.d/textfile-collector.conf \
+  /etc/systemd/system/prometheus-node-exporter-apt.service.d/textfile-collector.conf
+sudo systemctl daemon-reload
+sudo systemctl start prometheus-node-exporter-apt.service   # first run with the drop-in
+ls -l /var/lib/node_exporter/textfile_collector/apt.prom
+```
+
+The package starts the timer right away, before the drop-in exists. That
+first run fails because the package's directory is missing; the `start`
+above replaces the failed state with a clean run.
 
 ---
 

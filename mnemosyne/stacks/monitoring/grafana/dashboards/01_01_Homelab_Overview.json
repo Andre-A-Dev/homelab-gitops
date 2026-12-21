@@ -16637,6 +16637,30 @@
                       "spec": {
                         "editorMode": "code",
                         "exemplar": false,
+                        "expr": "sum by (host) ((apt_upgrades_pending or on(instance) (apt_package_cache_timestamp_seconds * 0)) * on(instance) group_left(host) group by (instance, host) (system_update_exit_code))",
+                        "format": "table",
+                        "instant": true,
+                        "legendFormat": "Pending",
+                        "range": false
+                      }
+                    },
+                    "refId": "Pending",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "spec": {
+                        "editorMode": "code",
+                        "exemplar": false,
                         "expr": "max by (host) (system_update_reboot_required)",
                         "format": "table",
                         "instant": true,
@@ -16696,11 +16720,12 @@
                       },
                       "includeByName": {},
                       "indexByName": {
-                        "Time": 6,
-                        "Value #Failed Units": 5,
+                        "Time": 7,
+                        "Value #Failed Units": 6,
                         "Value #Last Run": 1,
                         "Value #Packages": 3,
-                        "Value #Reboot": 4,
+                        "Value #Pending": 4,
+                        "Value #Reboot": 5,
                         "Value #Result": 2,
                         "host": 0
                       },
@@ -16709,6 +16734,7 @@
                         "Value #Failed Units": "Failed Units",
                         "Value #Last Run": "Last Run",
                         "Value #Packages": "Packages",
+                        "Value #Pending": "Pending",
                         "Value #Reboot": "Reboot",
                         "Value #Result": "Result",
                         "__name__": "",

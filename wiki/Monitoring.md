@@ -69,6 +69,7 @@ All scripts write atomically: output goes to a `.tmp` file first, then `mv` repl
 | `rack_display.prom` | Mnemosyne | Rack display client (`rack-display-client.service`) | While the client runs |
 | `tailscale.prom` | Mnemosyne | `tailscale-metrics.sh` | Root cron, every 30 s |
 | `system_update.prom` | Every server | `system-update` | Each run (monthly window) |
+| `apt.prom` | Every server | `apt_info.py` from `prometheus-node-exporter-collectors` (`shared/README.md`) | `prometheus-node-exporter-apt.timer`, every 15 min |
 | `viessmann.prom` | Hephaestus | `viessmann-exporter.sh` | Root cron, every minute |
 | `desk_display.prom` | Eos | Desk client | Every 60 s |
 | `network_quality.prom` | The host running the test | `network-quality.sh` | By hand |

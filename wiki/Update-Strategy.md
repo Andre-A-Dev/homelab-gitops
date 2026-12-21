@@ -119,7 +119,8 @@ sudo reboot               # only if it reports "Reboot required" - same window, 
 - **Security fixes do not wait for the window.** apticron mails each new pending package once (`DIFF_ONLY`). If its changelog shows a `CVE-` for something exposed (OpenSSH, OpenSSL, the kernel on Mnemosyne), apply it on that host right away. Boreas and Hephaestus (Raspbian) have no separate security suite, so the changelog is the only signal there.
 - **No timer exists, on purpose.** `apt-daily.timer` and `apt-daily-upgrade.timer` are active but install nothing: `unattended-upgrades` is not installed and `APT::Periodic::*` is unset.
 - **Daidalos: apt only.** k3s and Flux are installed outside apt (installer script, binary in `/usr/local/bin`) and `system-update` does not touch them. Its Node Exporter is the Debian package, which reads `/var/lib/prometheus/node-exporter`: `/etc/system-update.conf` there sets `TEXTFILE_DIR` accordingly.
-- **Not covered:** AstraeusNX and Proteus (workstations, updated on demand) report no `system_update_*` metrics.
+- **What is waiting:** every server reports its pending apt packages (`apt_upgrades_pending`, refreshed every 15 min from the apt lists apticron updates daily), shown as "Pending" in the Homelab Overview table "Updates". Setup: `shared/README.md`, "Pending apt updates".
+- **Not covered:** AstraeusNX and Proteus (workstations, updated on demand) report no `system_update_*` or pending-update metrics.
 
 ### Alerts instead of a timer
 

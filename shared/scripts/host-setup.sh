@@ -66,6 +66,7 @@ case "$HOST" in
       python3-pil python3-pip          # hephaestus-oled.py
       build-essential cmake libxml2-dev     # vcontrold build, wiki/Viessmann-Optolink.md
       iw                               # network-health: WLAN BSSID, band, bitrate
+      prometheus-node-exporter-collectors # apt.prom, shared/README.md; mask its smartmon timer first
     )
     LINKS=(
       "shared/scripts/system-update.sh|/usr/local/bin/system-update"
@@ -90,6 +91,7 @@ case "$HOST" in
       "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
       "shared/scripts/wlan-relink.sh|/usr/local/sbin/wlan-relink"   # copy: runs as root
       "shared/systemd/wlan-relink.service|/etc/systemd/system/wlan-relink.service"   # then sudo systemctl daemon-reload
+      "shared/systemd/prometheus-node-exporter-apt.service.d/textfile-collector.conf|/etc/systemd/system/prometheus-node-exporter-apt.service.d/textfile-collector.conf"   # then sudo systemctl daemon-reload
     )
     EXECUTABLES=(
       "/usr/local/sbin/vcontrold|build from source, wiki/Viessmann-Optolink.md"
@@ -110,6 +112,8 @@ case "$HOST" in
       "viessmann-api.service|disabled"   # write errors, see hephaestus/README.md
       "network-health.timer|enabled"
       "wlan-relink.service|enabled"   # shared/README.md, "wlan-relink.sh"
+      "prometheus-node-exporter-apt.timer|enabled"
+      "prometheus-node-exporter-smartmon.timer|masked"   # no SMART polling from the collectors package
     )
     FILES=(
       "/etc/systemd/system/webhook.service|host-local unit, not in the repo"
@@ -147,6 +151,7 @@ case "$HOST" in
       unbound                          # wiki/Pi-hole-Unbound.md
       rsync openssh-client             # backup-boreas.sh
       python3-prometheus-client python3-requests python3-psutil # pihole6-exporter
+      prometheus-node-exporter-collectors # apt.prom, shared/README.md; mask its smartmon timer first
     )
     LINKS=(
       "shared/scripts/system-update.sh|/usr/local/bin/system-update"
@@ -162,6 +167,7 @@ case "$HOST" in
       "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
       "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
       "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
+      "shared/systemd/prometheus-node-exporter-apt.service.d/textfile-collector.conf|/etc/systemd/system/prometheus-node-exporter-apt.service.d/textfile-collector.conf"   # then sudo systemctl daemon-reload
     )
     EXECUTABLES=(
       "/usr/local/bin/pihole|Pi-hole installer, then restore its config, wiki/Pi-hole-Unbound.md"
@@ -175,6 +181,8 @@ case "$HOST" in
       "unbound.service|enabled"
       "pihole6-exporter.service|enabled"
       "network-health.timer|enabled"
+      "prometheus-node-exporter-apt.timer|enabled"
+      "prometheus-node-exporter-smartmon.timer|masked"   # no SMART polling from the collectors package
     )
     FILES=(
       "/etc/systemd/system/webhook.service|host-local unit, not in the repo"
@@ -210,6 +218,7 @@ case "$HOST" in
       unbound                          # wiki/Pi-hole-Unbound.md
       rsync openssh-client             # backup-zephyros.sh
       python3-prometheus-client python3-requests python3-psutil # pihole6-exporter
+      prometheus-node-exporter-collectors # apt.prom, shared/README.md; mask its smartmon timer first
     )
     LINKS=(
       "shared/scripts/system-update.sh|/usr/local/bin/system-update"
@@ -225,6 +234,7 @@ case "$HOST" in
       "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
       "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
       "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
+      "shared/systemd/prometheus-node-exporter-apt.service.d/textfile-collector.conf|/etc/systemd/system/prometheus-node-exporter-apt.service.d/textfile-collector.conf"   # then sudo systemctl daemon-reload
     )
     EXECUTABLES=(
       "/usr/bin/docker|Docker apt repo (download.docker.com), docker-ce + docker-compose-plugin"
@@ -240,6 +250,8 @@ case "$HOST" in
       "unbound.service|enabled"
       "pihole6-exporter.service|enabled"
       "network-health.timer|enabled"
+      "prometheus-node-exporter-apt.timer|enabled"
+      "prometheus-node-exporter-smartmon.timer|masked"   # no SMART polling from the collectors package
     )
     FILES=(
       "/etc/systemd/system/webhook.service|host-local unit, not in the repo"
