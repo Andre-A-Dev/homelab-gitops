@@ -2,7 +2,7 @@
 name: release
 description: Prepare the next release of homelab-infra. Summarize the commits since the last tag, pick version and title, and draft the CHANGELOG.md section that becomes the Gitea and GitHub release notes. Edits only CHANGELOG.md; never tags, commits or pushes.
 argument-hint: "[version, default: next minor]"
-disable-model-invocation: true
+disable-model-invocation: false
 allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(git rev-parse *) Bash(git describe *) Bash(git tag -l *)
 ---
 

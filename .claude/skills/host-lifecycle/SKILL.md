@@ -2,7 +2,7 @@
 name: host-lifecycle
 description: Add a new host or workstation to the homelab, retire one, or audit how completely a host is registered and set up. Derives the registration points from the repo instead of a fixed checklist; checks hosts read-only.
 argument-hint: "add <host> like <reference> | retire <host> | audit <host>"
-disable-model-invocation: true
+disable-model-invocation: false
 allowed-tools: Bash(python3 .claude/skills/host-lifecycle/scripts/host_refs.py *) Bash(ssh mnemosyne-ro *) Bash(ssh boreas-ro *) Bash(ssh hephaestus-ro *) Bash(ssh zephyros-ro *) Bash(ssh daidalos-ro *) Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git show *)
 ---
 
