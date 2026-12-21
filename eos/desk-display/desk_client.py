@@ -298,12 +298,16 @@ class State:
         return bool(reading(self.printer, "up")) and self.printer.get("state") in PRINT_STATES
 
     def pages(self) -> tuple[str, ...]:
-        """ACTIVE pages: the heating page only while the controller heats,
+        """ACTIVE pages: the alerts page only while an alert fires or the
+        watchdog is silent (in the last copy, also when old), next to the
+        homelab page; the heating page only while the controller heats,
         the Gitea page only with Gitea data (a token on Eos), the printer
         page only while printing. The printer page comes last: pages wrap,
-        so it is one swipe right from home, and the others keep their
-        place when it comes and goes."""
+        so it is one swipe right from home. App.pages keeps the page shown
+        when another comes or goes."""
         pages = PAGES
+        if self.alerts or self.watchdog_silent:
+            pages = (*pages, "alerts")
         if reading(self.heating, "mode") in HEATING_MODES:
             pages = (*pages, "heating")
         if self.gitea:
@@ -1658,7 +1662,7 @@ class Painter:
                   (x, y + 19), "midleft", max_width=col.right - x)
 
     HOST_ROW = 56                # host row pitch, less when they would not fit
-    HOST_COLUMN = 72             # figure columns, right edge to right edge
+    HOST_COLUMN = 120            # figure columns, right edge to right edge
     # Disk column: shown from DISK_SHOWN % of a root filesystem on, so it
     # comes before the alert; coloured as DiskSpaceWarning/Critical (alerts.yml).
     DISK_SHOWN, DISK_WARNING, DISK_CRITICAL = 70, 80, 90
@@ -1672,13 +1676,14 @@ class Painter:
                 (reading(host, "update_days") or 0) >= self.UPDATES_SHOWN)
 
     def homelab(self, state: State, f: Frame, top: int) -> None:
-        half = (self.width - 128 - 32) // 2
+        """The hosts at full width; alerts have a page of their own
+        (State.pages)."""
         # Without fresh data the last states are unknown, not still true:
         # grey rings, and the card titles say how old the last copy is.
         note, title_colour = "", None
         if f.stale:
             note, title_colour = f" · {age_text(f.state_age)} old", self.t.warning
-        card = pygame.Rect(64, top, half, self.content_bottom - top)
+        card = pygame.Rect(64, top, self.width - 128, self.content_bottom - top)
         box = self.card(card, "Hosts" + note, title_colour)
         hosts = state.hosts
         pitch = min(self.HOST_ROW, box.h // max(1, len(hosts)))
@@ -1731,17 +1736,19 @@ class Painter:
                 self.text("label", "–" if value is None else f"{value:.0f}", tone,
                           (right, y + drop), "topright")
 
-        box = self.card(pygame.Rect(96 + half, top, half, self.content_bottom - top),
-                        "Alerts" + note, title_colour)
-        if not state.alerts:
-            if f.stale:
-                self.text("host", "No data", self.t.muted, box.topleft)
-            elif state.watchdog_silent:
-                self.text("host", "Watchdog silent", self.t.warning, box.topleft)
-                self.text("label", "Alerting may be broken",
-                          self.t.muted, (box.x, box.y + 46), max_width=box.w)
-            else:
-                self.text("host", "No active alerts", self.t.muted, box.topleft)
+    def alerts(self, state: State, f: Frame, top: int) -> None:
+        """Firing alerts, or the silent watchdog: a page only while there is
+        one of them, see State.pages. Old data as on the homelab page."""
+        note, title_colour = "", None
+        if f.stale:
+            note, title_colour = f" · {age_text(f.state_age)} old", self.t.warning
+        card = pygame.Rect(64, top, self.width - 128, self.content_bottom - top)
+        box = self.card(card, "Alerts" + note, title_colour)
+        if not state.alerts and state.watchdog_silent:
+            self.text("host", "Watchdog silent",
+                      self.t.muted if f.stale else self.t.warning, box.topleft)
+            self.text("label", "Alerting may be broken",
+                      self.t.muted, (box.x, box.y + 46), max_width=box.w)
         for i, alert in enumerate(state.alerts[:max(1, box.h // 92)]):
             y = box.y + i * 92
             colour = self.t.muted if f.stale else self.t.status(alert.get("severity", ""))
@@ -4826,6 +4833,7 @@ class App:
         self.entered_at = now
         self.last_input = now
         self.page = 0
+        self.pages_shown: tuple[str, ...] = PAGES   # what self.page counts in
         self.forced: str | None = None
         self.night = False                # night window, as of the last resolve
 
@@ -5227,7 +5235,7 @@ class App:
             onward = (speed > 0) == (dx > 0)
         else:
             onward = share >= 1 / 3
-        pages = self.source.state.pages()
+        pages = self.pages()
         neighbour = (self.page + direction) % len(pages)
         if onward:
             outgoing, self.page = pages[self.page], neighbour
@@ -5235,6 +5243,18 @@ class App:
         elif self.slide_s > 0:
             # Back: the neighbour leaves the way it came, the page returns.
             self.slide = (now, -direction, pages[neighbour], 1 - share)
+
+    def pages(self) -> tuple[str, ...]:
+        """The ACTIVE pages (State.pages). When one comes or goes, self.page
+        follows the page shown, so nobody is moved to another page by an
+        alert or a print; whoever is on the one that went lands on home."""
+        pages = self.source.state.pages()
+        if pages != self.pages_shown:
+            shown = (self.pages_shown[self.page]
+                     if self.page < len(self.pages_shown) else None)
+            self.page = pages.index(shown) if shown in pages else 0
+            self.pages_shown = pages
+        return pages
 
     def page_motion(self, now: float, pages: tuple[str, ...],
                     page: str) -> tuple[str, str, int, float] | None:
@@ -5669,7 +5689,7 @@ class App:
             self.page = 0
             self.transition(ACTIVE, now)
         elif self.mode == ACTIVE:
-            pages = self.source.state.pages()
+            pages = self.pages()
             if self.slide_s > 0:
                 # Drawn anew every frame of the slide, over the background
                 # as it stands (compose_page).
@@ -6002,9 +6022,7 @@ class App:
             # carries alerts, the footer says that data is missing.
             critical = None if frame.stale else state.first_critical()
             top = 104 if critical else 64
-            pages = state.pages()
-            if self.page >= len(pages):
-                self.page = 0             # the heating page went (summer mode)
+            pages = self.pages()
             page = pages[self.page] if self.mode == ACTIVE else "home"
             if self.mode == ACTIVE and self.overlay in DETAILS:
                 page = self.overlay
@@ -6615,7 +6633,9 @@ def snapshot(app: App, out_dir: Path) -> int:
         return data
 
     flip = app.painter.flip
-    # After home, homelab and, in the mock's heating mode, heating.
+    # The mock fires an alert and heats: home, homelab, alerts, heating, gitea.
+    alerts_page = State(data=base).pages().index("alerts")
+    heating_page = State(data=base).pages().index("heating")
     gitea_page = State(data=base).pages().index("gitea")
     # Last, after gitea.
     printer_page = State(data=printer(dict(base), day)).pages().index("printer")
@@ -6628,8 +6648,10 @@ def snapshot(app: App, out_dir: Path) -> int:
         ("standby-ok", STANDBY, 0, day, all_ok(fresh(base, day)), 0, None),
         ("active-home", ACTIVE, 0, day, fresh(base, day), 0, None),
         ("active-homelab", ACTIVE, 1, day, fresh(base, day), 0, None),
-        ("active-heating", ACTIVE, 2, day, fresh(base, day), 0, None),
-        ("active-heating-stale", ACTIVE, 2, day, heating_stale(fresh(base, day)), 0, None),
+        ("active-alerts", ACTIVE, alerts_page, day, fresh(base, day), 0, None),
+        ("active-heating", ACTIVE, heating_page, day, fresh(base, day), 0, None),
+        ("active-heating-stale", ACTIVE, heating_page, day,
+         heating_stale(fresh(base, day)), 0, None),
         ("active-gitea", ACTIVE, gitea_page, day, fresh(base, day), 0, None),
         ("active-gitea-stale", ACTIVE, gitea_page, day, gitea_stale(fresh(base, day)), 0, None),
         ("active-gitea-critical", ACTIVE, gitea_page, day, critical(fresh(base, day)), 0, None),
@@ -6640,9 +6662,13 @@ def snapshot(app: App, out_dir: Path) -> int:
         # No homelab data for 7 min while a critical alert was firing: no
         # banner, grey rings, card titles with the age.
         ("active-homelab-stale", ACTIVE, 1, day, critical(fresh(base, day)), 420, None),
+        ("active-alerts-stale", ACTIVE, alerts_page, day, critical(fresh(base, day)),
+         420, None),
         ("active-homelab-disk", ACTIVE, 1, day, disk_full(fresh(base, day)), 0, None),
         ("active-homelab-updates", ACTIVE, 1, day, updates_due(fresh(base, day)), 0, None),
-        ("active-homelab-watchdog-silent", ACTIVE, 1, day,
+        ("active-homelab-disk-updates", ACTIVE, 1, day,
+         updates_due(disk_full(fresh(base, day))), 0, None),
+        ("active-alerts-watchdog-silent", ACTIVE, alerts_page, day,
          watchdog_silent(fresh(base, day)), 0, None),
         ("standby-printing", STANDBY, 0, day, printer(fresh(base, day), day), 0, None),
         ("standby-printing-ok", STANDBY, 0, day, printer(all_ok(fresh(base, day)), day),
@@ -6664,6 +6690,7 @@ def snapshot(app: App, out_dir: Path) -> int:
     for name, mode, page, wall, data, age, flipping in scenarios:
         app.mode, app.page = mode, page
         app.source.state.data = data
+        app.pages_shown = app.source.state.pages()   # the page, as counted here
         app.source.state.fetched_at = now - age
         flip.shown, flip.prev = None, ""
         app.level, app.slide, app.glow_at, app.trail = None, None, None, []
@@ -6930,7 +6957,8 @@ def snapshot(app: App, out_dir: Path) -> int:
             ("standby", STANDBY, 0, None, None, day, fresh(base, day)),
             ("active-home", ACTIVE, 0, None, None, day, fresh(base, day)),
             ("active-homelab", ACTIVE, 1, None, None, day, fresh(base, day)),
-            ("active-heating", ACTIVE, 2, None, None, day, fresh(base, day)),
+            ("active-alerts", ACTIVE, alerts_page, None, None, day, fresh(base, day)),
+            ("active-heating", ACTIVE, heating_page, None, None, day, fresh(base, day)),
             ("active-gitea", ACTIVE, gitea_page, None, None, day, fresh(base, day)),
             ("active-printer", ACTIVE, printer_page, None, None, day,
              printer(fresh(base, day), day)),
@@ -6950,6 +6978,7 @@ def snapshot(app: App, out_dir: Path) -> int:
         app.mode, app.page, app.level = mode, page, None
         app.overlay, app.power_action = overlay, action
         app.source.state.data = data
+        app.pages_shown = app.source.state.pages()
         app.source.state.fetched_at = now
         flip.shown, flip.prev = None, ""
         app.render(now, wall)

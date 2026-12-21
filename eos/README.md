@@ -16,7 +16,7 @@ vault note `Desk_Display.md`.
 
 ![Eos, home page: clock, next appointments and room climate](../docs/screenshots/eos-active-home.png)
 
-![Eos, homelab page: hosts and firing alerts](../docs/screenshots/eos-active-homelab.png)
+![Eos, homelab page: hosts with CPU, RAM and temperature](../docs/screenshots/eos-active-homelab.png)
 
 Rendered from the mock state, not photographed (see "Run on a
 workstation").
@@ -69,7 +69,7 @@ footer says "Work calendar 2 h old" past `source.calendar_stale_after`, or
 Alertmanager answering without the `Watchdog` alert means alerting itself
 may be broken, so "no alerts" proves nothing: the footer then says "No
 alerts" with an amber dot and "Watchdog silent" on the right, and the
-alert card says "Watchdog silent · Alerting may be broken". Same signal as
+alerts page says "Watchdog silent · Alerting may be broken". Same signal as
 the rack panel's watchdog row.
 
 With the watchdog there and nothing firing, the footer stays empty: on a
@@ -86,7 +86,7 @@ Screens:
 | Screen       | When                                | Brightness |
 |--------------|-------------------------------------|------------|
 | `STANDBY`    | daytime, after `timeouts.active`    | 15 %       |
-| `ACTIVE`     | touch; pages `home`, `homelab`, `heating` (heating season), `gitea` (with a Gitea token), `printer` (while printing); at night a swipe in the peek, until `timeouts.active`, then `NIGHT` | 100 %, at night the standby level |
+| `ACTIVE`     | touch; pages `home`, `homelab`, `alerts` (while an alert fires or the watchdog is silent), `heating` (heating season), `gitea` (with a Gitea token), `printer` (while printing); at night a swipe in the peek, until `timeouts.active`, then `NIGHT` | 100 %, at night the standby level |
 | `NIGHT`      | `night.start` to `night.end`        | 0          |
 | `NIGHT_PEEK` | touch during `NIGHT`, `timeouts.peek` | 5 %      |
 | `DARK`       | moon in the `ACTIVE` footer, until the next tap | 0 |
@@ -470,8 +470,8 @@ Everything below shows only while the printer is up and in `PRINTING`,
 off, so no timer of Eos's own.
 
 The `printer` page, the last in `ACTIVE`: pages wrap, so it is one swipe
-right from `home`, and the others keep their place when it comes and
-goes; whoever is on it when it goes lands on `home`. On the left a ring
+right from `home`; whoever is on it when it goes lands on `home`.
+On the left a ring
 with the progress in the state's colour (printing in the accent, paused
 amber, attention and error red, finished green with a check, stopped
 grey), the state and the Z height, speed and flow only when changed on
@@ -646,9 +646,21 @@ monthly window missed. It colours from `SystemUpdateOverdue`'s 45 days
 on (warning). Pending packages alone are no news, they are the normal
 state for most of the month; Debian's security origin is not singled out,
 since Boreas and Hephaestus (Raspbian) get their fixes in the main suite.
-Eos has no row here; its own overdue update reaches the Alerts card.
-Without fresh data there are no figures. Each alert names how
-long it has fired ("40 min", "6 h", "3 d") on its name's line.
+Eos has no row here; its own overdue update reaches the alerts page.
+Without fresh data there are no figures. The hosts take the full width
+of the page, so the names stay whole with all five columns.
+
+The `alerts` page, right after `homelab`, exists only while an alert
+fires or the watchdog is silent, judged on the last copy also when it is
+old: grey rings and "Alerts · 7 min old" then, and no page that comes and
+goes with each WLAN gap. The homelab page says nothing about alerts: the
+footer has the count, the notification centre the list.
+Any page that comes or goes leaves the others where they are: whoever is
+on `gitea` stays there when an alert starts (`App.pages` follows the page
+shown, not its position); whoever is on the page that goes lands on
+`home`. Each alert names how long it has fired ("40 min", "6 h", "3 d")
+on its name's line. Snapshots `active-alerts`, `active-alerts-stale`,
+`active-alerts-watchdog-silent`.
 
 A tap on a host row opens its last 24 h (`host` overlay): CPU, RAM and the
 hottest sensor drawn like the system trends. Each row's tap target is its
@@ -691,11 +703,12 @@ is no switch and a swipe does nothing. The same tap fetches both views
 
 One series per host each, verified 2026-12-16; `max()` keeps it one line.
 The view has no thresholds, and the homelab page shows no network state
-per host on purpose: lasting loss reaches the Alerts card as
+per host on purpose: lasting loss reaches the alerts page as
 `NetworkPacketLoss`, and lasting WLAN latency will with the alert from
 #133.
 
-Snapshots `active-homelab-disk`, `active-homelab-updates`, `active-host`
+Snapshots `active-homelab-disk`, `active-homelab-updates`,
+`active-homelab-disk-updates`, `active-host`
 (the mock's Eos history standing in for Mnemosyne's, without network
 data: no switch),
 `active-host-loading`, `active-host-views` (with the switch),
