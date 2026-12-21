@@ -1,0 +1,26 @@
+# aerc styleset for Pandora, in the palette of foot.ini (Asteria Neon).
+# aerc's built-in defaults draw selection, borders, titles and pills as
+# colour 15 on 12: in this palette near-white on light blue (1.9:1),
+# unreadable. Only those styles are set here; everything else keeps the
+# defaults (aerc-stylesets(7), DEFAULTS).
+
+# Selected tab, folder, message: white on foot's selection teal (9.5:1)
+*.selected.bg = #134E4A
+*.selected.fg = #FFFFFF
+
+# Borders use only bg: bright0, visible but quiet (3.7:1 on the background)
+border.bg = #626A8C
+
+title.bg = #134E4A
+title.fg = #FFFFFF
+msglist_pill.bg = #134E4A
+msglist_pill.fg = #FFFFFF
+selector_focused.bg = #134E4A
+selector_focused.fg = #FFFFFF
+completion_pill.bg = #134E4A
+completion_pill.fg = #FFFFFF
+
+# Marked messages: the default 15 on teal 6 is 2.1:1, the background colour
+# on it 8.3:1
+msglist_marked.bg = #00BEAA
+msglist_marked.fg = #0A0E0F

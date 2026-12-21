@@ -28,7 +28,8 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/foot/foot.ini` | `~/.config/foot/foot.ini` | Terminal; ANSI colours from the shared Konsole scheme Asteria Neon |
 | `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher |
 | `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications |
-| `dotfiles/aerc/aerc.conf` | `~/.config/aerc/aerc.conf` | Mail client: editor and viewer filters, no accounts, see "Mail (aerc)" |
+| `dotfiles/aerc/aerc.conf` | `~/.config/aerc/aerc.conf` | Mail client: styleset, editor and viewer filters, no accounts, see "Mail (aerc)" |
+| `dotfiles/aerc/stylesets/pandora` | `~/.config/aerc/stylesets/pandora` | aerc's selection, borders and titles in the palette of `foot.ini`: the built-in defaults (colour 15 on 12) are near-white on light blue there |
 | `scripts/aerc_microsoft_token.py` | — (run from the checkout) | Gets the Microsoft refresh token for aerc, see "Mail (aerc)" |
 | `dotfiles/applications/obsidian.desktop` | `~/.local/share/applications/obsidian.desktop` | Obsidian in fuzzel and as handler of `obsidian://` links, see "Obsidian" |
 | `dotfiles/applications/night-light.desktop` | `~/.local/share/applications/night-light.desktop` (linked by `install.sh`) | "Night light" in fuzzel, runs `labwc/night-light`. Fuzzel starts `Exec=` without a shell, hence `sh -c` for `$HOME` |
