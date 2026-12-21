@@ -1,0 +1,21 @@
+# WLAN relink on the WLAN Pis (Eos, Hephaestus): reactivates the WLAN
+# connection when the gateway RTT stays slow after a roam (#133), see
+# shared/scripts/wlan-relink.sh. A system unit, since `nmcli connection up`
+# needs root on the headless Pis. Copied to /etc/systemd/system/
+# (host-setup.sh), then `sudo systemctl daemon-reload && sudo systemctl
+# enable --now wlan-relink`.
+#
+# Only After=, no Requires= or PartOf=: eos-wlan-watchdog may restart
+# NetworkManager, and this unit must not stop along with it.
+[Unit]
+Description=WLAN relink after a slow roam
+After=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/wlan-relink
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

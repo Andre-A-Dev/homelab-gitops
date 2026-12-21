@@ -88,6 +88,8 @@ case "$HOST" in
       "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
       "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
       "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
+      "shared/scripts/wlan-relink.sh|/usr/local/sbin/wlan-relink"   # copy: runs as root
+      "shared/systemd/wlan-relink.service|/etc/systemd/system/wlan-relink.service"   # then sudo systemctl daemon-reload
     )
     EXECUTABLES=(
       "/usr/local/sbin/vcontrold|build from source, wiki/Viessmann-Optolink.md"
@@ -107,6 +109,7 @@ case "$HOST" in
       "hephaestus-oled.service|enabled"
       "viessmann-api.service|disabled"   # write errors, see hephaestus/README.md
       "network-health.timer|enabled"
+      "wlan-relink.service|enabled"   # shared/README.md, "wlan-relink.sh"
     )
     FILES=(
       "/etc/systemd/system/webhook.service|host-local unit, not in the repo"
@@ -350,6 +353,8 @@ case "$HOST" in
       "shared/scripts/network-health.py|/usr/local/bin/network-health"   # copy: runs as root
       "shared/systemd/network-health.service|/etc/systemd/system/network-health.service"
       "shared/systemd/network-health.timer|/etc/systemd/system/network-health.timer"
+      "shared/scripts/wlan-relink.sh|/usr/local/sbin/wlan-relink"   # copy: runs as root
+      "shared/systemd/wlan-relink.service|/etc/systemd/system/wlan-relink.service"   # then sudo systemctl daemon-reload
     )
     # Plymouth theme, one copy per file: the initramfs takes copies, so a
     # link into the home directory would be empty there.
@@ -365,6 +370,7 @@ case "$HOST" in
       "prometheus-node-exporter.service|enabled"
       "eos-wlan-watchdog.service|enabled"   # eos/README.md, "WLAN watchdog"
       "network-health.timer|enabled"
+      "wlan-relink.service|enabled"   # shared/README.md, "wlan-relink.sh"
       "getty@tty1.service|masked"      # no login text on the panel; Ctrl+Alt+F2 still gets one
     )
     USER_UNITS=(

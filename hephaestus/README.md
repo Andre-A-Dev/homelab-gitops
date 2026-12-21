@@ -159,6 +159,11 @@ the next NetworkManager activation of the connection (reboot or
 high, and `iw dev wlan0 get power_save` says off either way: the gateway RTT
 from `network-health` is the check (more in `eos/README.md`).
 
+After a roam by wpa_supplicant alone the gateway RTT is often slow again
+for another reason than power save (#133). `wlan-relink.service`
+reactivates the connection when that lasts (`shared/README.md`,
+"wlan-relink.sh").
+
 ## Key constraints
 
 - **vcontrold is single-connection.** The KW2 serial protocol cannot multiplex.

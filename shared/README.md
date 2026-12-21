@@ -10,7 +10,7 @@ uses it (or run from the checkout where noted).
 | `apticron/` | `apticron.conf`, linked on all Pis and Daidalos (`wiki/Update-Notifications.md`) |
 | `ssh/` | sshd drop-in that turns off password login, `claude-ro` keys (RUNBOOK) |
 | `webhook/` | `hooks.json` template for the pull webhook on the Pis and Daidalos |
-| `systemd/` | Units used on more than one server (`network-health.{service,timer}`), copied to `/etc/systemd/system/` |
+| `systemd/` | Units used on more than one server (`network-health.{service,timer}`, `wlan-relink.service`), copied to `/etc/systemd/system/` |
 | `networkmanager/` | `50-wifi-powersave-off.conf`: WLAN power save off on the WLAN Pis (Eos, Hephaestus), copied to `/etc/NetworkManager/conf.d/` |
 | `compose-profiles.yml` | Allowed Compose profiles per host, enforced by CI |
 
@@ -28,6 +28,7 @@ uses it (or run from the checkout where noted).
 | `setup-claude-ro.sh` | Provision the read-only user `claude-ro` from `ssh/claude-ro.keys`; run from the checkout with `sudo` | every server (RUNBOOK "Set up Claude Code read-only SSH") |
 | `network-quality.sh` | Measure a link's throughput, latency and stability toward the iperf3 server on Mnemosyne (`network-quality.conf`) | by hand, on the host under test |
 | `network-health.py` | This host's own network without a peer: gateway and internet latency/loss/jitter, DNS, WLAN radio, optional throughput | every server (timer, copied) |
+| `wlan-relink.sh` | Reactivate the WLAN connection when the gateway RTT stays slow after a roam | Eos, Hephaestus (service, copied) |
 
 ---
 
@@ -239,6 +240,43 @@ sudo install -m 755 shared/scripts/network-health.py /usr/local/bin/network-heal
 sudo install -m 644 shared/systemd/network-health.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now network-health.timer
+```
+
+---
+
+## wlan-relink.sh
+
+Keeps the WLAN Pis (Eos, Hephaestus) out of the slow state they fall into
+after a roam (#133). When wpa_supplicant reassociates on its own (mesh
+roaming, FritzBox steering), the gateway RTT often stays at 30–40 ms instead
+of ~5 ms, also in a burst of pings: replies wait for the next beacon. Power
+save is not the cause; turning it off at runtime reaches the driver and
+changes nothing. A NetworkManager activation clears it, even to the same
+BSSID.
+
+`wlan-relink.service` runs it as root and keeps it running. Every minute it
+pings the gateway 20 times, 0.2 s apart. An average above 20 ms in three
+checks in a row reactivates the active WLAN connection
+(`nmcli connection up`, a few seconds without WLAN), at most once per 30
+minutes. A check without any reply resets the count: offline is
+`eos-wlan-watchdog`'s job on Eos (`eos/README.md`). It watches the effect,
+the gateway RTT, not roam events, so it does not depend on what triggered
+the slow state.
+
+Logs: `journalctl -u wlan-relink` (slow, fast again, every reactivation and
+the RTT right after it). Test without acting:
+`sudo CHECK_INTERVAL=5 /usr/local/sbin/wlan-relink --dry-run`.
+
+**Install** (both hosts list it in `host-setup.sh`, `--apply` copies the
+files); a changed file needs the copy and a restart on both:
+
+```bash
+cd ~/homelab-infra
+sudo install -m 755 shared/scripts/wlan-relink.sh /usr/local/sbin/wlan-relink
+sudo install -m 644 shared/systemd/wlan-relink.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now wlan-relink
+sudo systemctl restart wlan-relink   # after a change
 ```
 
 ---

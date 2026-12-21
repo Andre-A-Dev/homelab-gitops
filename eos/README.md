@@ -787,6 +787,9 @@ Settled on Eos (Raspberry Pi OS 64-bit, Debian 13, kernel 6.18, Pi 4 Rev 1.5):
   on its own; from that roam on the latency is back, although
   `iw dev wlan0 get power_save` still says off. The gateway RTT from
   `network-health` shows it; `sudo nmcli connection up <profile>` clears it.
+  That slow state is not power save, and any roam can cause it, not only
+  the one after boot (#133); `wlan-relink.service` reactivates the
+  connection when it lasts (`shared/README.md`, "wlan-relink.sh").
 -  Journal: Pi OS ships `Storage=volatile`;
   `/etc/systemd/journald.conf.d/50-persistent.conf`
   (`Storage=persistent`, `SystemMaxUse=100M`) keeps the previous boot. In the

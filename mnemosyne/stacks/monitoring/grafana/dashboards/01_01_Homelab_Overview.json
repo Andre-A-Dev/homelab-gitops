@@ -18409,7 +18409,7 @@
         "spec": {
           "id": 645,
           "title": "🏠 Gateway RTT – avg",
-          "description": "Average ping RTT to the FritzBox per run (50 pings, 0.2 s apart). A WLAN host stuck at ~30–60 ms with ~110 ms peaks is in the slow power-save state (see shared/networkmanager/50-wifi-powersave-off.conf).",
+          "description": "Average ping RTT to the FritzBox per run (50 pings, 0.2 s apart). A WLAN host stuck at ~30–60 ms with ~110 ms peaks is in the slow state after a roam (#133); wlan-relink.service reactivates its connection (see shared/README.md).",
           "links": [],
           "data": {
             "kind": "QueryGroup",
