@@ -680,8 +680,10 @@ is no switch and a swipe does nothing. The same tap fetches both views
 | `signal_dbm`        | `max(network_health_wlan_signal_dbm)`, WLAN hosts only     |
 
 One series per host each, verified 2026-12-16; `max()` keeps it one line.
-The view has no thresholds: a state on the homelab page waits for the RTT
-threshold (#102, #133).
+The view has no thresholds, and the homelab page shows no network state
+per host on purpose: lasting loss reaches the Alerts card as
+`NetworkPacketLoss`, and lasting WLAN latency will with the alert from
+#133.
 
 Snapshots `active-homelab-disk`, `active-host` (the mock's Eos history
 standing in for Mnemosyne's, without network data: no switch),
