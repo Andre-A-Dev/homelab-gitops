@@ -27,5 +27,6 @@
     "claudeCode.enableNewConversationShortcut": true,
     "claudeCode.openSessionsInActiveGroup": true,
     "workbench.colorTheme": "Asteria Neon",
-    "editor.fontFamily": "'Hack', 'Droid Sans Mono', monospace"
+    "editor.fontFamily": "'Hack', 'Droid Sans Mono', monospace",
+    "git.enableSmartCommit": true
 }
