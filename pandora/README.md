@@ -10,6 +10,7 @@ workstation; this folder holds what only Pandora needs.
 | File | Target | Purpose |
 |---|---|---|
 | `dotfiles/labwc/ssh-agent-environment` | `~/.config/labwc/environment.d/ssh-agent.env` (linked by `install.sh`) | Points the desktop session at the systemd `ssh-agent` with `ksshaskpass`. No `.env` suffix in the repo: `*.env` files are treated as secrets here |
+| `dotfiles/fish/conf.d/prompt-colour.fish` | `~/.config/fish/conf.d/prompt-colour.fish` (linked by `install.sh`) | Colours `user@host` in fish's default prompt like the bash prompt from `scripts/prompt.sh` (orange, bold) |
 
 The persistent journal comes from `shared/workstations/journald/` like on
 every workstation; on Pandora it also overrides the image's
