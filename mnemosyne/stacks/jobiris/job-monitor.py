@@ -716,7 +716,7 @@ def send_ntfy_notifications(new_jobs_by_profile: dict) -> int:
     number of successfully sent notifications."""
     total = sum(len(jobs) for jobs in new_jobs_by_profile.values())
     if total == 0:
-        log.info("No new jobs found, skipping notification.")
+        log.info("No new jobs to notify, skipping notification.")
         return 0
 
     ntfy_url = os.environ.get("NTFY_URL", "https://ntfy.sh")
