@@ -29,7 +29,8 @@
     return [...places.entries()].sort((a, b) => b[1].length - a[1].length);
   }
 
-  // Titles and employers come from the job APIs: built as text nodes, never as HTML
+  // Titles and employers come from the job APIs: built as text nodes, never as HTML.
+  // A title opens the job's detail drawer (data-job, handled by the board).
   function popupFor(group) {
     const box = el('div', 'popup-box');
     for (const [place, jobs] of byPlace(group)) {
@@ -37,14 +38,11 @@
       const list = el('ul', 'popup-list');
       for (const job of jobs) {
         const item = el('li');
-        if (job.url && /^https?:\/\//.test(job.url)) {
-          const link = el('a', null, job.title);
-          link.href = job.url; link.target = '_blank'; link.rel = 'noopener';
-          link.style.color = colours[job.status] || GREY;
-          item.appendChild(link);
-        } else {
-          item.appendChild(el('strong', null, job.title));
-        }
+        const title = el('button', 'popup-job', job.title);
+        title.type = 'button';
+        title.dataset.job = job.refnr;
+        title.style.color = colours[job.status] || GREY;
+        item.appendChild(title);
         item.appendChild(el('div', 'popup-sub', `${job.company} · ${job.status}`));
         list.appendChild(item);
       }
@@ -114,6 +112,14 @@
     if (document.documentElement.getAttribute('data-view') !== 'map') return;
     if (map) map.invalidateSize(); else build();
   }
+
+  // "Auf Karte zeigen" in the drawer: centre on the job (the view is map by now)
+  document.addEventListener('jobiris:focus', (e) => {
+    show();
+    if (!map) return;
+    map.setView([e.detail.lat, e.detail.lon], Math.max(map.getZoom(), 13));
+    document.getElementById('map').scrollIntoView({ block: 'nearest' });
+  });
 
   document.addEventListener('jobiris:view', show);
   show();

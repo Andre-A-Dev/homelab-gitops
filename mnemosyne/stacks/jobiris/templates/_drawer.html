@@ -1,0 +1,68 @@
+{# Detail drawer: one for all jobs, filled from #jobs-data by the board's
+   script. Opened from a table row or a map popup. #}
+<div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+<aside class="drawer" id="drawer" aria-label="Stellendetails" hidden>
+  <div class="drawer-head">
+    <div>
+      <div class="drawer-meta" data-field="meta"></div>
+      <h2 class="drawer-title" data-field="title" tabindex="-1"></h2>
+      <div class="drawer-sub" data-field="sub"></div>
+    </div>
+    <button type="button" class="btn btn-secondary" id="drawer-close">Schließen</button>
+  </div>
+
+  <div class="drawer-flags" id="drawer-flags">
+    <span class="reminder-inline" data-field="reminder"></span>
+    <span class="ignore-badge" data-field="ignore"></span>
+  </div>
+
+  {# A status change reloads the page, which opens the drawer again (#job=) #}
+  <form method="post" class="drawer-status" id="drawer-status-form">
+    <input type="hidden" name="next" value="">
+    <label>Status
+      <select name="status" class="status">
+        {% for option in status_options %}
+        <option value="{{ option }}">{{ option }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
+
+  <dl class="drawer-facts">
+    <div><dt>Entfernung</dt><dd data-field="distance"></dd></div>
+    <div><dt>Gehalt</dt><dd data-field="salary"></dd></div>
+    <div><dt>Home-Office</dt><dd data-field="home_office"></dd></div>
+    <div><dt>Veröffentlicht</dt><dd data-field="published"></dd></div>
+    <div><dt>Tag</dt><dd data-field="tag"></dd></div>
+  </dl>
+
+  <section class="drawer-ai">
+    <div class="drawer-ai-head">
+      <span class="drawer-label">AI-Bewertung</span>
+      <span class="ai-badge" data-field="ai_score"></span>
+      <button type="button" class="btn-rate" id="drawer-rate"></button>
+    </div>
+    <p class="drawer-text" data-field="ai_summary"></p>
+  </section>
+
+  <div class="drawer-notes">
+    <label class="drawer-label" for="drawer-notes">Notizen</label>
+    <textarea id="drawer-notes" rows="5" placeholder="Eigene Notizen zur Stelle…"></textarea>
+    <div class="drawer-notes-actions">
+      <button type="button" class="btn btn-secondary" id="drawer-notes-save">Speichern</button>
+      <span class="drawer-saved" id="drawer-notes-saved" hidden>Gespeichert</span>
+      <span class="drawer-hint">Strg+Enter speichert</span>
+    </div>
+  </div>
+
+  <details class="drawer-desc" id="drawer-desc">
+    <summary class="drawer-label">Stellenbeschreibung</summary>
+    <p class="drawer-text" data-field="description"></p>
+  </details>
+
+  <div class="drawer-actions">
+    <a class="btn btn-primary" id="drawer-open-ad" target="_blank" rel="noopener">Anzeige öffnen</a>
+    <button type="button" class="btn btn-secondary" id="drawer-show-map">Auf Karte zeigen</button>
+  </div>
+</aside>
+<script id="jobs-data" type="application/json">{{ jobs|tojson }}</script>

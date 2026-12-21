@@ -90,6 +90,7 @@ stacks/jobiris/
 │   ├── _toolbar.html            # Saved views, search, filters, view switch
 │   ├── _table.html              # List view: job table, bulk action bar
 │   ├── _map.html                # Map view (Leaflet, OSM)
+│   ├── _drawer.html             # Detail drawer of one job
 │   ├── charts.html              # Charts (Chart.js)
 │   └── run.html                 # Live run output page
 ├── static/jobiris.css           # Shared tokens, base and components
@@ -176,6 +177,13 @@ Web UI at `jobiris.home` with:
   Leaflet is vendored in `static/leaflet/`; the browser loads the tiles
   from `tile.openstreetmap.org` (attribution on the map, no prefetch, as
   the OSM tile usage policy requires).
+- **Detail drawer** (`templates/_drawer.html`): a job title or row in the
+  table, a job in a map popup or in the list without coordinates opens a
+  panel from the right: status, key facts, AI rating with its reason (rate
+  or re-rate there), notes, the job description, "Anzeige öffnen" and "Auf
+  Karte zeigen". Notes save with the button, Ctrl+Enter, or when the panel
+  closes. A status change reloads the page and reopens the panel
+  (`#job=<refnr>` in the URL), unless the new status filters the job out.
 
 Caddy site:
 

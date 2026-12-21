@@ -669,9 +669,25 @@ def board():
     # Both views of the same rows: the page switches between them without a reload
     points, unplaced = map_points(rows)
 
+    # Detail drawer: what it shows of each job, handed to JS as JSON
+    jobs = {
+        row["refnr"]: {
+            "title": row["titel"], "company": row["arbeitgeber"], "place": place_name(row),
+            "url": row["url"], "found": row["first_seen"][:10], "published": row["published_at"],
+            "distance": row["distance_home"], "salary": row["salary"],
+            "home_office": row["home_office"], "tag": row["tag"], "status": row["status"],
+            "ai_score": row["ai_score"], "ai_summary": row["ai_summary"],
+            "notes": row["notes"], "description": row["description"],
+            "reminder": reminder, "ignore_match": row["ignore_match"],
+            "lat": row["lat"], "lon": row["lon"],
+        }
+        for row, reminder in rows_with_reminders
+    }
+
     return render_template(
         "board.html",
         rows=rows,
+        jobs=jobs,
         points=points,
         unplaced=unplaced,
         colours=MAP_STATUS_COLOURS,
@@ -984,6 +1000,12 @@ def job_map():
     return redirect(url_for("board", **{**request.args.to_dict(), "view": "map"}))
 
 
+def place_name(row) -> str:
+    """Place of a job; the country only outside Germany (BA rows without one are German)."""
+    land = row["land"] if row["land"] and row["land"] != "Deutschland" else ""
+    return f"{row['ort']} ({land})" if land else (row["ort"] or "—")
+
+
 def map_points(rows) -> tuple[list[dict], list[dict]]:
     """Jobs on the map: one point per distinct coordinate, plus the jobs
     without coordinates, which the map lists below it."""
@@ -991,10 +1013,9 @@ def map_points(rows) -> tuple[list[dict], list[dict]]:
     points: dict[tuple, dict] = {}
     unplaced = []
     for row in rows:
-        land = row["land"] if row["land"] and row["land"] != "Deutschland" else ""
-        place = f"{row['ort']} ({land})" if land else (row["ort"] or "—")
-        job = {"title": row["titel"], "company": row["arbeitgeber"], "place": place,
-               "status": row["status"], "url": row["url"]}
+        place = place_name(row)
+        job = {"refnr": row["refnr"], "title": row["titel"], "company": row["arbeitgeber"],
+               "place": place, "status": row["status"], "url": row["url"]}
         if row["lat"] is None or row["lon"] is None:
             unplaced.append(job)
             continue

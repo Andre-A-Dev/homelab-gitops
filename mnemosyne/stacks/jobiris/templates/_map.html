@@ -19,7 +19,7 @@
       {% for job in unplaced %}
       <li>
         <span class="dot" style="background:{{ colours.get(job.status, '#8a8a96') }}"></span>
-        {% if job.url %}<a href="{{ job.url }}" target="_blank" rel="noopener">{{ job.title }}</a>{% else %}{{ job.title }}{% endif %}
+        <button type="button" class="title-btn" data-job="{{ job.refnr }}">{{ job.title }}</button>
         <span class="sub">· {{ job.company }} · {{ job.place }} · {{ job.status }}</span>
       </li>
       {% endfor %}

@@ -37,27 +37,21 @@
   </thead>
   <tbody>
     {% for row, reminder in rows_with_reminders %}
-    {%- set row_id = loop.index -%}
-    <tr class="{{ 'new-row' if row['first_seen'][:10] == latest_date else '' }} {{ 'flag-ignore' if row['ignore_match'] else '' }} {{ 'has-reminder' if reminder else '' }}">
+    <tr data-job="{{ row['refnr'] }}" class="{{ 'new-row' if row['first_seen'][:10] == latest_date else '' }} {{ 'flag-ignore' if row['ignore_match'] else '' }} {{ 'has-reminder' if reminder else '' }}">
       <td>
         <input type="checkbox" class="row-select" value="{{ row['refnr'] }}">
       </td>
       <td data-label="Gefunden">{{ row['first_seen'][:10] }}</td>
       <td data-label="Veröffentlicht">{{ row['published_at'] or '' }}</td>
       <td data-label="Titel" class="title">
-        {% if row['url'] %}
-        <a href="{{ row['url'] }}" target="_blank" rel="noopener">{{ row['titel'] }}</a>
-        {% else %}{{ row['titel'] }}{% endif %}
+        {# Opens the detail drawer; the job ad is linked from there #}
+        <button type="button" class="title-btn" data-job="{{ row['refnr'] }}">{{ row['titel'] }}</button>
         {% if row['ignore_match'] %}
           <span class="ignore-badge" title="Soft ignore: {{ row['ignore_match'] }}">⚠ {{ row['ignore_match'] }}</span>
         {% endif %}
         {% if reminder %}
           <span class="reminder-inline">{{ reminder }}</span>
         {% endif %}
-        <br>
-        <button class="detail-toggle btn-small"
-                data-target="detail-{{ row_id }}"
-                onclick="toggleDetail(this)">▸ Notizen &amp; Details</button>
       </td>
       <td data-label="Arbeitgeber">{{ row['arbeitgeber'] }}</td>
       <td data-label="Ort">
@@ -107,47 +101,6 @@
         {% else %}
           <button class="btn-rate" onclick="triggerRating('{{ row['refnr'] }}', this)">✦ Rate</button>
         {% endif %}
-      </td>
-    </tr>
-
-    {# ---- Expandable detail row – full table width ---- #}
-    <tr id="detail-{{ row_id }}" class="detail-row" style="display:none">
-      <td colspan="12" class="detail-cell">
-        <div class="detail-inner">
-
-          {# Notes – top #}
-          <div class="notes-block">
-            <label class="notes-label">Notizen</label>
-            <textarea class="notes-input"
-                      data-refnr="{{ row['refnr'] }}"
-                      placeholder="Eigene Notizen zur Stelle…"
-                      rows="3">{{ row['notes'] or '' }}</textarea>
-            <div class="notes-actions">
-              <button class="notes-save btn-small" data-refnr="{{ row['refnr'] }}">Speichern</button>
-              <span class="notes-saved" style="display:none">✓ Gespeichert</span>
-            </div>
-          </div>
-
-          {# Description entered by hand or from EURES, only when present #}
-          {% if row['description'] %}
-          <details class="notes-block">
-            <summary class="notes-label">Stellenbeschreibung</summary>
-            <p class="description-full">{{ row['description'] }}</p>
-          </details>
-          {% endif %}
-
-          {# AI summary – bottom, only when rated #}
-          {% if row['ai_score'] and row['ai_summary'] %}
-          <div class="ai-detail-block">
-            <span class="notes-label">KI-Bewertung</span>
-            <span class="ai-badge {% if row['ai_score'] >= 7 %}ai-score-high{% elif row['ai_score'] >= 4 %}ai-score-mid{% else %}ai-score-low{% endif %}">
-              ✦ {{ row['ai_score'] }}/10
-            </span>
-            <p class="ai-summary-full">{{ row['ai_summary'] }}</p>
-          </div>
-          {% endif %}
-
-        </div>
       </td>
     </tr>
     {% endfor %}

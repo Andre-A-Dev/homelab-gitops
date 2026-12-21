@@ -111,7 +111,6 @@
     }
     .add-grid textarea { resize: vertical; }
     .add-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
-    .description-full { white-space: pre-wrap; font-size: 0.82rem; margin: 0.3rem 0 0; }
 
     /* Table */
     table {
@@ -131,8 +130,12 @@
     tr.flag-ignore   { opacity: 0.65; }
     tr.has-reminder td { border-left: 3px solid var(--reminder-fg); }
 
-    td.title a  { color: var(--accent); text-decoration: none; font-weight: 600; }
-    td.title a:hover { text-decoration: underline; }
+    .title-btn {
+      padding: 0; border: none; background: none; cursor: pointer; text-align: left;
+      color: var(--accent); font: inherit; font-weight: 600;
+    }
+    .title-btn:hover { text-decoration: underline; }
+    tbody tr[data-job] { cursor: pointer; }
 
     .osm-link   { color: var(--fg); text-decoration: none; }
     .osm-link:hover { color: var(--accent); }
@@ -378,77 +381,68 @@
     .bulk-saved { color: var(--metric-today-fg); font-weight: 600; }
 
     /* ------------------------------------------------------------------ */
-    /* Expandable detail row                                                */
+    /* Detail drawer (_drawer.html): slides in from the right, above the    */
+    /* sticky header (z-index 500)                                          */
     /* ------------------------------------------------------------------ */
-    .detail-toggle {
-      margin-top: 0.25rem;
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 0.72rem;
-      padding: 0.15rem 0.5rem;
-      border-radius: 4px;
-      cursor: pointer;
+    .drawer-backdrop {
+      position: fixed; inset: 0; z-index: 650; background: rgba(0,0,0,0.35);
     }
-    .detail-toggle:hover { color: var(--accent); border-color: var(--accent); }
-    .detail-toggle.open  { color: var(--accent); border-color: var(--accent); }
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; z-index: 700;
+      width: min(30rem, 100vw); overflow-y: auto;
+      display: flex; flex-direction: column; gap: 1rem;
+      padding: 1.1rem 1.25rem 1.5rem;
+      background: var(--bg-card); border-left: 1px solid var(--border);
+      box-shadow: -8px 0 24px rgba(0,0,0,0.25);
+      animation: drawer-in 0.18s ease-out;
+    }
+    .drawer[hidden], .drawer-backdrop[hidden] { display: none; }
+    @keyframes drawer-in { from { transform: translateX(2rem); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
 
-    .detail-row td { padding: 0; border-bottom: 2px solid var(--accent-dim); }
+    .drawer-head { display: flex; align-items: flex-start; gap: 0.8rem; }
+    .drawer-head > div { flex: 1; min-width: 0; }
+    .drawer-meta  { font-size: 0.75rem; color: var(--muted); }
+    .drawer-title { margin: 0.2rem 0 0.15rem; font-size: 1.2rem; line-height: 1.3; outline: none; }
+    .drawer-sub   { font-size: 0.88rem; color: var(--muted); }
+    .drawer-flags { display: flex; flex-direction: column; gap: 0.3rem; }
+    /* .btn, .ignore-badge etc. set their own display, which beats [hidden] */
+    .drawer [hidden] { display: none !important; }
+    .drawer-label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+    .drawer-status label { display: flex; flex-direction: column; gap: 0.3rem;
+                           font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+    .drawer-status select { padding: 0.4rem; font-size: 0.9rem; }
 
-    .detail-cell { padding: 0 !important; }
+    .drawer-facts {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.7rem 1rem; margin: 0; font-size: 0.88rem;
+    }
+    .drawer-facts dt { font-size: 0.75rem; color: var(--muted); }
+    .drawer-facts dd { margin: 0.1rem 0 0; }
 
-    .detail-inner {
-      padding: 0.8rem 1rem;
-      background: var(--bg);
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
+    .drawer-ai {
+      padding: 0.75rem 0.9rem; border: 1px solid var(--border);
+      border-radius: var(--radius); background: var(--bg);
     }
-    @media (max-width: 900px) {
-      .detail-inner { grid-template-columns: 1fr; }
-    }
+    .drawer-ai-head { display: flex; align-items: center; gap: 0.6rem; }
+    .drawer-ai-head .btn-rate { margin-left: auto; }
+    .drawer-text { margin: 0.5rem 0 0; font-size: 0.88rem; line-height: 1.5; white-space: pre-wrap; }
+    .drawer-ai .drawer-text:empty { display: none; }
 
-    .ai-detail-block { display: flex; flex-direction: column; gap: 0.4rem; }
-    .ai-summary-full {
-      margin: 0;
-      font-size: 0.85rem;
-      color: var(--muted);
-      line-height: 1.5;
+    .drawer-notes textarea {
+      width: 100%; margin-top: 0.3rem; padding: 0.5rem 0.6rem;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--bg-card); color: var(--fg);
+      font: inherit; font-size: 0.88rem; resize: vertical;
     }
+    .drawer-notes textarea:focus { outline: none; border-color: var(--accent); }
+    .drawer-notes-actions { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.4rem; }
+    .drawer-saved { font-size: 0.8rem; color: var(--metric-today-fg); font-weight: 600; }
+    .drawer-hint  { margin-left: auto; font-size: 0.75rem; color: var(--muted); }
+    .drawer-desc summary { cursor: pointer; }
+    .drawer-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; }
 
-    /* Notes */
-    .notes-block { margin-top: 0.5rem; }
-    .notes-label {
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 0.25rem;
-    }
-    .notes-input {
-      width: 100%;
-      padding: 0.4rem 0.5rem;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      background: var(--bg-card);
-      color: var(--fg);
-      font-family: inherit;
-      font-size: 0.82rem;
-      resize: vertical;
-    }
-    .notes-input:focus { outline: none; border-color: var(--accent); }
-    .notes-actions { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
-    .btn-small {
-      padding: 0.2rem 0.6rem;
-      font-size: 0.78rem;
-      border-radius: 4px;
-      border: none;
-      background: var(--accent);
-      color: #fff;
-      cursor: pointer;
-    }
-    .btn-small:hover { opacity: 0.85; }
-    .notes-saved { font-size: 0.78rem; color: #2a7a4f; font-weight: 600; }
+    tr.is-open td { background: var(--accent-dim); }
 
     .ignore-badge {
       display: inline-block; font-size: 0.7rem;
@@ -656,10 +650,16 @@
 
   {% include "_table.html" %}
   {% include "_map.html" %}
+  {% include "_drawer.html" %}
 
   <script>
+    // Per job what the detail drawer shows (_drawer.html); the rating
+    // updates it, so a drawer opened later shows the new rating too
+    const JOBS = JSON.parse(document.getElementById('jobs-data').textContent);
+
     // ------------------------------------------------------------------ //
     // AI rating – fire-and-poll, no page reload required
+    // The table cell and the drawer show the same state.
     // ------------------------------------------------------------------ //
     function scoreClass(s) {
       if (s >= 7) return 'ai-score-high';
@@ -667,64 +667,62 @@
       return 'ai-score-low';
     }
 
-    function renderRating(cell, score, summary) {
-      const refnr = cell.dataset.refnr;
-
-      // Update the compact badge in the main row
-      cell.innerHTML = `
-        <span class="ai-badge ${scoreClass(score)}">✦ ${score}/10</span>
-        <br>
-        <button class="btn-rate rerate"
-                onclick="triggerRating('${refnr}', this)">↺ Re-rate</button>`;
-
-      // Update (or create) the ai-detail-block in the corresponding detail row
-      // Find the detail row: it follows the job row and contains a notes-input
-      // with the same refnr.
-      const notesInput = document.querySelector(`.notes-input[data-refnr="${refnr}"]`);
-      if (notesInput && summary) {
-        const detailInner = notesInput.closest('.detail-inner');
-        if (detailInner) {
-          // Remove existing ai-detail-block if any, then append updated one
-          detailInner.querySelector('.ai-detail-block')?.remove();
-          const block = document.createElement('div');
-          block.className = 'ai-detail-block';
-          block.innerHTML = `
-            <span class="notes-label">KI-Bewertung</span>
-            <span class="ai-badge ${scoreClass(score)}">✦ ${score}/10</span>
-            <p class="ai-summary-full">${summary}</p>`;
-          detailInner.appendChild(block);
-        }
-      }
+    function aiCell(refnr) {
+      return document.querySelector(`.ai-cell[data-refnr="${CSS.escape(refnr)}"]`);
     }
 
-    function pollRating(refnr, cell, intervalId) {
-      fetch(`/rate/${refnr}/status`)
+    function setRatingState(refnr, text, title) {
+      const job = JOBS[refnr];
+      if (job) { job.ai_pending = text === null; job.ai_error = text; }
+      const cell = aiCell(refnr);
+      if (cell) {
+        const span = document.createElement('span');
+        span.className = 'rating-pending';
+        span.textContent = text === null ? '⏳ rating…' : text;
+        if (title) span.title = title;
+        cell.replaceChildren(span);
+      }
+      refreshDrawerRating(refnr);
+    }
+
+    function renderRating(refnr, score, summary) {
+      const job = JOBS[refnr];
+      if (job) Object.assign(job, { ai_score: score, ai_summary: summary, ai_pending: false, ai_error: null });
+      const cell = aiCell(refnr);
+      if (cell) {
+        cell.innerHTML = `
+          <span class="ai-badge ${scoreClass(score)}">✦ ${score}/10</span>
+          <br>
+          <button class="btn-rate rerate">↺ Re-rate</button>`;
+        cell.querySelector('button').addEventListener('click', () => triggerRating(refnr));
+      }
+      refreshDrawerRating(refnr);
+    }
+
+    function pollRating(refnr, intervalId) {
+      fetch(`/rate/${encodeURIComponent(refnr)}/status`)
         .then(r => r.json())
         .then(data => {
           if (data.status === 'done') {
             clearInterval(intervalId);
-            renderRating(cell, data.score, data.summary);
+            renderRating(refnr, data.score, data.summary);
           } else if (data.status === 'error') {
             clearInterval(intervalId);
-            cell.innerHTML = `<span class="rating-pending" title="${data.summary || ''}">⚠ error</span>`;
+            setRatingState(refnr, '⚠ error', data.summary || '');
           }
           // 'pending' → keep polling
         })
         .catch(() => clearInterval(intervalId));
     }
 
-    function triggerRating(refnr, el) {
-      const cell = el.closest('td');
-      cell.innerHTML = '<span class="rating-pending">⏳ rating…</span>';
-
-      fetch(`/rate/${refnr}`, { method: 'POST' })
+    function triggerRating(refnr) {
+      setRatingState(refnr, null);
+      fetch(`/rate/${encodeURIComponent(refnr)}`, { method: 'POST' })
         .then(r => {
           if (!r.ok) throw new Error(r.status);
-          const id = setInterval(() => pollRating(refnr, cell, id), 2000);
+          const id = setInterval(() => pollRating(refnr, id), 2000);
         })
-        .catch(err => {
-          cell.innerHTML = `<span class="rating-pending">⚠ ${err}</span>`;
-        });
+        .catch(err => setRatingState(refnr, `⚠ ${err}`));
     }
     // ------------------------------------------------------------------ //
     // Filter chips, popover editors, date range calendar, views            //
@@ -1106,41 +1104,151 @@
     });
 
     // ------------------------------------------------------------------ //
-    // Expandable detail row toggle                                         //
+    // Detail drawer: one panel for all jobs, filled from JOBS. Opened by  //
+    // any [data-job] element: table title and row, map popup, unplaced    //
+    // list. #job=<refnr> in the URL reopens it after a status change.     //
     // ------------------------------------------------------------------ //
-    function toggleDetail(btn) {
-      const targetId = btn.dataset.target;
-      const row = document.getElementById(targetId);
-      const open = row.style.display !== 'none';
-      row.style.display = open ? 'none' : 'table-row';
-      btn.textContent = open ? '▸ Notizen & Details' : '▾ Notizen & Details';
-      btn.classList.toggle('open', !open);
+    const drawer    = document.getElementById('drawer');
+    const backdrop  = document.getElementById('drawer-backdrop');
+    const notes     = document.getElementById('drawer-notes');
+    const notesSaved = document.getElementById('drawer-notes-saved');
+    const statusForm = document.getElementById('drawer-status-form');
+    const field = (name) => drawer.querySelector(`[data-field="${name}"]`);
+    let openRefnr = null;
+    let opener = null;
+
+    function setHash(refnr) {
+      const hash = refnr === null ? '' : '#job=' + encodeURIComponent(refnr);
+      history.replaceState(null, '', location.pathname + location.search + hash);
     }
 
-    // ------------------------------------------------------------------ //
-    // Notes: save on button click or Ctrl+Enter in textarea               //
-    // ------------------------------------------------------------------ //
-    function saveNotes(refnr) {
-      const textarea = document.querySelector(`.notes-input[data-refnr="${refnr}"]`);
-      const savedEl  = textarea?.closest('.notes-block')?.querySelector('.notes-saved');
-      if (!textarea) return;
-      fetch(`/notes/${refnr}`, {
+    function refreshDrawerRating(refnr) {
+      if (refnr !== openRefnr) return;
+      const job = JOBS[refnr];
+      const badge = field('ai_score');
+      const rate = document.getElementById('drawer-rate');
+      badge.hidden = !job.ai_score || job.ai_pending;
+      if (job.ai_score) {
+        badge.textContent = `${job.ai_score}/10`;
+        badge.className = `ai-badge ${scoreClass(job.ai_score)}`;
+      }
+      field('ai_summary').textContent = job.ai_pending ? 'Bewertung läuft…'
+        : job.ai_error ? `Fehler: ${job.ai_error}`
+        : job.ai_summary || (job.ai_score ? '' : 'Noch nicht bewertet.');
+      rate.hidden = !!job.ai_pending;
+      rate.textContent = job.ai_score ? 'Neu bewerten' : 'Bewerten';
+    }
+
+    function fillDrawer(refnr) {
+      const job = JOBS[refnr];
+      field('meta').textContent = `Gefunden ${job.found}`;
+      field('title').textContent = job.title || '—';
+      field('sub').textContent = [job.company, job.place].filter(Boolean).join(' · ');
+      for (const key of ['distance', 'salary', 'home_office', 'published', 'tag']) {
+        field(key).textContent = job[key] || '—';
+      }
+      field('reminder').textContent = job.reminder || '';
+      field('reminder').hidden = !job.reminder;
+      field('ignore').textContent = job.ignore_match ? `Soft ignore: ${job.ignore_match}` : '';
+      field('ignore').hidden = !job.ignore_match;
+      document.getElementById('drawer-flags').hidden = !job.reminder && !job.ignore_match;
+
+      statusForm.action = `/status/${encodeURIComponent(refnr)}`;
+      statusForm.elements.next.value = location.pathname + location.search + '#job=' + encodeURIComponent(refnr);
+      statusForm.elements.status.value = job.status;
+      statusForm.elements.status.className = `status status-${(job.status || '').replace(/ /g, '-')}`;
+
+      notes.value = job.notes || '';
+      notesSaved.hidden = true;
+      const desc = document.getElementById('drawer-desc');
+      field('description').textContent = job.description || '';
+      desc.hidden = !job.description;
+      desc.open = false;
+
+      const ad = document.getElementById('drawer-open-ad');
+      ad.hidden = !job.url;
+      if (job.url) ad.href = job.url;
+      document.getElementById('drawer-show-map').hidden = job.lat === null || job.lon === null;
+    }
+
+    function openDrawer(refnr, from) {
+      if (!JOBS[refnr]) return;
+      if (openRefnr !== null) saveNotes();
+      document.querySelector('tr.is-open')?.classList.remove('is-open');
+      openRefnr = refnr;
+      opener = from || null;
+      fillDrawer(refnr);
+      refreshDrawerRating(refnr);
+      drawer.hidden = false;
+      backdrop.hidden = false;
+      document.querySelector(`tr[data-job="${CSS.escape(refnr)}"]`)?.classList.add('is-open');
+      setHash(refnr);
+      field('title').focus();
+    }
+
+    function closeDrawer() {
+      if (openRefnr === null) return;
+      saveNotes();
+      drawer.hidden = true;
+      backdrop.hidden = true;
+      document.querySelector('tr.is-open')?.classList.remove('is-open');
+      openRefnr = null;
+      setHash(null);
+      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+    }
+
+    // Notes: saved by the button, Ctrl+Enter, and when the drawer closes or
+    // the status changes, if they changed
+    function saveNotes() {
+      const refnr = openRefnr;
+      const job = JOBS[refnr];
+      const value = notes.value.trim();
+      if (!job || value === (job.notes || '')) return Promise.resolve();
+      return fetch(`/notes/${encodeURIComponent(refnr)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notes: textarea.value }),
+        body: JSON.stringify({ notes: value }),
       }).then(r => {
-        if (r.ok && savedEl) {
-          savedEl.style.display = 'inline';
-          setTimeout(() => { savedEl.style.display = 'none'; }, 2000);
+        if (!r.ok) return;
+        job.notes = value;
+        if (refnr === openRefnr) {
+          notesSaved.hidden = false;
+          setTimeout(() => { notesSaved.hidden = true; }, 2000);
         }
       });
     }
 
-    document.addEventListener('click', e => {
-      if (e.target.classList.contains('notes-save')) {
-        saveNotes(e.target.dataset.refnr);
-      }
+    document.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-job]');
+      if (!target || drawer.contains(target)) return;
+      // Controls inside a row keep their own job (checkbox, status, links)
+      const control = e.target.closest('a, button, input, select, textarea, label, summary');
+      if (control && control !== target) return;
+      if (target.tagName === 'TR' && getSelection().toString()) return;  // selecting text
+      openDrawer(target.dataset.job, control || target);
     });
+
+    document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+    backdrop.addEventListener('click', closeDrawer);
+    document.getElementById('drawer-notes-save').addEventListener('click', saveNotes);
+    document.getElementById('drawer-rate').addEventListener('click', () => triggerRating(openRefnr));
+    statusForm.elements.status.addEventListener('change', () => {
+      saveNotes().finally(() => statusForm.submit());
+    });
+    document.getElementById('drawer-show-map').addEventListener('click', () => {
+      const job = JOBS[openRefnr];
+      closeDrawer();
+      document.querySelector('[data-view-set="map"]').click();
+      document.dispatchEvent(new CustomEvent('jobiris:focus', { detail: { lat: job.lat, lon: job.lon } }));
+    });
+
+    (function () {
+      const m = location.hash.match(/^#job=(.+)$/);
+      if (!m) return;
+      const refnr = decodeURIComponent(m[1]);
+      if (JOBS[refnr]) openDrawer(refnr);
+      else setHash(null);  // filtered out, e.g. by the status just set
+    })();
 
     // ------------------------------------------------------------------ //
     // Add job dialog                                                      //
@@ -1156,9 +1264,11 @@
     });
 
     document.addEventListener('keydown', e => {
-      if (e.target.classList.contains('notes-input') && e.key === 'Enter' && e.ctrlKey) {
+      if (e.target === notes && e.key === 'Enter' && e.ctrlKey) {
         e.preventDefault();
-        saveNotes(e.target.dataset.refnr);
+        saveNotes();
+      } else if (e.key === 'Escape' && openRefnr !== null && !addDialog.open) {
+        closeDrawer();
       }
     });
   </script>
