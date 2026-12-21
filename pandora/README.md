@@ -14,7 +14,7 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/fish/conf.d/fastfetch-greeting.fish` | `~/.config/fish/conf.d/fastfetch-greeting.fish` (linked by `install.sh`) | Local sessions only: fastfetch with the shared config (Asteria logo) in the first terminal of a login session, no greeting in later ones. Needs the `fastfetch` package |
 | `dotfiles/labwc/autostart` | `~/.config/labwc/autostart` | Starts kanshi, swaybg, waybar, dunst and the XDG autostart entries, see "Desktop" |
 | `dotfiles/labwc/environment` | `~/.config/labwc/environment` | Environment of the session, carried over from the Pi session, see "Desktop" |
-| `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Default keybinds plus the uConsole volume and brightness keys, `Super+Enter` or `Ctrl+Alt+T` foot, `Super+Space` or `Ctrl+Alt+Space` fuzzel, `Super+B` or `Ctrl+Alt+B` shows or hides the bar, `Super+S` or `Ctrl+Alt+S` speaks time and battery (Super is `Fn+Alt` on the uConsole); fonts, no corner radius |
+| `dotfiles/labwc/rc.xml` | `~/.config/labwc/rc.xml` | Keybinds (see "Keybinds"), every normal window opens maximized, the bar popups' placement; fonts, no corner radius |
 | `dotfiles/labwc/speak-status` | `~/.config/labwc/speak-status` (linked by `install.sh`) | Speaks the time and the battery level in English with espeak-ng; a second press stops it, `--print` prints the sentence instead. Problems show up as a notification. Needs the `espeak-ng` package |
 | `dotfiles/labwc/speak-status.conf` | `~/.config/labwc/speak-status.conf` (linked by `install.sh`) | Voice (`SPEAK_VOICE`) and speed (`SPEAK_SPEED`) of `speak-status`; takes effect with the next key press |
 | `dotfiles/labwc/themerc-override` | `~/.config/labwc/themerc-override` | Window borders, titlebars, menus and window switcher in the palette |
@@ -148,6 +148,37 @@ for `rpd-wayland` only); the volume and brightness keys work.
 Rollback, over `ssh pandora`: set both LightDM lines back to `rpd-labwc` and
 restart LightDM. The Pi session merges `~/.config/labwc` in, so for its old
 look also move the labwc and kanshi files from `~/.dotfiles-backup/` back.
+
+## Keybinds
+
+One window per screen: every normal window opens maximized (window rule in
+`rc.xml`), `Alt+Tab` switches between them. Dialogs keep their size, the bar
+popups their place. Super is `Fn+Alt` on the uConsole, so most Super keys
+have a `Ctrl+Alt` twin. `Fn+Space` belongs to the keyboard itself
+(backlight).
+
+| Keys | Action | Source |
+|---|---|---|
+| `Alt+Tab`, `Alt+Shift+Tab` | Next, previous window | Labwc default |
+| `Super+A` or `Ctrl+Alt+↑` | Maximize on or off | Default, own twin |
+| `Super+←/→/↑/↓` | Window to a half of the screen | Labwc default |
+| `Super+D` | Show the desktop on or off | Labwc default |
+| `Alt+F4` or `Ctrl+Alt+Q` | Close the window | Default, own twin |
+| `Alt+Space` | Window menu | Labwc default |
+| `Ctrl+←/→` | Previous, next desktop (4) | Own, from the Pi desktop |
+| `Super+Enter` or `Ctrl+Alt+T` | foot | Own |
+| `Super+Space` or `Ctrl+Alt+Space` | fuzzel | Own |
+| `Super+B` or `Ctrl+Alt+B` | Show or hide the bar | Own |
+| `Super+S` or `Ctrl+Alt+S` | Speak time and battery, again: stop | Own |
+| Volume, brightness keys | `wpctl`, `brightnessctl` with Rex's OSD scripts | Own, from the Pi desktop |
+| Right click on the desktop | Menu (`menu.xml`) | Own |
+
+`<default />` in `rc.xml` loads the Labwc defaults (labwc-config(5)); an own
+keybind on the same keys replaces the default (`Super+Enter` starts foot, not
+`lab-sensible-terminal`). The window switcher keeps the default look.
+
+After a change to `rc.xml`: `labwc --reconfigure` in the session, or over
+SSH `pkill -HUP -x labwc`.
 
 ## Boot splash
 
