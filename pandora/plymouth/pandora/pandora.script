@@ -1,0 +1,363 @@
+# Pandora boot splash, Plymouth script theme in the desktop's look (#161):
+# teal on graphite, JetBrains Mono, 50 px grid. Boot: wordmark with one short
+# glitch, hairline progress, the last boot step systemd reported (a hang
+# shows where it hangs), battery and WLAN. Shutdown/reboot: a fixed line,
+# battery and uptime. Battery, WLAN and uptime come from splash-info as
+# status messages with a "pandora:" prefix. Layout in the coordinates of the
+# 1280x720 mock, scaled to the window. Background: render_background.py.
+# Setup and test: pandora/README.md, "Boot splash".
+
+Window.SetBackgroundTopColor(0.043, 0.063, 0.067);      # #0B1011
+Window.SetBackgroundBottomColor(0.043, 0.063, 0.067);
+
+# "boot", or "shutdown"/"reboot" when Plymouth shows the splash going down:
+# then a fixed line, no progress, and the units systemd reports (now being
+# stopped) are ignored.
+mode = Plymouth.GetMode();
+booting = (mode != "shutdown" && mode != "reboot");
+
+# The mock's 1280x720 frame, scaled to fit and centred in the window.
+s = Math.Min(Window.GetWidth() / 1280, Window.GetHeight() / 720);
+ox = Window.GetX() + (Window.GetWidth() - 1280 * s) / 2;
+oy = Window.GetY() + (Window.GetHeight() - 720 * s) / 2;
+
+teal.r = 0.176;  teal.g = 0.831;  teal.b = 0.749;       # #2DD4BF
+ink.r = 0.843;   ink.g = 0.878;   ink.b = 0.871;        # #D7E0DE text
+muted.r = 0.541; muted.g = 0.604; muted.b = 0.596;      # #8A9A98
+red.r = 0.949;   red.g = 0.408;   red.b = 0.357;        # #F2685B
+dark.r = 0.075;  dark.g = 0.306;  dark.b = 0.290;       # #134E4A glitch copy
+
+#----------------------------------------- Text helpers ----------------------
+
+# Sizes in mock pixels; pango takes "px" (a bare number would be points).
+fun font (size, bold)
+  {
+    px = Math.Int(size * global.s + 0.5);
+    if (bold)
+      return "JetBrains Mono Bold " + px + "px";
+    return "JetBrains Mono " + px + "px";
+  }
+
+fun text (str, colour, size, bold)
+  {
+    return Image.Text(str, colour.r, colour.g, colour.b, 1, font(size, bold));
+  }
+
+# A line of differently coloured segments: set part[name].image[0..count-1]
+# with seg(), then place() lines them up. x is the left edge (align 0), the
+# centre (0.5) or the right edge (1); top is the image's top edge. Mock
+# pixels in both.
+fun seg (name, i, str, colour, size, bold)
+  {
+    global.part[name].image[i] = text(str, colour, size, bold);
+  }
+
+fun measure (name, count)
+  {
+    width = 0;
+    for (i = 0; i < count; i++)
+      width += global.part[name].image[i].GetWidth();
+    return width;
+  }
+
+fun place (name, count, x, top, align)
+  {
+    x = global.ox + x * global.s - measure(name, count) * align;
+    for (i = 0; i < count; i++)
+      {
+        if (!global.part[name].sprite[i])
+          global.part[name].sprite[i] = Sprite();
+        global.part[name].sprite[i].SetImage(global.part[name].image[i]);
+        global.part[name].sprite[i].SetPosition(x, global.oy + top * global.s, 10);
+        global.part[name].sprite[i].SetOpacity(1);
+        x += global.part[name].image[i].GetWidth();
+      }
+    for (i = count; global.part[name].sprite[i]; i++)
+      global.part[name].sprite[i].SetOpacity(0);
+  }
+
+# Letter-spaced text, centred on x (CSS letter-spacing, the trailing space
+# trimmed): Image.Text has no tracking, so one sprite per character.
+# CharAt counts bytes, so the text is ASCII; "*" stands for "·" and "~" for
+# "…". JetBrains Mono is monospaced: every character advances like "M".
+wide["*"] = "·";
+wide["~"] = "…";
+
+fun tracked (name, str, colour, size, bold, tracking, x, top, z)
+  {
+    pitch = text("M", colour, size, bold).GetWidth() + tracking * size * global.s;
+    count = String(str).Length();
+    left = global.ox + x * global.s - (count * pitch - tracking * size * global.s) / 2;
+    for (i = 0; i < count; i++)
+      {
+        char = String(str).CharAt(i);
+        if (global.wide[char])
+          char = global.wide[char];
+        global.part[name].x[i] = left + i * pitch;
+        if (char != " ")
+          {
+            global.part[name].sprite[i] = Sprite(text(char, colour, size, bold));
+            global.part[name].sprite[i].SetPosition(global.part[name].x[i], global.oy + top * global.s, z);
+          }
+      }
+    global.part[name].count = count;
+  }
+
+#----------------------------------------- Frame -----------------------------
+
+image = Image("background.png");
+backdrop.sprite = Sprite(image.Scale(1280 * s, 720 * s));
+backdrop.sprite.SetPosition(ox, oy, 0);
+
+# Image tops: a JetBrains Mono line is 1.32 em high, so a CSS line box of
+# normal height starts at the image's top; the wordmark's line-height 1
+# box starts 0.16 em below it.
+tracked("mark", "PANDORA", teal, 88, 1, 0.3, 640, 182, 10);
+tracked("ghost-dark", "PANDORA", dark, 88, 1, 0.3, 640, 182, 9);
+tracked("ghost-light", "PANDORA", ink, 88, 1, 0.3, 640, 182, 8);
+tracked("subline", "uConsole * CM5 * Debian 13", muted, 22, 0, 0.18, 640, 302, 10);
+
+#----------------------------------------- Progress line ---------------------
+
+track.image = Image("line-track.png");
+track.width = 560 * s;
+track.sprite = Sprite(track.image.Scale(track.width, 3 * s));
+track.sprite.SetPosition(ox + 360 * s, oy + 395 * s, 10);
+if (!booting)
+  track.sprite.SetOpacity(0);
+
+fill.image = Image("line-fill.png");
+fill.width = 0;
+fill.sprite = Sprite();
+fill.sprite.SetPosition(ox + 360 * s, oy + 395 * s, 11);
+
+fun progress_callback (duration, progress)
+  {
+    width = Math.Int(track.width * progress);
+    if (width < 1)
+      width = 1;
+    if (booting && width != global.fill.width)
+      {
+        global.fill.width = width;
+        fill.sprite.SetImage(fill.image.Scale(width, 3 * global.s));
+      }
+  }
+
+Plymouth.SetBootProgressFunction(progress_callback);
+
+#----------------------------------------- Status line -----------------------
+
+# Units systemd reports while starting them, mapped to a few steps. Units
+# not listed keep the last step on screen.
+step["systemd-remount-fs.service"] = "Checking storage";
+step["systemd-udev-trigger.service"] = "Finding devices";
+step["NetworkManager.service"] = "Starting network";
+step["NetworkManager-wait-online.service"] = "Connecting to WLAN";
+step["tailscaled.service"] = "Starting Tailscale";
+step["lightdm.service"] = "Starting desktop";
+
+fun show_status (str)
+  {
+    seg("status", 0, "›", teal, 26, 0);
+    seg("status", 1, "  " + str, ink, 26, 0);
+    place("status", 2, 640, 420, 0.5);
+  }
+
+if (booting)
+  show_status("Starting");
+else if (mode == "reboot")
+  tracked("down", "Restarting~", ink, 30, 0, 0.06, 640, 398, 10);
+else
+  tracked("down", "Shutting down~", ink, 30, 0, 0.06, 640, 398, 10);
+
+#----------------------------------------- Bottom row ------------------------
+
+# Battery left, WLAN (boot) or uptime (shutdown) in the middle, the Esc hint
+# right; 96 px from the sides, as CSS justify-content: space-between.
+# Placeholders until splash-info reports a value.
+bat.known = 0;
+net.known = 0;
+up.known = 0;
+
+digit["0"] = 0; digit["1"] = 1; digit["2"] = 2; digit["3"] = 3; digit["4"] = 4;
+digit["5"] = 5; digit["6"] = 6; digit["7"] = 7; digit["8"] = 8; digit["9"] = 9;
+
+fun number (str)
+  {
+    value = 0;
+    for (i = 0; i < String(str).Length(); i++)
+      value = value * 10 + global.digit[String(str).CharAt(i)];
+    return value;
+  }
+
+# Index of the first ":" in str, or -1.
+fun colon (str)
+  {
+    for (i = 0; i < String(str).Length(); i++)
+      if (String(str).CharAt(i) == ":")
+        return i;
+    return -1;
+  }
+
+fun show_row ()
+  {
+    # Battery: the state only while it charges or is full (boot), red and
+    # bold below 15 %.
+    seg("bat", 0, "BAT", muted, 24, 0);
+    count = 2;
+    if (!bat.known)
+      seg("bat", 1, "  –", muted, 24, 0);
+    else if (bat.low && bat.state != "charging")
+      seg("bat", 1, "  " + bat.pct + " % · low", red, 24, 1);
+    else
+      {
+        if (bat.low)
+          seg("bat", 1, "  " + bat.pct + " %", red, 24, 1);
+        else
+          seg("bat", 1, "  " + bat.pct + " %", ink, 24, 0);
+        if (booting && (bat.state == "charging" || bat.state == "full"))
+          {
+            seg("bat", 2, " · ", muted, 24, 0);
+            seg("bat", 3, bat.state, teal, 24, 0);
+            count = 4;
+          }
+      }
+
+    middle = 2;
+    if (booting)
+      {
+        seg("mid", 0, "WLAN", muted, 24, 0);
+        if (!net.known)
+          seg("mid", 1, "  waiting…", muted, 24, 0);
+        else
+          {
+            seg("mid", 1, "  " + net.ssid, ink, 24, 0);
+            seg("mid", 2, " · ", muted, 24, 0);
+            seg("mid", 3, net.ip, ink, 24, 0);
+            middle = 4;
+          }
+      }
+    else
+      {
+        seg("mid", 0, "up", muted, 24, 0);
+        if (!up.known)
+          seg("mid", 1, "  –", muted, 24, 0);
+        else
+          seg("mid", 1, "  " + up.text, ink, 24, 0);
+      }
+
+    seg("esc", 0, "Esc  boot log", muted, 20, 0);
+
+    # Row tops: the 24 px texts' line box starts at 624; the 20 px hint
+    # shares their baseline (ascent 1.02 em).
+    place("bat", count, 96, 624, 0);
+    place("esc", 1, 1184, 624 + 1.02 * (24 - 20), 1);
+    gap = (1088 * global.s - measure("bat", count) - measure("mid", middle) - measure("esc", 1)) / 2;
+    place("mid", middle, 96 + (measure("bat", count) + gap) / global.s, 624, 0);
+  }
+
+show_row();
+
+#----------------------------------------- Messages --------------------------
+
+# "pandora:bat:<pct>:<state>", "pandora:net:<ip>:<ssid>" (SSID last, may
+# hold ":"), "pandora:up:<text>" from splash-info; anything else is a unit.
+fun info (msg)
+  {
+    split = colon(msg);
+    if (split < 0)
+      return 0;
+    kind = String(msg).SubString(0, split);
+    rest = String(msg).SubString(split + 1, String(msg).Length());
+    split = colon(rest);
+    if (kind == "bat" && split > 0)
+      {
+        global.bat.pct = String(rest).SubString(0, split);
+        global.bat.state = String(rest).SubString(split + 1, String(rest).Length());
+        global.bat.low = (number(global.bat.pct) < 15);
+        global.bat.known = 1;
+      }
+    else if (kind == "net" && split > 0 && booting)
+      {
+        global.net.ip = String(rest).SubString(0, split);
+        ssid = String(rest).SubString(split + 1, String(rest).Length());
+        # Long SSIDs would run into the Esc hint. Cut in bytes: a cut
+        # inside a multi-byte character can garble its last character.
+        if (String(ssid).Length() > 24)
+          ssid = String(ssid).SubString(0, 23) + "…";
+        global.net.ssid = ssid;
+        global.net.known = 1;
+      }
+    else if (kind == "up" && !booting)
+      {
+        global.up.text = rest;
+        global.up.known = 1;
+      }
+    else
+      return 0;
+    show_row();
+  }
+
+fun status_callback (str)
+  {
+    if (String(str).SubString(0, 8) == "pandora:")
+      info(String(str).SubString(8, String(str).Length()));
+    else if (booting && step[str])
+      show_status(step[str]);
+  }
+
+Plymouth.SetUpdateStatusFunction(status_callback);
+
+#----------------------------------------- Glitch ----------------------------
+
+# Once, when the wordmark appears: for 18 frames (0.36 s at 50 Hz) a dark
+# teal and a light copy jump a few px left and right behind it and flicker,
+# then hide. Offsets in mock px.
+gd[0] = -6;  gl[0] = 5;   od[0] = 0.9;  ol[0] = 0.5;
+gd[1] = -6;  gl[1] = 5;   od[1] = 0.6;  ol[1] = 0.3;
+gd[2] = 4;   gl[2] = -4;  od[2] = 0.9;  ol[2] = 0.6;
+gd[3] = 4;   gl[3] = -4;  od[3] = 0.4;  ol[3] = 0.2;
+gd[4] = 0;   gl[4] = 0;   od[4] = 0;    ol[4] = 0;
+gd[5] = -3;  gl[5] = 3;   od[5] = 0.8;  ol[5] = 0.4;
+gd[6] = -3;  gl[6] = 3;   od[6] = 0.5;  ol[6] = 0.2;
+gd[7] = 6;   gl[7] = -6;  od[7] = 0.9;  ol[7] = 0.5;
+gd[8] = 6;   gl[8] = -6;  od[8] = 0.3;  ol[8] = 0.2;
+gd[9] = 0;   gl[9] = 0;   od[9] = 0;    ol[9] = 0;
+gd[10] = -2; gl[10] = 2;  od[10] = 0.6; ol[10] = 0.3;
+gd[11] = -2; gl[11] = 2;  od[11] = 0.3; ol[11] = 0.1;
+gd[12] = 3;  gl[12] = -3; od[12] = 0.5; ol[12] = 0.2;
+gd[13] = 0;  gl[13] = 0;  od[13] = 0;   ol[13] = 0;
+gd[14] = 0;  gl[14] = 0;  od[14] = 0;   ol[14] = 0;
+gd[15] = -1; gl[15] = 1;  od[15] = 0.3; ol[15] = 0.1;
+gd[16] = 0;  gl[16] = 0;  od[16] = 0;   ol[16] = 0;
+gd[17] = 0;  gl[17] = 0;  od[17] = 0;   ol[17] = 0;
+glitch_frames = 18;
+
+fun ghost (name, dx, opacity)
+  {
+    for (i = 0; i < global.part[name].count; i++)
+      if (global.part[name].sprite[i])
+        {
+          global.part[name].sprite[i].SetX(global.part[name].x[i] + dx * global.s);
+          global.part[name].sprite[i].SetOpacity(opacity);
+        }
+  }
+
+frame = 0;
+
+fun refresh_callback ()
+  {
+    if (global.frame < glitch_frames)
+      {
+        ghost("ghost-dark", gd[global.frame], od[global.frame]);
+        ghost("ghost-light", gl[global.frame], ol[global.frame]);
+      }
+    else if (global.frame == glitch_frames)
+      {
+        ghost("ghost-dark", 0, 0);
+        ghost("ghost-light", 0, 0);
+      }
+    global.frame++;
+  }
+
+Plymouth.SetRefreshFunction(refresh_callback);

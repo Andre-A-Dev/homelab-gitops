@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=pandora
+Description=Pandora boot splash: the desktop's teal on graphite, with battery, WLAN and the current boot step
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/pandora
+ScriptFile=/usr/share/plymouth/themes/pandora/pandora.script

@@ -1,0 +1,93 @@
+#!/bin/sh
+# Reports battery, WLAN and uptime to the Pandora boot splash
+# (pandora/plymouth/pandora/pandora.script) as Plymouth status messages:
+#   pandora:bat:<percent>:<state>   state = sysfs status, lower case
+#   pandora:net:<ipv4>:<ssid>       SSID last: it may contain ':'
+#   pandora:up:<text>               uptime, e.g. "3 h 12 min"
+#
+#   splash-info boot       every second until Plymouth quits, at most
+#                          SPLASH_MAX rounds; sends a value when it changed
+#   splash-info shutdown   battery and uptime, once
+#
+# Installed as /usr/local/sbin/pandora-splash-info, started by
+# pandora-splash-info.service and pandora-splash-shutdown.service. It only
+# reports: nothing waits for it, and without Plymouth it exits 0 at once.
+# A missing value leaves its slot at the placeholder. The SPLASH_* variables
+# exist for test_splash_info.sh.
+set -u
+
+bat_dir=${SPLASH_BAT_DIR:-/sys/class/power_supply/axp20x-battery}
+uptime_file=${SPLASH_UPTIME:-/proc/uptime}
+max=${SPLASH_MAX:-120}
+
+# Plymouth gone between the ping and the update: nothing left to report.
+send() {
+  plymouth update --status="pandora:$1" || exit 0
+}
+
+# "<percent>:<state>", or fails when the battery node is missing or empty.
+battery() {
+  [ -r "$bat_dir/capacity" ] && [ -r "$bat_dir/status" ] || return 1
+  read -r capacity < "$bat_dir/capacity" || return 1
+  read -r state < "$bat_dir/status" || return 1
+  case $capacity in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  printf '%s:%s\n' "$capacity" "$(printf '%s' "$state" | tr '[:upper:]' '[:lower:]')"
+}
+
+# "<ipv4>:<ssid>" of the active WLAN, or fails while there is none yet.
+# nmcli fails until NetworkManager runs; that is "no value yet", not an
+# error, so its stderr is dropped instead of filling the journal once a
+# second. -e no keeps ':' in the SSID unescaped; --rescan no, so the poll
+# never triggers a scan while the WLAN connects.
+network() {
+  ssid=$(nmcli -t -e no -f ACTIVE,SSID device wifi list --rescan no 2>/dev/null |
+    sed -n 's/^yes://p' | head -n 1)
+  [ -n "$ssid" ] || return 1
+  dev=$(nmcli -t -e no -f DEVICE,TYPE device 2>/dev/null | sed -n 's/:wifi$//p' | head -n 1)
+  [ -n "$dev" ] || return 1
+  ip=$(ip -4 -o addr show dev "$dev" scope global | awk '{ split($4, a, "/"); print a[1]; exit }')
+  [ -n "$ip" ] || return 1
+  printf '%s:%s\n' "$ip" "$ssid"
+}
+
+uptime_text() {
+  read -r seconds _ < "$uptime_file" || return 1
+  seconds=${seconds%%.*}
+  hours=$((seconds / 3600))
+  minutes=$((seconds % 3600 / 60))
+  if [ "$hours" -gt 0 ]; then
+    echo "$hours h $minutes min"
+  else
+    echo "$minutes min"
+  fi
+}
+
+case ${1:-} in
+  boot)
+    last_bat='' last_net='' round=0
+    while [ "$round" -lt "$max" ] && plymouth --ping; do
+      if value=$(battery) && [ "$value" != "$last_bat" ]; then
+        send "bat:$value"
+        last_bat=$value
+      fi
+      if value=$(network) && [ "$value" != "$last_net" ]; then
+        send "net:$value"
+        last_net=$value
+      fi
+      round=$((round + 1))
+      sleep 1
+    done
+    ;;
+  shutdown)
+    plymouth --ping || exit 0
+    if value=$(battery); then send "bat:$value"; fi
+    if value=$(uptime_text); then send "up:$value"; fi
+    ;;
+  *)
+    echo "usage: ${0##*/} boot|shutdown" >&2
+    exit 2
+    ;;
+esac
+exit 0

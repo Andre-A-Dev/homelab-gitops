@@ -25,6 +25,12 @@ workstation; this folder holds what only Pandora needs.
 | `dotfiles/fuzzel/fuzzel.ini` | `~/.config/fuzzel/fuzzel.ini` | Launcher |
 | `dotfiles/dunst/dunstrc` | `~/.config/dunst/dunstrc` | Notifications |
 | `dotfiles/background/grid.png` | `~/.local/share/backgrounds/pandora-grid.png` | 40x40 background tile: graphite with a faint teal grid line |
+| `plymouth/pandora/` | `/usr/share/plymouth/themes/pandora/` (copied) | Boot and shutdown splash, Plymouth script theme, see "Boot splash" |
+| `plymouth/render_background.py` | — | Writes the theme's `background.png` and progress line PNGs (standard library); `test_render_background.py` checks them |
+| `plymouth/splash-info` | `/usr/local/sbin/pandora-splash-info` (copied) | Reports battery, WLAN and uptime to the splash; `test_splash_info.sh` tests it with stubs |
+| `plymouth/initramfs-hook` | `/etc/initramfs-tools/hooks/pandora-splash` (copied) | Copies JetBrains Mono into the initramfs |
+| `plymouth/plymouthd.conf` | `/etc/plymouth/plymouthd.conf` (copied, a conffile) | Selects the theme |
+| `systemd/pandora-splash-info.service`, `systemd/pandora-splash-shutdown.service` | `/etc/systemd/system/` (copied) | Start `splash-info` at boot and at shutdown |
 
 The persistent journal comes from `shared/workstations/journald/` like on
 every workstation; on Pandora it also overrides the image's
@@ -140,6 +146,92 @@ for `rpd-wayland` only); the volume and brightness keys work.
 Rollback, over `ssh pandora`: set both LightDM lines back to `rpd-labwc` and
 restart LightDM. The Pi session merges `~/.config/labwc` in, so for its old
 look also move the labwc and kanshi files from `~/.dotfiles-backup/` back.
+
+## Boot splash
+
+Own Plymouth theme `pandora` in the desktop's look (#162) instead of Rex's
+`clockworkpi` theme. Boot: wordmark with one short glitch, progress line,
+the current boot step (a hang shows where it hangs), battery, and WLAN
+SSID · IPv4 once connected. Shutdown and reboot: a fixed line, battery and
+uptime. `Esc` switches to the boot log, as with every Plymouth theme.
+
+- The theme draws all text with `Image.Text` in JetBrains Mono through
+  `label-pango`, sizes in `px` (a bare number means points). Debian's
+  plymouth hook copies only the `fc-match` default fonts into the
+  initramfs, so `initramfs-hook` adds JetBrains Mono Regular and Bold.
+- `splash-info` sends `pandora:bat:<pct>:<state>`,
+  `pandora:net:<ip>:<ssid>` (SSID last, it may contain `:`) and
+  `pandora:up:<text>` as status messages; the theme treats every other
+  status as a unit name. It ends when Plymouth quits, after 120 s at the
+  latest. No unit is ordered after its two units, so neither delays boot
+  or shutdown; a missing value stays at its placeholder.
+- The status line maps units to steps in `pandora.script` (`step[...]`);
+  unlisted units keep the last step.
+- Layout and colours follow the approved mock (linked in #162).
+  `background.png` holds the grid, the corner brackets and the rule above
+  the bottom row; after changing it run
+  `pandora/plymouth/render_background.py` and commit the PNGs.
+
+Tests, on any machine:
+
+```bash
+python3 pandora/plymouth/test_render_background.py
+sh pandora/plymouth/test_splash_info.sh
+```
+
+Install (by hand until `host-setup.sh` has a `pandora)` branch, #149). Needs
+`fonts-jetbrains-mono` (see "Desktop") and `plymouth-label` (in the
+image). `/etc/plymouth/plymouthd.conf` is a conffile of `plymouth`: copy
+it, never link it; dpkg keeps a changed copy across upgrades.
+
+```bash
+cd ~/Projects/Gitea/homelab-infra/pandora
+sudo cp -r plymouth/pandora /usr/share/plymouth/themes/
+sudo install -m 755 plymouth/splash-info /usr/local/sbin/pandora-splash-info
+sudo install -m 755 plymouth/initramfs-hook /etc/initramfs-tools/hooks/pandora-splash
+sudo cp systemd/pandora-splash-info.service systemd/pandora-splash-shutdown.service /etc/systemd/system/
+sudo cp plymouth/plymouthd.conf /etc/plymouth/plymouthd.conf
+sudo systemctl daemon-reload
+sudo systemctl enable pandora-splash-info pandora-splash-shutdown
+sudo update-initramfs -u
+lsinitramfs /boot/firmware/initramfs_2712 | grep -i -e jetbrains -e themes/pandora
+sudo reboot
+```
+
+The initramfs holds a copy of the theme: after changing `plymouth/pandora/`,
+`plymouthd.conf` or the hook, copy again and run `update-initramfs -u`.
+`splash-info` and the units are read from the root file system.
+
+Test without a reboot, as root over SSH (stopping LightDM ends the desktop
+session; plymouthd started by hand reads the theme from the root file
+system, not from the initramfs):
+
+```bash
+systemctl stop lightdm
+plymouthd --debug --debug-file=/tmp/plymouth.log && plymouth show-splash
+plymouth update --status=pandora:bat:12:discharging
+plymouth update --status=pandora:net:192.168.1.x:home-5G
+plymouth update --status=NetworkManager-wait-online.service
+plymouth quit
+plymouthd --mode=shutdown --debug --debug-file=/tmp/plymouth.log && plymouth show-splash
+plymouth update --status=pandora:up:3 h 12 min
+plymouth quit
+systemctl start lightdm
+grep -iE "script|error" /tmp/plymouth.log | tail
+```
+
+Run the lines one by one: each `update` changes the screen.
+
+Rollback to Rex's theme:
+
+```bash
+sudo sed -i 's/^Theme=pandora$/Theme=clockworkpi/' /etc/plymouth/plymouthd.conf
+sudo systemctl disable pandora-splash-info pandora-splash-shutdown
+sudo update-initramfs -u
+```
+
+To remove it completely, also delete the copied files from the table under
+"Files" and run `update-initramfs -u` once more.
 
 ## Image leftovers
 

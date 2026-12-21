@@ -1,0 +1,40 @@
+#!/bin/sh
+# initramfs-tools hook for the Pandora boot splash: copies JetBrains Mono
+# (fonts-jetbrains-mono) into the initramfs. Debian's plymouth hook copies
+# only the fc-match default and monospace fonts, so without this the splash
+# shown from the initramfs falls back to them. Copied to
+# /etc/initramfs-tools/hooks/pandora-splash (root, executable); setup in
+# pandora/README.md, "Boot splash".
+#
+# Regular and Bold are the only weights pandora.script uses. A missing font
+# is reported but does not fail the build: an aborted update-initramfs
+# during a kernel upgrade can leave the system unbootable, a missing font
+# only changes the splash's typeface.
+PREREQ="plymouth"
+
+prereqs() {
+  echo "$PREREQ"
+}
+
+case ${1:-} in
+  prereqs)
+    prereqs
+    exit 0
+    ;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+
+fonts=/usr/share/fonts/truetype/jetbrains-mono
+for weight in Regular Bold; do
+  font="$fonts/JetBrainsMono-$weight.ttf"
+  if [ -f "$font" ]; then
+    # copy_file returns 1 when the file is already in the initramfs: fine.
+    copy_file font "$font" || true
+  else
+    echo "W: pandora-splash: $font missing, splash falls back to the default font (apt install fonts-jetbrains-mono)" >&2
+  fi
+done
+
+# The plymouth hook built the font cache before these files existed.
+fc-cache -f -s -y "$DESTDIR"

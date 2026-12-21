@@ -1,0 +1,20 @@
+# Reports battery and uptime to the shutdown and reboot splash
+# (pandora/plymouth/splash-info, pandora/README.md "Boot splash"). Installed
+# with pandora-splash-info.service.
+#
+# A start job inside the shutdown transaction, after the splash is up.
+# Nothing is ordered after it, so it never delays the shutdown; without
+# Plymouth the helper exits 0 at once. The timeout only guards against a
+# hung plymouth client.
+[Unit]
+Description=Pandora shutdown splash info
+DefaultDependencies=no
+After=plymouth-poweroff.service plymouth-reboot.service plymouth-halt.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pandora-splash-info shutdown
+TimeoutStartSec=10s
+
+[Install]
+WantedBy=poweroff.target reboot.target halt.target

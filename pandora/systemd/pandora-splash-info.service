@@ -1,0 +1,24 @@
+# Reports battery and WLAN to the boot splash while Plymouth shows it
+# (pandora/plymouth/splash-info, pandora/README.md "Boot splash"). Copied to
+# /etc/systemd/system/, then `sudo systemctl daemon-reload && sudo systemctl
+# enable pandora-splash-info pandora-splash-shutdown`.
+#
+# Only reports: early (DefaultDependencies=no, right after Plymouth and the
+# udev trigger, so the battery shows before the root fsck), and no unit is
+# ordered after it, so it never delays the boot. The helper ends when
+# Plymouth quits, after 120 s at the latest. Stopped at once on a shutdown
+# within that time, so it never reports into the shutdown splash.
+[Unit]
+Description=Pandora boot splash info
+DefaultDependencies=no
+After=plymouth-start.service systemd-udev-trigger.service
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionPathExists=/run/plymouth/pid
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/pandora-splash-info boot
+
+[Install]
+WantedBy=sysinit.target
