@@ -23,6 +23,7 @@ All files are linked into place by [`../install.sh`](../README.md#installsh).
 | [`prusaslicer/print/`](prusaslicer/print/) | PrusaSlicer user print presets (Flatpak), linked to `~/.var/app/com.prusa3d.PrusaSlicer/config/PrusaSlicer/print/`; PrusaSlicer saves new ones there. `filament/` and `printer/` hold no user preset yet and are not linked; physical printers stay local (host, PrusaLink login) |
 | [`konsole/Main.profile`](konsole/Main.profile) | Konsole terminal profile (Hack 10, Asteria Neon colours, teal block cursor), linked to `~/.local/share/konsole/Main.profile`. The default profile is set in `~/.config/konsolerc`, which stays local (window state); bookmarks stay local too |
 | [`konsole/Asteria-Neon.colorscheme`](konsole/Asteria-Neon.colorscheme) | Konsole colour scheme of `Main.profile`: blue-black background, teal accent, 95 % opacity with blur (KWin), linked to `~/.local/share/konsole/Asteria-Neon.colorscheme` |
+| [`fastfetch/`](fastfetch/) | fastfetch config, linked to `~/.config/fastfetch/`: the Asteria mark as text logo (`asteria.txt`) in place of the distro logo, in ANSI colours so the terminal scheme sets the shades; default module list. On CachyOS the fish greeting runs fastfetch |
 | [`retroarch/steam-controller-hid-steam.cfg`](retroarch/steam-controller-hid-steam.cfg) | RetroArch controller profile for the Steam Controller through `hid-steam`, linked into `~/.config/retroarch/autoconfig/udev/`; see `../README.md` "Steam Controller" |
 
 ## SSH config
