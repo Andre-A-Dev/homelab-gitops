@@ -79,9 +79,12 @@ services:
           -e "s|NTFY_MNEMOSYNE_WARNING_TOPIC|${NTFY_MNEMOSYNE_WARNING}|g" \
           -e "s|NTFY_APPLIANCE_TOPIC|${NTFY_APPLIANCE}|g" \
           /etc/alertmanager/alertmanager.yml.tmpl > /tmp/alertmanager.yml
+        # Empty cluster address = no HA mode: a single instance has no peers,
+        # and the gossip queue for them fills up and logs drops every 15 min.
         exec /bin/alertmanager \
           --config.file=/tmp/alertmanager.yml \
           --storage.path=/alertmanager \
+          --cluster.listen-address= \
           --web.external-url=http://alertmanager:9093
     networks:
       - monitoring
